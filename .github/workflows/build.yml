@@ -7,9 +7,12 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: "Publish a release with this tag (e.g. v0.1.0); leave empty to just build"
+        description: "Publish a release with this tag (e.g. v1.0.0); leave empty to just build"
         required: false
         default: ""
+
+env:
+  MSG_VERSION: "1.0.0"
 
 jobs:
   build:
@@ -35,23 +38,45 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             libasound2-dev libx11-dev libxext-dev libxrandr-dev \
-            libxcursor-dev libxinerama-dev libfreetype6-dev libfontconfig1-dev
+            libxcursor-dev libxinerama-dev libfreetype6-dev libfontconfig1-dev \
+            xvfb xauth
 
+      # The full sound tests run on Linux only (they need a screen for the window pictures).
       - name: Configure
-        run: cmake -B build -DCMAKE_BUILD_TYPE=Release -DHARDTUNE_COPY_PLUGIN=OFF
+        shell: bash
+        run: |
+          TESTS=OFF
+          if [ "$RUNNER_OS" = "Linux" ]; then TESTS=ON; fi
+          cmake -B build -DCMAKE_BUILD_TYPE=Release -DMSG_COPY_PLUGIN=OFF -DMSG_BUILD_TESTS=$TESTS
 
       - name: Build
         run: cmake --build build --config Release --parallel
 
-      - name: Run DSP tests
+      - name: Run autotune engine tests
         run: ctest --test-dir build -C Release --output-on-failure
+
+      - name: Run MSG sound tests (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          mkdir -p test-renders
+          xvfb-run -a "$(find build -name MSGTests -type f -perm -u+x | head -1)" test-renders
+
+      - name: Upload test renders (Linux)
+        if: runner.os == 'Linux' && always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: MSG-test-renders
+          path: test-renders/
+          if-no-files-found: ignore
 
       # Ad-hoc signature so the bundles load on Apple-silicon Macs.
       - name: Codesign (macOS)
         if: runner.os == 'macOS'
         run: |
-          codesign --force --deep -s - "build/HardTune_artefacts/Release/AU/AUTISMIDOL AUTOTUNE.component"
-          codesign --force --deep -s - "build/HardTune_artefacts/Release/VST3/AUTISMIDOL AUTOTUNE.vst3"
+          codesign --force --deep -s - "build/MSG_artefacts/Release/AU/MSG.component"
+          codesign --force --deep -s - "build/MSG_artefacts/Release/VST3/MSG.vst3"
+          codesign --force --deep -s - "build/MSGMaster_artefacts/Release/AU/MSG Master.component"
+          codesign --force --deep -s - "build/MSGMaster_artefacts/Release/VST3/MSG Master.vst3"
 
       # Zip the bundles ourselves: upload-artifact does not preserve the
       # executable bits that .component/.vst3 bundles need on macOS/Linux.
@@ -59,79 +84,86 @@ jobs:
         if: runner.os == 'macOS'
         run: |
           mkdir dist
-          ditto -c -k --keepParent "build/HardTune_artefacts/Release/AU/AUTISMIDOL AUTOTUNE.component" dist/AUTISMIDOL-AUTOTUNE-AU-macOS.zip
-          ditto -c -k --keepParent "build/HardTune_artefacts/Release/VST3/AUTISMIDOL AUTOTUNE.vst3" dist/AUTISMIDOL-AUTOTUNE-VST3-macOS.zip
+          ditto -c -k --keepParent "build/MSG_artefacts/Release/AU/MSG.component" dist/MSG-AU-macOS.zip
+          ditto -c -k --keepParent "build/MSG_artefacts/Release/VST3/MSG.vst3" dist/MSG-VST3-macOS.zip
+          ditto -c -k --keepParent "build/MSGMaster_artefacts/Release/AU/MSG Master.component" dist/MSG-Master-AU-macOS.zip
+          ditto -c -k --keepParent "build/MSGMaster_artefacts/Release/VST3/MSG Master.vst3" dist/MSG-Master-VST3-macOS.zip
 
       - name: Package (Windows)
         if: runner.os == 'Windows'
         run: |
           mkdir dist
-          Compress-Archive -Path "build/HardTune_artefacts/Release/VST3/AUTISMIDOL AUTOTUNE.vst3" -DestinationPath dist/AUTISMIDOL-AUTOTUNE-VST3-Windows.zip
+          Compress-Archive -Path "build/MSG_artefacts/Release/VST3/MSG.vst3" -DestinationPath dist/MSG-VST3-Windows.zip
+          Compress-Archive -Path "build/MSGMaster_artefacts/Release/VST3/MSG Master.vst3" -DestinationPath dist/MSG-Master-VST3-Windows.zip
 
       - name: Package (Linux)
         if: runner.os == 'Linux'
         run: |
           mkdir dist
-          cd build/HardTune_artefacts/Release/VST3
-          zip -r "$GITHUB_WORKSPACE/dist/AUTISMIDOL-AUTOTUNE-VST3-Linux.zip" "AUTISMIDOL AUTOTUNE.vst3"
+          (cd build/MSG_artefacts/Release/VST3 && zip -r "$GITHUB_WORKSPACE/dist/MSG-VST3-Linux.zip" "MSG.vst3")
+          (cd build/MSGMaster_artefacts/Release/VST3 && zip -r "$GITHUB_WORKSPACE/dist/MSG-Master-VST3-Linux.zip" "MSG Master.vst3")
 
       - uses: actions/upload-artifact@v4
         with:
-          name: HardTune-${{ matrix.name }}
+          name: MSG-${{ matrix.name }}
           path: dist/
           if-no-files-found: error
 
-      # The raw Windows VST3 bundle as its own artifact, per-push.
-      - name: Upload Windows VST3 bundle
-        if: runner.os == 'Windows'
-        uses: actions/upload-artifact@v4
-        with:
-          name: AUTISMIDOL-AUTOTUNE.vst3
-          path: build/HardTune_artefacts/Release/VST3/AUTISMIDOL AUTOTUNE.vst3
-          if-no-files-found: error
-
       # ----------------------------------------------------------------
-      # Installers: macOS .pkg (AU + VST3 into /Library/Audio/Plug-Ins)
-      # and Windows Inno Setup .exe (VST3 into Common Files\VST3).
+      # Installers: macOS .pkg (AU + VST3 of both plugins into
+      # /Library/Audio/Plug-Ins) and Windows Inno Setup .exe (both VST3s
+      # into Common Files\VST3).
       # ----------------------------------------------------------------
       - name: Build installer (macOS)
         if: runner.os == 'macOS'
         run: |
           mkdir pkg-components dist-installer
           chmod +x installer/macos/scripts/preinstall
-          pkgbuild --component "build/HardTune_artefacts/Release/AU/AUTISMIDOL AUTOTUNE.component" \
+          pkgbuild --component "build/MSG_artefacts/Release/AU/MSG.component" \
                    --install-location /Library/Audio/Plug-Ins/Components \
-                   --identifier com.belize2026.hardtune.au \
-                   --version 0.11.0 \
+                   --identifier com.autismidol.msg.au \
+                   --version "$MSG_VERSION" \
                    --scripts installer/macos/scripts \
-                   pkg-components/HardTune-AU.pkg
-          pkgbuild --component "build/HardTune_artefacts/Release/VST3/AUTISMIDOL AUTOTUNE.vst3" \
+                   pkg-components/MSG-AU.pkg
+          pkgbuild --component "build/MSG_artefacts/Release/VST3/MSG.vst3" \
                    --install-location /Library/Audio/Plug-Ins/VST3 \
-                   --identifier com.belize2026.hardtune.vst3 \
-                   --version 0.11.0 \
-                   pkg-components/HardTune-VST3.pkg
-          productbuild --package pkg-components/HardTune-AU.pkg \
-                       --package pkg-components/HardTune-VST3.pkg \
-                       dist-installer/AUTISMIDOL-AUTOTUNE-Installer-macOS.pkg
+                   --identifier com.autismidol.msg.vst3 \
+                   --version "$MSG_VERSION" \
+                   pkg-components/MSG-VST3.pkg
+          pkgbuild --component "build/MSGMaster_artefacts/Release/AU/MSG Master.component" \
+                   --install-location /Library/Audio/Plug-Ins/Components \
+                   --identifier com.autismidol.msgmaster.au \
+                   --version "$MSG_VERSION" \
+                   pkg-components/MSG-Master-AU.pkg
+          pkgbuild --component "build/MSGMaster_artefacts/Release/VST3/MSG Master.vst3" \
+                   --install-location /Library/Audio/Plug-Ins/VST3 \
+                   --identifier com.autismidol.msgmaster.vst3 \
+                   --version "$MSG_VERSION" \
+                   pkg-components/MSG-Master-VST3.pkg
+          productbuild --package pkg-components/MSG-AU.pkg \
+                       --package pkg-components/MSG-VST3.pkg \
+                       --package pkg-components/MSG-Master-AU.pkg \
+                       --package pkg-components/MSG-Master-VST3.pkg \
+                       dist-installer/MSG-Installer-macOS.pkg
 
       - name: Build installer (Windows)
         if: runner.os == 'Windows'
         run: |
-          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" /O"dist-installer" installer\windows\HardTune.iss
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" /O"dist-installer" "/DAppVersion=$env:MSG_VERSION" installer\windows\MSG.iss
 
       - name: Upload installer
         if: runner.os != 'Linux'
         uses: actions/upload-artifact@v4
         with:
-          name: HardTune-Installer-${{ matrix.name }}
+          name: MSG-Installer-${{ matrix.name }}
           path: dist-installer/
           if-no-files-found: error
 
   # ------------------------------------------------------------------
-  # Pushing a version tag (v0.1.0, v0.2.0, ...) — or manually running the
-  # workflow with a release_tag input — publishes the installers and plugin
-  # bundles to the repo's Releases page, giving permanent download links
-  # that don't need a GitHub login and never expire.
+  # Pushing a version tag (v1.0.0, v1.1.0, ...), or manually running the
+  # workflow with a release_tag input, publishes the installers and plugin
+  # bundles to the repo's Releases page. Those links need no GitHub login
+  # and never expire.
   # ------------------------------------------------------------------
   release:
     name: Publish release
@@ -148,16 +180,16 @@ jobs:
       - name: Collect release files
         run: |
           mkdir release
-          cp artifacts/HardTune-Installer-macOS/AUTISMIDOL-AUTOTUNE-Installer-macOS.pkg release/
-          cp artifacts/HardTune-Installer-Windows/AUTISMIDOL-AUTOTUNE-Installer-Windows.exe release/
-          cp artifacts/HardTune-macOS/*.zip release/
-          cp artifacts/HardTune-Windows/*.zip release/
-          cp artifacts/HardTune-Linux/*.zip release/
+          cp artifacts/MSG-Installer-macOS/MSG-Installer-macOS.pkg release/
+          cp artifacts/MSG-Installer-Windows/MSG-Installer-Windows.exe release/
+          cp artifacts/MSG-macOS/*.zip release/
+          cp artifacts/MSG-Windows/*.zip release/
+          cp artifacts/MSG-Linux/*.zip release/
           ls -l release
 
       # Create the release as a DRAFT first: drafts are invisible to
       # /releases/latest, so the download links never point at a release
-      # whose files are still uploading (that window used to 404).
+      # whose files are still uploading.
       - uses: softprops/action-gh-release@v2
         id: draft_release
         with:
@@ -168,22 +200,27 @@ jobs:
           fail_on_unmatched_files: true
           generate_release_notes: true
           body: |
+            ## What you get
+
+            **MSG**: the autotune and the full vocal chain in one plugin. Put it on your vocal track.
+            **MSG Master**: Auto EQ, glue and loudness. Put it last on your master track.
+
             ## Installing
 
-            **macOS (Logic Pro etc.):** download `AUTISMIDOL-AUTOTUNE-Installer-macOS.pkg`,
-            right-click it → Open (it is unsigned), and follow the installer.
-            It puts the AU and VST3 into `/Library/Audio/Plug-Ins`. Then rescan
-            your plugins (Logic: Settings → Plug-in Manager).
+            **Mac (Logic Pro, Ableton, FL Studio and others):** download `MSG-Installer-macOS.pkg`.
+            Right-click it and choose Open (it is not signed by Apple). Follow the steps.
+            It installs both plugins as AU and VST3 into `/Library/Audio/Plug-Ins`.
+            Then rescan your plugins (in Logic: Settings, then Plug-in Manager).
 
-            **Windows:** download `AUTISMIDOL-AUTOTUNE-Installer-Windows.exe`. If SmartScreen
-            appears, click "More info" → "Run anyway", then follow the installer.
-            It puts the VST3 into `C:\Program Files\Common Files\VST3`. Then
-            rescan your plugins in your DAW.
+            **Windows:** download `MSG-Installer-Windows.exe`. If a blue SmartScreen box appears,
+            click "More info", then "Run anyway". Follow the steps.
+            It installs both VST3 plugins into `C:\Program Files\Common Files\VST3`.
+            Then rescan your plugins in your DAW.
 
-            The zip files are the raw plugin bundles for manual installation —
-            see the README for where to copy them.
+            The zip files are the plugins on their own, if you prefer to copy them in yourself.
+            The README says where they go.
 
-      # Flip the draft live only after every asset is fully uploaded.
+      # Flip the draft live only after every file is fully uploaded.
       - name: Publish release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -195,11 +232,11 @@ jobs:
             -d '{"draft": false, "make_latest": "true"}' > /dev/null
           echo "Release published"
 
-      # Prove the user-facing links actually work before calling it done.
+      # Check the download links actually work before calling it done.
       - name: Verify download links
         run: |
           sleep 15
-          for file in AUTISMIDOL-AUTOTUNE-Installer-macOS.pkg AUTISMIDOL-AUTOTUNE-Installer-Windows.exe; do
+          for file in MSG-Installer-macOS.pkg MSG-Installer-Windows.exe; do
             code=$(curl -s -o /dev/null -w "%{http_code}" -L \
               "https://github.com/${{ github.repository }}/releases/latest/download/$file")
             echo "$file -> HTTP $code"

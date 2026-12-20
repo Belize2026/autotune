@@ -12,6 +12,10 @@ enum class Scale
     major,
     minor,
     minorPentatonic,
+    majorPentatonic,
+    harmonicMinor,
+    dorian,
+    phrygian,
     numScales
 };
 
@@ -27,6 +31,10 @@ public:
         static constexpr int majorIntervals[]  = { 0, 2, 4, 5, 7, 9, 11 };
         static constexpr int minorIntervals[]  = { 0, 2, 3, 5, 7, 8, 10 };
         static constexpr int minorPentIntervals[] = { 0, 3, 5, 7, 10 };
+        static constexpr int majorPentIntervals[] = { 0, 2, 4, 7, 9 };
+        static constexpr int harmonicMinorIntervals[] = { 0, 2, 3, 5, 7, 8, 11 };
+        static constexpr int dorianIntervals[]   = { 0, 2, 3, 5, 7, 9, 10 };
+        static constexpr int phrygianIntervals[] = { 0, 1, 3, 5, 7, 8, 10 };
 
         for (bool& a : allowed)
             a = false;
@@ -42,6 +50,10 @@ public:
             case Scale::major:           enable (majorIntervals, 7);     break;
             case Scale::minor:           enable (minorIntervals, 7);     break;
             case Scale::minorPentatonic: enable (minorPentIntervals, 5); break;
+            case Scale::majorPentatonic: enable (majorPentIntervals, 5); break;
+            case Scale::harmonicMinor:   enable (harmonicMinorIntervals, 7); break;
+            case Scale::dorian:          enable (dorianIntervals, 7); break;
+            case Scale::phrygian:        enable (phrygianIntervals, 7); break;
             case Scale::chromatic:
             case Scale::numScales:
             default:
