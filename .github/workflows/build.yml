@@ -23,7 +23,7 @@ jobs:
       matrix:
         include:
           - name: macOS
-            os: macos-14
+            os: macos-15
           - name: Windows
             os: windows-2022
           - name: Linux
@@ -49,8 +49,13 @@ jobs:
           if [ "$RUNNER_OS" = "Linux" ]; then TESTS=ON; fi
           cmake -B build -DCMAKE_BUILD_TYPE=Release -DMSG_COPY_PLUGIN=OFF -DMSG_BUILD_TESTS=$TESTS
 
+      # Linux runners run out of memory if too many files compile at once.
       - name: Build
-        run: cmake --build build --config Release --parallel
+        shell: bash
+        run: |
+          JOBS=""
+          if [ "$RUNNER_OS" = "Linux" ]; then JOBS=2; fi
+          cmake --build build --config Release --parallel $JOBS
 
       - name: Run autotune engine tests
         run: ctest --test-dir build -C Release --output-on-failure
