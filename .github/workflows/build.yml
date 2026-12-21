@@ -49,12 +49,14 @@ jobs:
           if [ "$RUNNER_OS" = "Linux" ]; then TESTS=ON; fi
           cmake -B build -DCMAKE_BUILD_TYPE=Release -DMSG_COPY_PLUGIN=OFF -DMSG_BUILD_TESTS=$TESTS
 
-      # Linux runners run out of memory if too many files compile at once.
+      # A plain --parallel with no number starts every file at once, which runs the
+      # Mac and Linux runners out of memory. Use one job per core on Mac, 2 on Linux.
       - name: Build
         shell: bash
         run: |
           JOBS=""
           if [ "$RUNNER_OS" = "Linux" ]; then JOBS=2; fi
+          if [ "$RUNNER_OS" = "macOS" ]; then JOBS=$(sysctl -n hw.ncpu); fi
           cmake --build build --config Release --parallel $JOBS
 
       - name: Run autotune engine tests
