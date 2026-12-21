@@ -9,6 +9,7 @@ namespace
 {
 bool presetLeavesAlone (const juce::String& id)
 {
+    if (id == kLinkId || id == kFollowId || id == kTrim.id) return true;
     for (auto& b : eq::kBands)
         if (id == b.freqId || (b.gainId != nullptr && id == b.gainId) || (b.qId != nullptr && id == b.qId)) return true;
     return false;
@@ -33,6 +34,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout MasterProcessor::createLayou
         layout.add (std::make_unique<juce::AudioParameterFloat> (juce::ParameterID { p.id, 1 }, p.name,
                         juce::NormalisableRange<float> (p.minValue, p.maxValue, 0.1f), p.defaultValue, attrs));
     };
+    auto choices = [] (const auto& names) { juce::StringArray a; for (auto* n : names) a.add (n); return a; };
     juce::StringArray genres, ceilings, tracks, roomBands;
     for (auto& g : kGenres) genres.add (g.name);
     for (auto* c : kCeilingNames) ceilings.add (c);
@@ -50,6 +52,9 @@ juce::AudioProcessorValueTreeState::ParameterLayout MasterProcessor::createLayou
     layout.add (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { kCeilingId, 1 }, "Ceiling", ceilings, 0));
     layout.add (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { kMonoId, 1 }, "Mono Check", false));
     addKnob (kOutput);
+    layout.add (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { kLinkId, 1 }, "Link", choices (kLinkNames), 1));
+    layout.add (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { kFollowId, 1 }, "Follow Master Genre", true));
+    addKnob (kTrim);
     return layout;
 }
 
@@ -70,8 +75,116 @@ MasterProcessor::MasterProcessor()
     ceilingParam = apvts.getRawParameterValue (kCeilingId);
     monoParam = apvts.getRawParameterValue (kMonoId);
     outputParam = apvts.getRawParameterValue (kOutput.id);
+    linkParam = apvts.getRawParameterValue (kLinkId);
+    followParam = apvts.getRawParameterValue (kFollowId);
+    trimParam = apvts.getRawParameterValue (kTrim.id);
     eq.attach (apvts);
     setCurrentProgram (1);
+    slot = msg::link::acquire();
+    publish();
+    startTimerHz (4);
+}
+
+MasterProcessor::~MasterProcessor()
+{
+    stopTimer();
+    msg::link::release (slot);
+}
+
+int MasterProcessor::linkGroup() const { return juce::jlimit (0, msg::link::kGroups, (int) linkParam->load()); }
+int MasterProcessor::trackType() const { return juce::jlimit (0, (int) kTrackTypes.size() - 1, (int) trackParam->load()); }
+int MasterProcessor::genreIndex() const { return juce::jlimit (0, (int) kGenres.size() - 1, (int) genreParam->load()); }
+
+// Writes what this copy is on to the shared board, so the other copies can see it.
+void MasterProcessor::publish()
+{
+    if (slot < 0) return;
+    auto& s = msg::link::board()[(size_t) slot];
+    s.group.store (linkGroup());
+    s.track.store (trackType());
+    s.genre.store (genreIndex());
+    s.shortTerm.store (meter.shortTerm.load (std::memory_order_relaxed));
+    s.integrated.store (meter.integrated.load (std::memory_order_relaxed));
+    s.trimDb.store (trimParam->load());
+}
+
+void MasterProcessor::linkTick()
+{
+    publish();
+    if (slot < 0) return;
+    auto& me = msg::link::board()[(size_t) slot];
+
+    // Stems copy the genre of the master copy in their group.
+    if (followParam->load() > 0.5f && trackType() != 0)
+    {
+        const int m = msg::link::findMaster (linkGroup(), slot);
+        if (m >= 0)
+        {
+            const int g = msg::link::board()[(size_t) m].genre.load();
+            if (g != genreIndex())
+                if (auto* p = apvts.getParameter (kGenreId))
+                    p->setValueNotifyingHost (p->convertTo0to1 ((float) g));
+        }
+    }
+
+    // The master copy asked this stem to change its level.
+    if (me.trimPending.exchange (0) != 0)
+    {
+        if (auto* p = apvts.getParameter (kTrim.id))
+            p->setValueNotifyingHost (p->convertTo0to1 (juce::jlimit (kTrim.minValue, kTrim.maxValue, me.trimRequest.load())));
+        resetMeterRequest.store (true);
+    }
+    publish();
+}
+
+int MasterProcessor::balanceStems()
+{
+    publish();
+    const int group = linkGroup();
+    if (group <= 0) return 0;
+    auto& b = msg::link::board();
+
+    // The vocals are the reference: everything else sits a set amount under them.
+    double vocalSum = 0.0; int vocals = 0;
+    for (int i = 0; i < msg::link::kSlots; ++i)
+    {
+        auto& s = b[(size_t) i];
+        if (s.used.load() && s.group.load() == group && s.track.load() == 1 && s.integrated.load() > -60.0f)
+        {
+            vocalSum += s.integrated.load(); ++vocals;
+        }
+    }
+    if (vocals == 0) return -1;
+    const float ref = (float) (vocalSum / vocals);
+
+    int changed = 0;
+    for (int i = 0; i < msg::link::kSlots; ++i)
+    {
+        auto& s = b[(size_t) i];
+        const int t = s.track.load();
+        if (! s.used.load() || s.group.load() != group || t <= 1 || s.integrated.load() <= -60.0f) continue;
+        const float want = ref + msg::link::balanceOffset (t);
+        const float trim = juce::jlimit (kTrim.minValue, kTrim.maxValue, s.trimDb.load() + want - s.integrated.load());
+        s.trimRequest.store (trim);
+        s.trimPending.store (1);
+        ++changed;
+    }
+    return changed;
+}
+
+void MasterProcessor::applyMagic (int genre, int track)
+{
+    setCurrentProgram (magicBasePreset (genre, track));
+    for (auto& s : magic (genre, track))
+        if (auto* p = apvts.getParameter (s.id))
+            p->setValueNotifyingHost (p->convertTo0to1 (s.value));
+    magicNote = magicSummary (genre, track);
+    magicGenre = genreIndex();
+    magicTrack = trackType();
+    setupDone.store (true);
+    relearnRequest.store (true);
+    resetMeterRequest.store (true);
+    publish();
 }
 
 bool MasterProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
@@ -100,6 +213,7 @@ void MasterProcessor::setCurrentProgram (int index)
 {
     index = juce::jlimit (0, (int) kPresets.size() - 1, index);
     currentProgram = index;
+    magicNote = {};
 
     // Everything back to default first, except your own EQ.
     for (auto* p : getParameters())
@@ -122,6 +236,10 @@ void MasterProcessor::getStateInformation (juce::MemoryBlock& destData)
 {
     auto state = apvts.copyState();
     state.setProperty ("program", currentProgram, nullptr);
+    state.setProperty ("setupDone", setupDone.load(), nullptr);
+    state.setProperty ("magicNote", magicNote, nullptr);
+    state.setProperty ("magicGenre", magicGenre, nullptr);
+    state.setProperty ("magicTrack", magicTrack, nullptr);
     if (auto xml = state.createXml()) copyXmlToBinary (*xml, destData);
 }
 
@@ -132,8 +250,14 @@ void MasterProcessor::setStateInformation (const void* data, int sizeInBytes)
         {
             auto state = juce::ValueTree::fromXml (*xml);
             currentProgram = juce::jlimit (0, (int) kPresets.size() - 1, (int) state.getProperty ("program", 1));
+            // Projects saved before the quick setup existed count as set up.
+            setupDone.store ((bool) state.getProperty ("setupDone", true));
+            magicNote = state.getProperty ("magicNote", juce::String()).toString();
+            magicGenre = (int) state.getProperty ("magicGenre", -1);
+            magicTrack = (int) state.getProperty ("magicTrack", -1);
             apvts.replaceState (state);
             msg::snapParametersToState (apvts);
+            publish();
         }
 }
 
@@ -169,6 +293,10 @@ void MasterProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     mudEnv.setup (sr, 10.0f, 150.0f); mudEnv.reset();
     fullEnv.setup (sr, 10.0f, 150.0f); fullEnv.reset();
     shaper.prepare (sr);
+    pubEnv.setup (sr, 2.0f, 60.0f); pubEnv.reset();
+    pubLowEnv.setup (sr, 2.0f, 60.0f); pubLowEnv.reset();
+    initFilter (pubLp);
+    *pubLp.coefficients = Coefs::makeLowPass (sr, 150.0f, 0.7071f);
 
     autoEq.prepare (sr);
     autoFilters.prepare (sr, 2);
@@ -195,7 +323,7 @@ void MasterProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     oversampler.reset();
     limiter.prepare (sr, -1.0f);
 
-    for (auto* s : { &sWidth, &sLowEnd, &sHype, &sWarmth, &sDrive, &sOut, &sPhone }) s->reset (sr, 0.05);
+    for (auto* s : { &sWidth, &sLowEnd, &sHype, &sWarmth, &sDrive, &sOut, &sPhone, &sTrim }) s->reset (sr, 0.05);
     smoothersPrimed = false;
 
     setLatencySamples ((int) std::round (oversampler.getLatencyInSamples()) + limiter.latencySamples());
@@ -258,15 +386,23 @@ void MasterProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     if (hasSc) for (int i = 0; i < n; ++i) scPeak = std::max (scPeak, std::abs (sidechain[(size_t) i]));
     sidechainLevel.store (scPeak, std::memory_order_relaxed);
 
+    // Song position, so linked copies can line up what they hear with each other.
+    long long position = -1;
+    if (auto* ph = getPlayHead())
+        if (auto pos = ph->getPosition())
+            if (pos->getIsPlaying())
+                if (auto t = pos->getTimeInSamples()) position = std::max ((long long) 0, (long long) *t);
+
     for (int start = 0; start < n; start += maxChunk)
     {
         const int len = std::min (maxChunk, n - start);
         processChunk (buffer.getWritePointer (0, start), buffer.getWritePointer (1, start),
-                      hasSc ? sidechain.data() + start : nullptr, len);
+                      hasSc ? sidechain.data() + start : nullptr, len, position >= 0 ? position + start : -1);
     }
+    publish();
 }
 
-void MasterProcessor::processChunk (float* L, float* R, const float* sc, int n)
+void MasterProcessor::processChunk (float* L, float* R, const float* sc, int n, long long position)
 {
     const float amount = amountParam->load() / 100.0f;
     float k[kKnobs.size()];
@@ -306,9 +442,10 @@ void MasterProcessor::processChunk (float* L, float* R, const float* sc, int n)
     sDrive.setTargetValue (dbToGain (k[kLoudness] * 16.0f));
     sOut.setTargetValue (dbToGain (outputParam->load()));
     sPhone.setTargetValue (std::max (0.0f, st[kPhoneBass]));
+    sTrim.setTargetValue (dbToGain (trimParam->load()));
     if (! smoothersPrimed)
     {
-        for (auto* s : { &sWidth, &sLowEnd, &sHype, &sWarmth, &sDrive, &sOut, &sPhone }) s->setCurrentAndTargetValue (s->getTargetValue());
+        for (auto* s : { &sWidth, &sLowEnd, &sHype, &sWarmth, &sDrive, &sOut, &sPhone, &sTrim }) s->setCurrentAndTargetValue (s->getTargetValue());
         smoothersPrimed = true;
     }
     limiter.setCeiling (kCeilingDb[(size_t) juce::jlimit (0, 3, (int) ceilingParam->load())]);
@@ -323,9 +460,34 @@ void MasterProcessor::processChunk (float* L, float* R, const float* sc, int n)
     const bool airOn = std::abs (st[kAir]) > 0.002f;
     float maxRoomDb = 0.0f;
 
+    // Link: with no sidechain plugged in, Make room listens to the linked track it should make room for.
+    const int group = linkGroup(), track = trackType();
+    const int roomSource = (sc == nullptr && room > 0.001f && group > 0) ? msg::link::roomSourceFor (track) : -1;
+    const bool listenLow = msg::link::roomSourceIsLow (track);
+    float linkedPeak = -1.0f;
+    msg::link::Slot* me = slot >= 0 ? &msg::link::board()[(size_t) slot] : nullptr;
+
     for (int i = 0; i < n; ++i)
     {
-        float l = L[i], r = R[i];
+        const float trim = sTrim.getNextValue();
+        float l = L[i] * trim, r = R[i] * trim;
+
+        // Tell the linked copies how loud this track is right now.
+        {
+            const float m = 0.5f * (l + r);
+            const float lev = pubEnv.process (std::abs (m));
+            const float lw = pubLowEnv.process (std::abs (pubLp.processSample (m)));
+            if (me != nullptr)
+            {
+                if (position >= 0)
+                {
+                    const auto idx = (size_t) ((position + i) & (msg::link::kRing - 1));
+                    me->level[idx].store (lev, std::memory_order_relaxed);
+                    me->low[idx].store (lw, std::memory_order_relaxed);
+                }
+                if (i == n - 1) { me->levelNow.store (lev, std::memory_order_relaxed); me->lowNow.store (lw, std::memory_order_relaxed); }
+            }
+        }
 
         // Auto EQ, then your own EQ
         if (autoActive) { l = autoFilters.process (0, l); r = autoFilters.process (1, r); }
@@ -335,7 +497,13 @@ void MasterProcessor::processChunk (float* L, float* R, const float* sc, int n)
 
         // ---- Stem tools
         // Make room: duck this track while the sidechain plays.
-        const float scLevel = scEnv.process (sc != nullptr ? std::abs (sc[i]) : 0.0f);
+        float scIn = sc != nullptr ? std::abs (sc[i]) : 0.0f;
+        if (roomSource >= 0)
+        {
+            const float v = msg::link::levelOf (group, roomSource, slot, position >= 0 ? position + i : -1, listenLow);
+            if (v >= 0.0f) { scIn = v; linkedPeak = std::max (linkedPeak, v); }
+        }
+        const float scLevel = scEnv.process (scIn);
         if (room > 0.001f)
         {
             // 0 at -40 dB and below, full at -10 dB and above.
@@ -457,6 +625,8 @@ void MasterProcessor::processChunk (float* L, float* R, const float* sc, int n)
         R[i] = bl[1][0] + bl[1][1] + bl[1][2];
     }
     roomReduction.store (maxRoomDb, std::memory_order_relaxed);
+    linkedLevel.store (linkedPeak, std::memory_order_relaxed);
+    if (me != nullptr && position >= 0) me->writtenUpTo.store (position + n, std::memory_order_release);
 
     // Warmth at double rate
     {

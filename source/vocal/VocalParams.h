@@ -96,6 +96,30 @@ inline constexpr const char* kEchoTimeDesc = "How far apart the echoes are. It f
 inline constexpr std::array<const char*, 6> kEchoTimeNames { "1/4 note", "1/8 note", "1/8 dotted", "1/16 note", "1/4 dotted", "1/2 note" };
 inline constexpr std::array<float, 6> kEchoTimeBeats { 1.0f, 0.5f, 0.75f, 0.25f, 1.5f, 2.0f };
 
+//------------------------------------------------------------------ More FX
+// Extra sound design effects. All of them start at 0 (off) and follow the MSG knob.
+inline constexpr std::array<KnobInfo, 10> kMoreFx {{
+    { "vocoder",  "Vocoder",      0, 100, 0, "", "Turns your voice into a singing synth. It plays the note the autotune picked, so it stays in key." },
+    { "subvoice", "Sub voice",    0, 100, 0, "", "A deep, smooth tone one octave under your note. Makes the voice huge on big speakers." },
+    { "vibrato",  "Vibrato",      0, 100, 0, "", "Makes the pitch wobble up and down, like a singer holding a note. Works with the autotune." },
+    { "shimmer",  "Shimmer",      0, 100, 0, "", "Adds an octave up copy into the reverb. Sounds like angels or a glowing pad behind you." },
+    { "flanger",  "Flanger",      0, 100, 0, "", "A metallic jet plane whoosh that sweeps slowly through the voice." },
+    { "ringmod",  "Ring mod",     0, 100, 0, "", "A metallic robot voice. It is tuned to your note, so it stays musical." },
+    { "megaphone","Megaphone",    0, 100, 0, "", "Thin, loud and distorted, like shouting through a megaphone. Great for rage and ravecore." },
+    { "whisper",  "Whisper",      0, 100, 0, "", "Adds breathy air that follows your words. Sounds like a whisper layer under you." },
+    { "tremolo",  "Tremolo",      0, 100, 0, "", "Pulses the volume up and down in time with your song. Set the speed with Motion rate." },
+    { "sweep",    "Filter sweep", 0, 100, 0, "", "A filter that opens and closes in time with your song, like a wah. Set the speed with Motion rate." },
+}};
+enum MoreFxIndex { kVocoder, kSubVoice, kVibrato, kShimmer, kFlanger, kRingMod, kMegaphone, kWhisper, kTremolo, kSweep };
+
+inline constexpr const char* kVocoderChordId = "vchord";
+inline constexpr const char* kVocoderChordDesc = "Which notes the vocoder plays. Single is one note, the others play a chord built on your note.";
+inline constexpr std::array<const char*, 5> kVocoderChordNames { "Single", "Power", "Major", "Minor", "Octaves" };
+inline constexpr const char* kMotionRateId = "mrate";
+inline constexpr const char* kMotionRateDesc = "How fast Tremolo and Filter sweep move, in time with your song.";
+inline constexpr std::array<const char*, 6> kMotionRateNames { "1 bar", "1/2 note", "1/4 note", "1/8 note", "1/16 note", "1/8 triplet" };
+inline constexpr std::array<double, 6> kMotionRateBeats { 4.0, 2.0, 1.0, 0.5, 0.25, 1.0 / 3.0 };
+
 inline constexpr KnobInfo kOutput { "output", "Output", -12, 12, 0, "dB",
     "Final volume. Turn it down if MSG makes the track too loud." };
 

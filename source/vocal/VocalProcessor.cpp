@@ -65,6 +65,9 @@ juce::AudioProcessorValueTreeState::ParameterLayout VocalProcessor::createLayout
     for (auto& p : kVocal) addKnob (p);
     for (auto& p : kFx) addKnob (p);
     addChoice (kEchoTimeId, "Echo Timing", choices (kEchoTimeNames), 0);
+    for (auto& p : kMoreFx) addKnob (p);
+    addChoice (kVocoderChordId, "Vocoder Chord", choices (kVocoderChordNames), 0);
+    addChoice (kMotionRateId, "Motion Rate", choices (kMotionRateNames), 3);
     addKnob (kOutput);
 
     // Glitch
@@ -102,6 +105,9 @@ VocalProcessor::VocalProcessor()
     for (size_t i = 0; i < kVocal.size(); ++i) vocalParams[i] = raw (kVocal[i].id);
     for (size_t i = 0; i < kFx.size(); ++i) fxParams[i] = raw (kFx[i].id);
     echoTimeParam = raw (kEchoTimeId);
+    for (size_t i = 0; i < kMoreFx.size(); ++i) moreFxParams[i] = raw (kMoreFx[i].id);
+    vocoderChordParam = raw (kVocoderChordId);
+    motionRateParam = raw (kMotionRateId);
     outputParam = raw (kOutput.id);
     glitchParam = raw (kGlitchId);
     glitchTypeParam = raw (kGlitchTypeId);
@@ -256,6 +262,18 @@ void VocalProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     reverb.setSampleRate (sr);
     reverb.reset();
 
+    vocoder.prepare (sr);
+    subVoice.prepare (sr);
+    ringMod.prepare (sr);
+    megaphone.prepare (sr);
+    whisper.prepare (sr);
+    flanger.prepare (sr);
+    shimmerShift.prepare (sr, 25.0f, 20.0f, 10.0f);
+    shimmerHp.coefficients = new juce::dsp::IIR::Coefficients<float> (Coefs::makeHighPass (sr, 350.0f, 0.7071f));
+    shimmerHp.reset();
+    sweepFilter.prepare (sr);
+    vibPhase = 0.0;
+
     glitch.prepare (sr);
     chopper.prepare (sr);
     crusher.reset();
@@ -264,7 +282,8 @@ void VocalProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
 
     limiter.prepare (sr, -1.0f);
 
-    for (auto* s : { &sDoubles, &sEcho, &sSpace, &sOut, &sGrit, &sBuzz, &sSquash, &sChorus, &sPhaser, &sWidth })
+    for (auto* s : { &sDoubles, &sEcho, &sSpace, &sOut, &sGrit, &sBuzz, &sSquash, &sChorus, &sPhaser, &sWidth,
+                     &sVocoder, &sSub, &sShimmer, &sFlanger, &sRing, &sMega, &sWhisper, &sTrem, &sSweep })
         s->reset (sr, 0.05);
 
     mono.setSize (1, maxChunk);
@@ -346,7 +365,7 @@ void VocalProcessor::runDetection (bool tuneOn)
         if (result.voiced) lastTargetHz = result.frequencyHz * transposeRatio;
         detectedHz.store (0.0f, std::memory_order_relaxed);
         targetHz.store (0.0f, std::memory_order_relaxed);
-        shifter.setRatio (currentRatio);
+        shifter.setRatio (currentRatio * vibratoRatio());
         formantShifter.setFundamental (lastTargetHz);
         return;
     }
@@ -390,7 +409,7 @@ void VocalProcessor::runDetection (bool tuneOn)
         detectedHz.store (0.0f, std::memory_order_relaxed);
         targetHz.store (0.0f, std::memory_order_relaxed);
     }
-    shifter.setRatio (currentRatio);
+    shifter.setRatio (currentRatio * vibratoRatio());
     formantShifter.setFundamental (lastTargetHz);
 
     if (currentNote >= 0)
@@ -413,6 +432,15 @@ void VocalProcessor::runDetection (bool tuneOn)
             harmonyShifters[v].setRatio (std::exp2 ((double) (note - currentNote) / 12.0));
         }
     }
+}
+
+// Vibrato: a gentle wobble of up to 0.8 semitones at about 5.5 times a second.
+double VocalProcessor::vibratoRatio()
+{
+    if (vibDepth <= 0.001f) { vibPhase = 0.0; return 1.0; }
+    vibPhase += (double) detectionHop * 5.5 / sr;
+    vibPhase -= std::floor (vibPhase);
+    return std::exp2 ((double) vibDepth * 0.8 / 12.0 * std::sin (juce::MathConstants<double>::twoPi * vibPhase));
 }
 
 float VocalProcessor::tuneSample (float x, bool on, bool shifting, float formantSemis, const int* harmChoice, const float* harmMix)
@@ -513,6 +541,12 @@ void VocalProcessor::processChunk (const float* inL, const float* inR, float* ou
         fx[i] = juce::jlimit (0.0f, 1.0f, fxParams[i]->load() / 100.0f * amount);
     fx[kSize] = fxParams[kSize]->load() / 100.0f; // room size is not scaled
     const float fxTone = juce::jlimit (-1.0f, 1.0f, fxParams[kFxTone]->load() / 100.0f * amount);
+    float mf[kMoreFx.size()];
+    for (size_t i = 0; i < kMoreFx.size(); ++i)
+        mf[i] = juce::jlimit (0.0f, 1.0f, moreFxParams[i]->load() / 100.0f * amount);
+    vibDepth = mf[kVibrato];
+    const int vocoderChord = (int) vocoderChordParam->load();
+    const double motionBeats = kMotionRateBeats[(size_t) juce::jlimit (0, (int) kMotionRateBeats.size() - 1, (int) motionRateParam->load())];
 
     updateFilters (v, fxTone);
     eq.update();
@@ -525,7 +559,7 @@ void VocalProcessor::processChunk (const float* inL, const float* inR, float* ou
 
     // Autotune settings
     const bool tuneOn = tuneOnParam->load() > 0.5f;
-    const bool shifting = tuneOn || std::abs (transposeParam->load()) > 0.05f;
+    const bool shifting = tuneOn || std::abs (transposeParam->load()) > 0.05f || vibDepth > 0.001f;
     shifter.setWindowSeconds (hardtune::PitchShifter::cronkToWindowSeconds ((double) cronkParam->load()));
     const float formantSemis = formantParam->load();
     formantShifter.setRatio (std::exp2 ((double) formantSemis / 12.0));
@@ -550,10 +584,20 @@ void VocalProcessor::processChunk (const float* inL, const float* inR, float* ou
     sGrit.setTargetValue (v[kGrit]);
     sBuzz.setTargetValue (v[kBuzz]);
     sSquash.setTargetValue (v[kSquash]);
+    sVocoder.setTargetValue (mf[kVocoder]);
+    sSub.setTargetValue (mf[kSubVoice] * 0.7f);
+    sShimmer.setTargetValue (mf[kShimmer] * 0.9f);
+    sFlanger.setTargetValue (mf[kFlanger] * 0.8f);
+    sRing.setTargetValue (mf[kRingMod]);
+    sMega.setTargetValue (mf[kMegaphone]);
+    sWhisper.setTargetValue (mf[kWhisper] * 0.6f);
+    sTrem.setTargetValue (mf[kTremolo]);
+    sSweep.setTargetValue (mf[kSweep]);
     if (! smoothersPrimed)
     {
         // Start exactly at the settings, so every bounce sounds the same from the first sample.
-        for (auto* s : { &sDoubles, &sEcho, &sSpace, &sOut, &sGrit, &sBuzz, &sSquash, &sChorus, &sPhaser, &sWidth })
+        for (auto* s : { &sDoubles, &sEcho, &sSpace, &sOut, &sGrit, &sBuzz, &sSquash, &sChorus, &sPhaser, &sWidth,
+                         &sVocoder, &sSub, &sShimmer, &sFlanger, &sRing, &sMega, &sWhisper, &sTrem, &sSweep })
             s->setCurrentAndTargetValue (s->getTargetValue());
         smoothersPrimed = true;
     }
@@ -623,6 +667,14 @@ void VocalProcessor::processChunk (const float* inL, const float* inR, float* ou
         const float diff = gainToDb (hfEnv.process (std::abs (hi))) - gainToDb (fullEnv.process (std::abs (x)));
         const float reduce = std::min (18.0f, std::max (0.0f, diff - deessThr) * deessAmt * 1.5f);
         x = lo + hi * dbToGain (-reduce);
+
+        // More FX that change the voice itself
+        const float voc = sVocoder.getNextValue();
+        if (voc > 0.0001f) x += (vocoder.process (x, lastTargetHz, vocoderChord) - x) * voc;
+        const float ring = sRing.getNextValue();
+        if (ring > 0.0001f) x += (ringMod.process (x, lastTargetHz) - x) * ring;
+        const float mega = sMega.getNextValue();
+        if (mega > 0.0001f) x += (megaphone.process (x) * 1.6f - x) * mega;
 
         m[i] = x;
     }
@@ -700,6 +752,11 @@ void VocalProcessor::processChunk (const float* inL, const float* inR, float* ou
 
         x = airShelf.processSample (x);
 
+        const float sub = sSub.getNextValue();
+        if (sub > 0.0001f) x += subVoice.process (x, lastTargetHz) * sub;
+        const float wsp = sWhisper.getNextValue();
+        if (wsp > 0.0001f) x += whisper.process (x) * wsp;
+
         // Stereo effects on the voice itself
         float l = x, r = x;
         const float ph = sPhaser.getNextValue();
@@ -710,6 +767,14 @@ void VocalProcessor::processChunk (const float* inL, const float* inR, float* ou
         l += cl * ch; r += cr * ch;
         const float side = widthHp.processSample (widthDelay.process (x)) * sWidth.getNextValue();
         l += side; r -= side;
+
+        const float fla = sFlanger.getNextValue();
+        if (fla > 0.0001f)
+        {
+            float fl, fr;
+            flanger.process (x, fl, fr);
+            l += fl * fla; r += fr * fla;
+        }
 
         const float dblLvl = sDoubles.getNextValue();
         const float dIn = doublesHp.processSample (x);
@@ -724,7 +789,9 @@ void VocalProcessor::processChunk (const float* inL, const float* inR, float* ou
         float el, er;
         echo.process (sendIn * sEcho.getNextValue(), echoSamples, echoFb, el, er);
 
-        const float send = preDelay.process (spaceHp.processSample (sendIn)) * sSpace.getNextValue();
+        float send = preDelay.process (spaceHp.processSample (sendIn)) * sSpace.getNextValue();
+        const float shim = sShimmer.getNextValue();
+        if (shim > 0.0001f) send += shimmerShift.process (shimmerHp.processSample (sendIn), 2.0, 0.0) * shim;
         vl[i] = send; vr[i] = send;
 
         wl[i] = l + el * dk[i];
@@ -766,6 +833,25 @@ void VocalProcessor::processChunk (const float* inL, const float* inR, float* ou
             l *= g; r *= g;
         }
         else chopper.gain = 1.0f;
+
+        // Tremolo and filter sweep, in time with the song
+        const float trem = sTrem.getNextValue(), swp = sSweep.getNextValue();
+        if (trem > 0.0001f || swp > 0.0001f)
+        {
+            const double mp = ppq / motionBeats - std::floor (ppq / motionBeats);
+            const float wave = 0.5f - 0.5f * (float) std::cos (juce::MathConstants<double>::twoPi * mp);
+            if (trem > 0.0001f)
+            {
+                const float tg = 1.0f - trem * 0.9f * wave;
+                l *= tg; r *= tg;
+            }
+            if (swp > 0.0001f)
+            {
+                sweepFilter.setCutoff (350.0f * std::pow (24.0f, 1.0f - wave));
+                l += (sweepFilter.process (0, l) - l) * swp;
+                r += (sweepFilter.process (1, r) - r) * swp;
+            }
+        }
 
         crusher.process (l, r, crushAmt);
         tape.process (l, r, tapeAmt);

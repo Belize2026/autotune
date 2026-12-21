@@ -37,6 +37,38 @@ private:
     MasterProcessor& proc;
 };
 
+// The Link tab: which copies are linked, how loud each one is, and "Balance my stems".
+class LinkView : public juce::Component
+{
+public:
+    explicit LinkView (MasterProcessor&);
+    void paint (juce::Graphics&) override;
+    void resized() override;
+private:
+    MasterProcessor& proc;
+    juce::TextButton balance { "Balance my stems" };
+    juce::String status;
+};
+
+// Quick setup: "What genre is your song?" then "What am I on?", then the magic.
+class SetupPanel : public juce::Component
+{
+public:
+    explicit SetupPanel (MasterProcessor&);
+    void open();                       // shows it, with the current answers picked
+    void paint (juce::Graphics&) override;
+    void resized() override;
+    void mouseDown (const juce::MouseEvent&) override {} // clicks do not fall through to the plugin
+    std::function<void()> onDone;
+private:
+    void update();
+    MasterProcessor& proc;
+    juce::OwnedArray<juce::TextButton> genreButtons, trackButtons;
+    juce::TextButton go { "Do the magic" }, skip { "Skip" };
+    int genre = -1, track = -1;
+    juce::Rectangle<int> card;
+};
+
 class MasterContent : public juce::Component, private juce::Timer
 {
 public:
@@ -50,17 +82,20 @@ private:
 
     MasterProcessor& proc;
     TopBar top;
-    Tabs tabs { { "Auto EQ", "EQ", "Stem tools", "Finish" } };
+    Tabs tabs { { "Auto EQ", "EQ", "Stem tools", "Finish", "Link" } };
+    juce::TextButton setupButton { "Quick setup" };
     juce::Slider bigKnob;
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> bigAttachment;
 
-    juce::Component autoPage, eqPage, stemPage, finishPage;
+    juce::Component autoPage, eqPage, stemPage, finishPage, linkPage;
+    LinkView linkView;
+    SetupPanel setup;
     AutoEqView autoView;
     eq::EqGraph eqGraph;
     eq::EqBandCard eqBand;
     EqTipCard eqTips;
     SidechainCard scCard;
-    juce::OwnedArray<juce::Component> autoCells, stemCells, finishCells;
+    juce::OwnedArray<juce::Component> autoCells, stemCells, finishCells, linkCells;
     juce::TextButton resetMeter { "Reset" };
     int shownProgram = -1;
     juce::TooltipWindow tooltips { this, 600 };

@@ -137,7 +137,10 @@ void SidechainCard::paint (juce::Graphics& g)
     const int track = trackOf (proc);
     const float sc = proc.sidechainLevel.load (std::memory_order_relaxed);
     const float room = proc.roomReduction.load (std::memory_order_relaxed);
-    const bool hearing = sc > 0.0005f;
+    const float linked = proc.linkedLevel.load (std::memory_order_relaxed);
+    const int source = msg::link::roomSourceFor (track);
+    const bool viaLink = sc <= 0.0005f && linked >= 0.0f && source >= 0;
+    const bool hearing = sc > 0.0005f || (viaLink && linked > 0.0005f);
 
     g.setColour (colours::ink);
     g.setFont (font (16.0f, true));
@@ -152,7 +155,9 @@ void SidechainCard::paint (juce::Graphics& g)
     g.setColour (colours::ink);
     g.drawEllipse ((float) x0, 14.0f, 14.0f, 14.0f, 2.0f);
     g.setFont (font (14.5f, true));
-    g.drawText (hearing ? "Hearing the sidechain" : "No sidechain coming in", x0 + 22, 10, 300, 22, juce::Justification::left);
+    const juce::String what = viaLink ? juce::String ("Listening to the linked ") + kTrackTypes[(size_t) source].name
+                            : hearing ? juce::String ("Hearing the sidechain") : juce::String ("No sidechain coming in");
+    g.drawFittedText (what, x0 + 22, 10, getWidth() - x0 - 40, 22, juce::Justification::left, 1, 0.8f);
 
     auto bar = juce::Rectangle<float> ((float) x0, 40.0f, (float) (getWidth() - x0 - 20), 18.0f);
     g.setColour (colours::paper);
@@ -186,9 +191,222 @@ void EqTipCard::paint (juce::Graphics& g)
 }
 
 //==============================================================================
+LinkView::LinkView (MasterProcessor& p) : proc (p)
+{
+    balance.setTooltip ("Sets the level of every linked stem against your vocals. Play the whole song first so it can measure.");
+    balance.onClick = [this]
+    {
+        const int n = proc.balanceStems();
+        status = n > 0 ? "Done. " + juce::String (n) + (n == 1 ? " stem was" : " stems were") + " set against your vocals."
+               : n < 0 ? juce::String ("Add a Master Enhancer set to Vocals, then play your song.")
+                       : juce::String ("Play your song first so every stem can be measured.");
+        repaint();
+    };
+    addAndMakeVisible (balance);
+}
+
+void LinkView::resized() { balance.setBounds (getWidth() - 20 - 200, 12, 200, 38); }
+
+void LinkView::paint (juce::Graphics& g)
+{
+    drawCard (g, getLocalBounds().toFloat());
+    const int group = proc.linkGroup(), self = proc.linkSlot(), track = proc.trackType();
+    balance.setVisible (track == 0);
+
+    g.setColour (colours::ink);
+    g.setFont (font (18.0f, true));
+    g.drawText (group == 0 ? juce::String ("Link is off") : "Linked: Group " + juce::String (group), 16, 12, 300, 24, juce::Justification::left);
+    g.setColour (colours::mute);
+    g.setFont (font (13.5f));
+    const juce::String intro = group == 0
+        ? juce::String ("Turn Link on to make every Master Enhancer in your song work as a team.")
+        : track == 0 ? juce::String ("This is the master. Stems copy its genre, and Balance my stems sets their levels.")
+                     : juce::String ("This is a stem. It follows the master and talks to the other stems.");
+    g.drawFittedText (intro, 16, 36, getWidth() - (track == 0 ? 260 : 32), 36, juce::Justification::topLeft, 2, 1.0f);
+
+    // Table of every linked copy
+    const int top = 84, rowH = 30;
+    const int cx[] = { 16, 220, 380, 490, 610 };
+    g.setColour (colours::ink);
+    g.setFont (font (13.5f, true));
+    const char* heads[] = { "On", "Genre", "Now", "Whole song", "Level" };
+    for (int c = 0; c < 5; ++c) g.drawText (heads[c], cx[c], top, 150, 20, juce::Justification::left);
+    g.fillRect (16, top + 22, getWidth() - 32, 2);
+
+    auto fmt = [] (float v) { return v <= -69.0f ? juce::String ("-") : juce::String (v, 1); };
+    int row = 0;
+    if (group > 0)
+    {
+        auto& b = msg::link::board();
+        // Master first, then the stems in track order.
+        for (int t = 0; t < (int) kTrackTypes.size(); ++t)
+            for (int i = 0; i < msg::link::kSlots; ++i)
+            {
+                auto& sl = b[(size_t) i];
+                if (! sl.used.load() || sl.group.load() != group || sl.track.load() != t) continue;
+                const int y = top + 28 + row * rowH;
+                if (y + rowH > getHeight() - 40) break;
+                if (i == self)
+                {
+                    g.setColour (colours::soft);
+                    g.fillRoundedRectangle (12.0f, (float) y, (float) getWidth() - 24.0f, (float) rowH - 2.0f, 8.0f);
+                }
+                g.setColour (t == 0 ? colours::pink : colours::teal.darker (0.2f));
+                g.fillEllipse ((float) cx[0], (float) y + 9.0f, 11.0f, 11.0f);
+                g.setColour (colours::ink);
+                g.setFont (font (14.5f, i == self));
+                g.drawText (juce::String (kTrackTypes[(size_t) t].name) + (i == self ? " (this one)" : ""), cx[0] + 18, y, 190, rowH, juce::Justification::left);
+                g.setFont (font (14.5f));
+                g.drawText (kGenres[(size_t) juce::jlimit (0, (int) kGenres.size() - 1, sl.genre.load())].name, cx[1], y, 150, rowH, juce::Justification::left);
+                g.drawText (fmt (sl.shortTerm.load()) + " LUFS", cx[2], y, 110, rowH, juce::Justification::left);
+                g.drawText (fmt (sl.integrated.load()) + " LUFS", cx[3], y, 120, rowH, juce::Justification::left);
+                const float tr = sl.trimDb.load();
+                g.drawText ((tr > 0.05f ? "+" : "") + juce::String (tr, 1) + " dB", cx[4], y, 100, rowH, juce::Justification::left);
+                ++row;
+            }
+    }
+    g.setColour (colours::mute);
+    g.setFont (font (13.5f));
+    if (row <= 1 && group > 0)
+        g.drawFittedText ("No other copies found yet. Put a Master Enhancer on your master track and on each stem, all on the same group.",
+                          16, top + 28 + row * rowH + 6, getWidth() - 32, 40, juce::Justification::topLeft, 2, 1.0f);
+
+    // What Make room is listening to, and the result of the last balance.
+    const int src = msg::link::roomSourceFor (track);
+    juce::String foot;
+    if (src >= 0 && group > 0)
+        foot = juce::String ("Make room listens to the linked ") + kTrackTypes[(size_t) src].name
+               + " when no sidechain is plugged in. Turn up Make room on the Stem tools tab.";
+    if (status.isNotEmpty()) foot = status;
+    g.setColour (status.isNotEmpty() ? colours::ink : colours::mute);
+    g.setFont (font (13.5f, status.isNotEmpty()));
+    g.drawFittedText (foot, 16, getHeight() - 34, getWidth() - 32, 26, juce::Justification::left, 1, 0.8f);
+}
+
+//==============================================================================
+SetupPanel::SetupPanel (MasterProcessor& p) : proc (p)
+{
+    for (int i = 0; i < (int) kGenres.size(); ++i)
+    {
+        auto* b = genreButtons.add (new juce::TextButton (kGenres[(size_t) i].name));
+        b->setClickingTogglesState (true);
+        b->setRadioGroupId (7101);
+        b->onClick = [this, i] { genre = i; update(); };
+        addAndMakeVisible (b);
+    }
+    static const char* trackNames[] = { "Master track (full mix)", "Vocals", "Drums", "808 / Bass", "Music / Synths", "Adlibs" };
+    for (int i = 0; i < (int) kTrackTypes.size(); ++i)
+    {
+        auto* b = trackButtons.add (new juce::TextButton (trackNames[i]));
+        b->setClickingTogglesState (true);
+        b->setRadioGroupId (7102);
+        b->onClick = [this, i] { track = i; update(); };
+        addAndMakeVisible (b);
+    }
+    go.onClick = [this]
+    {
+        if (genre < 0 || track < 0) return;
+        proc.applyMagic (genre, track);
+        setVisible (false);
+        if (onDone) onDone();
+    };
+    skip.onClick = [this]
+    {
+        proc.setupDone.store (true);
+        setVisible (false);
+        if (onDone) onDone();
+    };
+    addAndMakeVisible (go);
+    addAndMakeVisible (skip);
+}
+
+void SetupPanel::open()
+{
+    if (proc.setupDone.load())
+    {
+        genre = proc.genreIndex();
+        track = proc.trackType();
+    }
+    else
+    {
+        genre = track = -1;
+        // A stem linked to a master starts on the master's genre.
+        const int m = msg::link::findMaster (proc.linkGroup(), proc.linkSlot());
+        if (m >= 0) genre = msg::link::board()[(size_t) m].genre.load();
+    }
+    for (int i = 0; i < genreButtons.size(); ++i) genreButtons[i]->setToggleState (i == genre, juce::dontSendNotification);
+    for (int i = 0; i < trackButtons.size(); ++i) trackButtons[i]->setToggleState (i == track, juce::dontSendNotification);
+    update();
+    setVisible (true);
+    toFront (true);
+}
+
+void SetupPanel::update()
+{
+    for (auto* b : trackButtons) { b->setEnabled (genre >= 0); b->setAlpha (genre >= 0 ? 1.0f : 0.35f); }
+    go.setEnabled (genre >= 0 && track >= 0);
+    go.setAlpha (go.isEnabled() ? 1.0f : 0.35f);
+    repaint();
+}
+
+void SetupPanel::resized()
+{
+    card = getLocalBounds().withSizeKeepingCentre (880, 640);
+    const int x0 = card.getX() + 28, w = card.getWidth() - 56, gap = 10;
+    {
+        const int cols = 4, bw = (w - gap * (cols - 1)) / cols, bh = 44;
+        for (int i = 0; i < genreButtons.size(); ++i)
+            genreButtons[i]->setBounds (x0 + (i % cols) * (bw + gap), card.getY() + 140 + (i / cols) * (bh + gap), bw, bh);
+    }
+    {
+        const int cols = 3, bw = (w - gap * (cols - 1)) / cols, bh = 52;
+        for (int i = 0; i < trackButtons.size(); ++i)
+            trackButtons[i]->setBounds (x0 + (i % cols) * (bw + gap), card.getY() + 392 + (i / cols) * (bh + gap), bw, bh);
+    }
+    go.setBounds (card.getRight() - 28 - 240, card.getBottom() - 28 - 52, 240, 52);
+    skip.setBounds (go.getX() - 12 - 120, go.getY(), 120, 52);
+}
+
+void SetupPanel::paint (juce::Graphics& g)
+{
+    g.fillAll (colours::ink.withAlpha (0.55f));
+    drawCard (g, card.toFloat(), colours::paper);
+    g.setColour (colours::pink);
+    g.fillRoundedRectangle (card.toFloat().withHeight (10.0f).reduced (14.0f, 0.0f).translated (0.0f, 2.0f), 4.0f);
+
+    const int x0 = card.getX() + 28, w = card.getWidth() - 56;
+    g.setColour (colours::ink);
+    g.setFont (font (30.0f, true));
+    g.drawText ("Quick setup", x0, card.getY() + 22, w, 38, juce::Justification::left);
+    g.setColour (colours::mute);
+    g.setFont (font (15.0f));
+    g.drawText ("Answer two questions and the Master Enhancer sets itself up for you.", x0, card.getY() + 60, w, 22, juce::Justification::left);
+
+    g.setColour (colours::ink);
+    g.setFont (font (20.0f, true));
+    g.drawText ("1. What genre is your song?", x0, card.getY() + 104, w, 28, juce::Justification::left);
+    g.setColour (genre >= 0 ? colours::ink : colours::ink.withAlpha (0.35f));
+    g.drawText ("2. What am I on?", x0, card.getY() + 356, w, 28, juce::Justification::left);
+
+    // A plain hint under the questions.
+    juce::String hint;
+    const int m = msg::link::findMaster (proc.linkGroup(), proc.linkSlot());
+    if (genre < 0) hint = "Pick the closest one. Universal works for anything.";
+    else if (track < 0) hint = "Put one Master Enhancer on your master track and one on each stem. They link up by themselves.";
+    else if (track == 0) hint = "Last plugin on your master track. It makes the whole song loud and balanced.";
+    else if (m >= 0) hint = juce::String ("Linked to your master track (") + kGenres[(size_t) juce::jlimit (0, 11, msg::link::board()[(size_t) m].genre.load())].name + ").";
+    else hint = "On a stem it stays gentle, so the master track copy can do the loud part.";
+    g.setColour (colours::mute);
+    g.setFont (font (14.0f));
+    g.drawFittedText (hint, x0, card.getBottom() - 28 - 52, w - 400, 52, juce::Justification::centredLeft, 2, 1.0f);
+}
+
+//==============================================================================
 MasterContent::MasterContent (MasterProcessor& p)
     : proc (p),
       top (p, juce::ImageCache::getFromMemory (BinaryData::logo_png, BinaryData::logo_pngSize), "Master Enhancer"),
+      linkView (p),
+      setup (p),
       autoView (p),
       eqGraph (p.apvts, p.spectrum, [&p] { return p.getSampleRateForUi(); }),
       eqBand (p.apvts),
@@ -200,6 +418,9 @@ MasterContent::MasterContent (MasterProcessor& p)
 
     addAndMakeVisible (tabs);
     tabs.onChange = [this] (int i) { showPage (i); };
+    setupButton.setTooltip ("Answer two questions and it sets itself up: your genre, and what this is on.");
+    setupButton.onClick = [this] { setup.open(); };
+    addAndMakeVisible (setupButton);
 
     bigKnob.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
     bigKnob.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
@@ -237,7 +458,11 @@ MasterContent::MasterContent (MasterProcessor& p)
     finishCells.add (new ToggleCell (s, kMonoId, "Mono check", kMonoDesc, "Mono", "Stereo"));
     finishCells.add (knob (kOutput));
 
-    for (auto* arr : { &autoCells, &stemCells, &finishCells })
+    linkCells.add (new ChoiceCell (s, kLinkId, "Link", kLinkDesc));
+    linkCells.add (new ToggleCell (s, kFollowId, "Follow master", kFollowDesc, "Following", "Own genre"));
+    linkCells.add (knob (kTrim));
+
+    for (auto* arr : { &autoCells, &stemCells, &finishCells, &linkCells })
         for (auto* c : *arr)
         {
             if (auto* k = dynamic_cast<KnobCell*> (c)) k->setDescriptionSize (13.5f);
@@ -253,12 +478,19 @@ MasterContent::MasterContent (MasterProcessor& p)
     stemPage.addAndMakeVisible (scCard);
     for (auto* c : stemCells) stemPage.addAndMakeVisible (c);
     for (auto* c : finishCells) finishPage.addAndMakeVisible (c);
-    for (auto* pg : { &autoPage, &eqPage, &stemPage, &finishPage }) addChildComponent (pg);
+    linkPage.addAndMakeVisible (linkView);
+    for (auto* c : linkCells) linkPage.addAndMakeVisible (c);
+    for (auto* pg : { &autoPage, &eqPage, &stemPage, &finishPage, &linkPage }) addChildComponent (pg);
     showPage (0);
 
     resetMeter.setTooltip ("Starts measuring the whole song again. Press it, then play the song from the start.");
     resetMeter.onClick = [this] { proc.resetMeterRequest.store (true); };
     addAndMakeVisible (resetMeter);
+
+    // A brand new copy opens with the quick setup.
+    addChildComponent (setup);
+    setup.onDone = [this] { shownProgram = -1; top.refresh(); repaint(); };
+    if (! proc.setupDone.load()) setup.open();
 
     setSize (baseW, baseH);
     timerCallback();
@@ -268,7 +500,7 @@ MasterContent::MasterContent (MasterProcessor& p)
 void MasterContent::showPage (int index)
 {
     int i = 0;
-    for (auto* pg : { &autoPage, &eqPage, &stemPage, &finishPage }) pg->setVisible (index == i++);
+    for (auto* pg : { &autoPage, &eqPage, &stemPage, &finishPage, &linkPage }) pg->setVisible (index == i++);
 }
 
 void MasterContent::timerCallback()
@@ -278,6 +510,7 @@ void MasterContent::timerCallback()
     if (autoPage.isVisible()) autoView.repaint();
     if (stemPage.isVisible()) scCard.repaint();
     if (eqPage.isVisible()) eqTips.repaint();
+    if (linkPage.isVisible()) linkView.repaint();
     repaint (0, 370, 330, 370);
 }
 
@@ -285,10 +518,12 @@ void MasterContent::resized()
 {
     top.setBounds (0, 0, baseW, 76);
     bigKnob.setBounds (330 / 2 - 90, 90, 180, 180);
-    tabs.setBounds (350, 92, baseW - 350 - 18, 46);
+    tabs.setBounds (350, 92, baseW - 350 - 18 - 150, 46);
+    setupButton.setBounds (baseW - 18 - 140, 92, 140, 46);
+    setup.setBounds (getLocalBounds());
 
     const auto page = juce::Rectangle<int> (350, 152, baseW - 350 - 14, baseH - 152 - 12);
-    for (auto* p : { &autoPage, &eqPage, &stemPage, &finishPage }) p->setBounds (page);
+    for (auto* p : { &autoPage, &eqPage, &stemPage, &finishPage, &linkPage }) p->setBounds (page);
     const auto area = page.withZeroOrigin();
     const int gap = 10;
 
@@ -322,6 +557,14 @@ void MasterContent::resized()
         for (auto* c : finishCells) items.add (c);
         layoutGrid (items, area, 3, 3, gap);
     }
+    // Link: the list of linked copies, then the three link controls.
+    {
+        const int cellH = 170;
+        linkView.setBounds (0, 0, area.getWidth(), area.getHeight() - cellH - gap);
+        juce::Array<juce::Component*> items;
+        for (auto* c : linkCells) items.add (c);
+        layoutGrid (items, area.withTrimmedTop (area.getHeight() - cellH), 3, 1, gap);
+    }
     resetMeter.setBounds (210, 600, 90, 34);
 }
 
@@ -341,7 +584,8 @@ void MasterContent::paint (juce::Graphics& g)
     const auto& pr = kPresets[(size_t) juce::jlimit (0, (int) kPresets.size() - 1, proc.getCurrentProgram())];
     g.setFont (font (13.5f));
     g.setColour (colours::mute);
-    g.drawFittedText (pr.description, 24, 326, 282, 44, juce::Justification::centredTop, 3, 1.0f);
+    const juce::String desc = proc.magicNote.isNotEmpty() && proc.magicGenre == genreOf (proc) && proc.magicTrack == trackOf (proc) ? proc.magicNote : juce::String (pr.description);
+    g.drawFittedText (desc, 24, 326, 282, 44, juce::Justification::centredTop, 3, 1.0f);
 
     // Loudness meter
     drawCard (g, { 16.0f, 378.0f, 300.0f, 350.0f }, colours::yellow);

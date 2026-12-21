@@ -105,6 +105,31 @@ inline const std::vector<Preset> kPresets {
       detail::core (35, 0, { 70, 55, 60, 20, 25, 0, 45, 45 }, { 50, 30, 60, 75 }, 2, 28,
                     { { "tape", 45 }, { "chorus", 40 }, { "body", 30 }, { "fxtone", -40 }, { "duck", 40 } }) },
 
+    { "Vocoder Bot",
+      "Your voice becomes a singing synth playing power chords in your key. Hard robot hyperpop.",
+      detail::core (85, 0, { 75, 70, 65, 35, 25, 0, 70, 70 }, { 30, 18, 25, 45 }, 1, 20,
+                    { { "vocoder", 75 }, { "vchord", 1 }, { "width", 30 } }) },
+
+    { "Shimmer Angel",
+      "Soft and floating with a glowing octave up reverb, gentle vibrato and slow flanger.",
+      detail::core (45, 1.0f, { 70, 55, 65, 15, 10, 0, 50, 85 }, { 50, 20, 60, 85 }, 2, 28,
+                    { { "shimmer", 70 }, { "vibrato", 25 }, { "flanger", 25 }, { "duck", 45 }, { "fxtone", 25 } }) },
+
+    { "Megaphone Rage",
+      "Shouted, thin and distorted, pumping in eighth notes. Loud ravecore and rage energy.",
+      detail::core (90, 0, { 75, 85, 60, 50, 55, 0, 85, 55 }, { 25, 15, 15, 30 }, 3, 18,
+                    { { "megaphone", 70 }, { "tremolo", 35 }, { "mrate", 3 }, { "harm1", 6 }, { "mix1", 20 } }) },
+
+    { "Sub Monster",
+      "Deep and huge. A low sub voice and a ring mod edge under a dark, hard tune.",
+      detail::core (85, -2.0f, { 75, 80, 60, 40, 40, 0, 75, 45 }, { 30, 18, 20, 40 }, 0, 20,
+                    { { "subvoice", 70 }, { "ringmod", 20 }, { "fxtone", -30 } }) },
+
+    { "Whisper Wah",
+      "Breathy and moving. A whisper layer and a filter that opens and closes every half note.",
+      detail::core (60, 0.5f, { 70, 60, 70, 20, 15, 0, 60, 75 }, { 40, 25, 35, 55 }, 2, 24,
+                    { { "whisper", 45 }, { "sweep", 60 }, { "mrate", 1 }, { "chorus", 20 } }) },
+
     { "Kets4eki style",
       "High, bright and euphoric. Formant up and an octave layer for party hyperpop." MSG_INSPIRED_THEIR,
       detail::core (75, 2.5f, { 75, 70, 70, 55, 35, 0, 75, 85 }, { 60, 22, 35, 55 }, 1, 22,
@@ -120,7 +145,7 @@ inline const std::vector<Preset> kPresets {
       detail::core (90, -1.0f, { 75, 85, 60, 65, 55, 0, 80, 55 }, { 40, 25, 25, 40 }, 1, 23,
                     { { "harm1", 6 }, { "mix1", 20 } }) },
 
-    { "barleyhuman style",
+    { "barely human style",
       "Soft, emo and spacey. Wide doubles, dotted echo and a big room." MSG_INSPIRED_THEIR,
       detail::core (55, 0.5f, { 70, 60, 65, 40, 20, 0, 55, 75 }, { 70, 35, 65, 75 }, 2, 27,
                     { { "harm1", 1 }, { "mix1", 15 }, { "width", 25 } }) },

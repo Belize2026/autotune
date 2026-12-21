@@ -592,6 +592,93 @@ static void testVocal (const juce::File& outDir)
         writeWav (chopped, outDir.getChildFile ("glitch chop 16ths.wav"));
     }
 
+    std::cout << "\nMore FX:" << std::endl;
+    {
+        FakeHead head;
+        auto base = [&]
+        {
+            proc.setCurrentProgram (presetIndex (proc, "Clean Rap"));
+            setParam (proc.apvts, "scale", 0.0f);
+            setParam (proc.apvts, "power", 1.0f);
+        };
+        base();
+        const auto plain = run (proc, voice, 1, 512, &head);
+        for (auto& k : msg::vocal::kMoreFx)
+        {
+            base();
+            setParam (proc.apvts, k.id, 100.0f);
+            const auto out = run (proc, voice, 1, 512, &head);
+            const float diff = maxDiff (plain, out, 0, out.getNumSamples());
+            const float peak = out.getMagnitude (0, out.getNumSamples());
+            check (allFinite (out) && diff > 0.02f && peak <= 0.8913f && rmsDb (out) > -40.0,
+                   juce::String (k.name) + " at 100 changes the sound (difference " + juce::String (diff, 3)
+                       + ", peak " + juce::String (peak, 3) + ")");
+            writeWav (out, outDir.getChildFile ("more fx " + juce::String (k.name) + ".wav"));
+        }
+
+        // Each vocoder chord works.
+        for (int c = 0; c < (int) msg::vocal::kVocoderChordNames.size(); ++c)
+        {
+            base();
+            setParam (proc.apvts, "vocoder", 100.0f);
+            setParam (proc.apvts, "vchord", (float) c);
+            const auto out = run (proc, voice, 1, 512, &head);
+            check (allFinite (out) && rmsDb (out) > -40.0, juce::String ("Vocoder chord ") + msg::vocal::kVocoderChordNames[(size_t) c] + " plays");
+        }
+
+        // The vocoder sings the note the autotune picked.
+        {
+            base();
+            setParam (proc.apvts, "vocoder", 100.0f);
+            setParam (proc.apvts, "vchord", 0.0f);
+            const auto in = makeVoice (3.0, 30.0f, true); // 30 cents sharp of A
+            const auto out = run (proc, in, 1, 512, &head);
+            const double hz = measurePitch (out.getReadPointer (0), (int) SR, out.getNumSamples());
+            check (std::abs (cents (hz, 440.0)) < 25.0, "Vocoder plays the tuned note: " + juce::String (hz, 1) + " Hz (want 440)");
+        }
+
+        // Vibrato makes the pitch move.
+        {
+            base();
+            setParam (proc.apvts, "vibrato", 100.0f);
+            const auto in = makeVoice (3.0, 0.0f, true);
+            const auto out = run (proc, in, 1, 512, &head);
+            double lo = 1.0e9, hi = 0.0;
+            for (int st = (int) SR; st + 6000 < out.getNumSamples(); st += 1200)
+            {
+                const double hz = measurePitch (out.getReadPointer (0), st, st + 4200);
+                if (hz > 0.0) { lo = std::min (lo, hz); hi = std::max (hi, hz); }
+            }
+            const double swing = cents (hi, lo);
+            check (swing > 40.0 && swing < 250.0, "Vibrato swings the pitch by " + juce::String (swing, 0) + " cents");
+        }
+
+        // Tremolo pulses in time with the song.
+        {
+            base();
+            setParam (proc.apvts, "tremolo", 100.0f);
+            setParam (proc.apvts, "mrate", 2.0f); // 1/4 note
+            head.bpm = 120.0;
+            const auto out = run (proc, sine (4.0, 440.0, 0.1f), 1, 512, &head);
+            const int L = proc.getLatencySamples();
+            double loud = 0.0, quiet = 0.0; int nl = 0, nq = 0;
+            for (int j = L + (int) SR; j < out.getNumSamples(); ++j)
+            {
+                const double beat = (double) (j - L) / SR * 2.0;
+                const double ph = beat - std::floor (beat);
+                const double v = std::abs (out.getSample (0, j));
+                if (ph < 0.08 || ph > 0.92) { loud += v; ++nl; }
+                else if (ph > 0.42 && ph < 0.58) { quiet += v; ++nq; }
+            }
+            const double ratio = (quiet / std::max (1, nq)) / (loud / std::max (1, nl) + 1e-12);
+            check (ratio < 0.3, "Tremolo dips between the beats (level in the dip: " + juce::String (ratio * 100.0, 0) + "%)");
+        }
+
+        // The new presets play.
+        for (auto* name : { "Vocoder Bot", "Shimmer Angel", "Megaphone Rage", "Sub Monster", "Whisper Wah", "barely human style" })
+            check (presetIndex (proc, name) >= 0, juce::String ("preset \"") + name + "\" is there");
+    }
+
     std::cout << "\nSpeed:" << std::endl;
     {
         proc.setCurrentProgram (presetIndex (proc, "Robot Max"));
@@ -620,7 +707,7 @@ static void testVocal (const juce::File& outDir)
 
     proc.setCurrentProgram (presetIndex (proc, "Glitch Pop"));
     run (proc, voice, 1);
-    snapshotAll (proc, outDir, "MSG", { "Autotune", "EQ", "Vocal", "Effects", "Glitch" });
+    snapshotAll (proc, outDir, "MSG", { "Autotune", "EQ", "Vocal", "Effects", "More FX", "Glitch" });
 }
 
 //==============================================================================
@@ -909,10 +996,218 @@ static void testMaster (const juce::File& outDir)
         proc.setBusesLayout (plainLayout);
     }
 
+    std::cout << "\nQuick setup:" << std::endl;
+    {
+        MasterProcessor fresh;
+        check (! fresh.setupDone.load(), "a brand new copy asks the setup questions");
+        snapshot (fresh, outDir.getChildFile ("window Master Enhancer 0 Quick setup.png"), 0);
+
+        // Old projects (saved before the quick setup existed) do not ask again.
+        juce::MemoryBlock mb;
+        fresh.getStateInformation (mb);
+        auto xml = juce::AudioProcessor::getXmlFromBinary (mb.getData(), (int) mb.getSize());
+        xml->removeAttribute ("setupDone");
+        juce::MemoryBlock old;
+        juce::AudioProcessor::copyXmlToBinary (*xml, old);
+        MasterProcessor reopened;
+        reopened.setStateInformation (old.getData(), (int) old.getSize());
+        check (reopened.setupDone.load(), "an old project opens without the setup questions");
+
+        bool allMatch = true;
+        for (int g = 0; g < (int) msg::master::kGenres.size(); ++g)
+            for (int t = 0; t < (int) msg::master::kTrackTypes.size(); ++t)
+            {
+                fresh.applyMagic (g, t);
+                allMatch = allMatch && (int) fresh.apvts.getRawParameterValue ("genre")->load() == g
+                                    && (int) fresh.apvts.getRawParameterValue ("track")->load() == t;
+            }
+        check (allMatch && fresh.setupDone.load(), "the magic works for all 12 genres x 6 track types");
+
+        fresh.applyMagic (3, 2); // Ravecore drums
+        check (std::abs (fresh.apvts.getRawParameterValue ("punch")->load() - 65.0f) < 0.6f,
+               "Ravecore drums get extra punch (" + juce::String (fresh.apvts.getRawParameterValue ("punch")->load(), 0) + ")");
+        fresh.applyMagic (11, 1); // Lo-fi vocals
+        check (fresh.apvts.getRawParameterValue ("air")->load() < 0.0f, "Lo-fi vocals get less air");
+        fresh.applyMagic (1, 3); // Hyperpop 808
+        check ((int) fresh.apvts.getRawParameterValue ("roomband")->load() == 1 && fresh.apvts.getRawParameterValue ("room")->load() > 50.0f,
+               "the 808 is set to make room in the low end for the drums");
+
+        for (int t = 0; t < (int) msg::master::kTrackTypes.size(); ++t)
+        {
+            fresh.applyMagic (1, t);
+            const auto out = run (fresh, song, 2);
+            check (allFinite (out) && out.getMagnitude (0, out.getNumSamples()) <= 0.8913f && rmsDb (out) > -40.0,
+                   juce::String ("Hyperpop magic on ") + msg::master::kTrackTypes[(size_t) t].name + " plays cleanly");
+        }
+
+        juce::MemoryBlock saved;
+        fresh.getStateInformation (saved);
+        MasterProcessor back;
+        back.setStateInformation (saved.getData(), (int) saved.getSize());
+        check (back.setupDone.load() && (int) back.apvts.getRawParameterValue ("track")->load() == 5, "the setup is remembered");
+    }
+
+    std::cout << "\nLink:" << std::endl;
+    {
+        auto usedSlots = []
+        {
+            int c = 0;
+            for (auto& sl : msg::link::board()) c += sl.used.load();
+            return c;
+        };
+        const int before = usedSlots();
+
+        // Runs several copies side by side, block by block, like a DAW playing a song.
+        auto together = [] (std::vector<MasterProcessor*> procs, std::vector<juce::AudioBuffer<float>> ins)
+        {
+            FakeHead head;
+            for (auto* p : procs) { p->setPlayConfigDetails (2, 2, SR, 512); p->setPlayHead (&head); p->prepareToPlay (SR, 512); }
+            const int n = ins[0].getNumSamples();
+            std::vector<juce::AudioBuffer<float>> outs (procs.size(), juce::AudioBuffer<float> (2, n));
+            juce::AudioBuffer<float> block (2, 512);
+            juce::MidiBuffer midi;
+            for (int st = 0; st < n; st += 512)
+            {
+                const int len = std::min (512, n - st);
+                head.time = st;
+                for (size_t k = 0; k < procs.size(); ++k)
+                {
+                    block.setSize (2, len, false, false, true);
+                    for (int c = 0; c < 2; ++c) block.copyFrom (c, 0, ins[k], std::min (c, ins[k].getNumChannels() - 1), st, len);
+                    procs[k]->processBlock (block, midi);
+                    for (int c = 0; c < 2; ++c) outs[k].copyFrom (c, st, block, c, 0, len);
+                }
+            }
+            for (auto* p : procs) p->setPlayHead (nullptr);
+            return outs;
+        };
+        auto setLink = [] (MasterProcessor& p, int group) { setParam (p.apvts, "link", (float) group); };
+        // Noise bursts: on for half a second, off for half a second.
+        auto bursts = [] (double seconds, float amp, double lowHz)
+        {
+            juce::AudioBuffer<float> b (2, (int) (seconds * SR));
+            juce::Random rnd (9);
+            for (int i = 0; i < b.getNumSamples(); ++i)
+            {
+                const bool on = (i / (int) (SR / 2)) % 2 == 1;
+                const float v = ! on ? 0.0f : lowHz > 0.0 ? amp * (float) std::sin (juce::MathConstants<double>::twoPi * lowHz * i / SR)
+                                                          : (rnd.nextFloat() * 2.0f - 1.0f) * amp;
+                b.setSample (0, i, v); b.setSample (1, i, v);
+            }
+            return b;
+        };
+        auto silence = [] (double seconds) { juce::AudioBuffer<float> b (2, (int) (seconds * SR)); b.clear(); return b; };
+        auto onHalves = [] (const juce::AudioBuffer<float>& b, int L)
+        {
+            const int h = (int) (SR / 2);
+            double on = 0.0;
+            for (int k : { 5, 7 }) on += rmsRange (b, k * h + L + 4800, (k + 1) * h + L - 2400);
+            return on / 2.0;
+        };
+
+        MasterProcessor master, vocals, music;
+        for (auto* p : { &master, &vocals, &music }) setLink (*p, 3);
+        master.applyMagic (3, 0);   // Ravecore master
+        vocals.applyMagic (0, 1);   // asked for Universal...
+        music.applyMagic (1, 4);
+        master.linkTick();
+        vocals.linkTick();
+        check ((int) vocals.apvts.getRawParameterValue ("genre")->load() == 3, "stems copy the genre from the master (Ravecore)");
+        check (msg::link::findMaster (3, vocals.linkSlot()) == master.linkSlot(), "stems find the master copy");
+
+        setParam (vocals.apvts, "follow", 0.0f);
+        setParam (master.apvts, "genre", 1.0f);
+        master.linkTick(); vocals.linkTick();
+        check ((int) vocals.apvts.getRawParameterValue ("genre")->load() == 3, "with Follow master off, a stem keeps its own genre");
+        setParam (vocals.apvts, "follow", 1.0f);
+        vocals.linkTick();
+        check ((int) vocals.apvts.getRawParameterValue ("genre")->load() == 1, "with Follow master on again, it catches up (Hyperpop)");
+
+        // Make room with no sidechain: the music listens to the linked vocals.
+        setParam (music.apvts, "room", 100.0f);
+        setParam (music.apvts, "roomband", 2.0f);
+        const auto tone = sine (4.2, 300.0, 0.1f, 2);
+        const auto withVox = together ({ &vocals, &music }, { bursts (4.2, 0.3f, 0.0), tone });
+        const auto noVox = together ({ &vocals, &music }, { silence (4.2), tone });
+        const double ducked = onHalves (withVox[1], music.getLatencySamples()) - onHalves (noVox[1], music.getLatencySamples());
+        check (ducked < -6.0, "Music makes room while the linked vocals sing: " + juce::String (-ducked, 1) + " dB, no sidechain routing");
+        const auto reversed = together ({ &music, &vocals }, { tone, bursts (4.2, 0.3f, 0.0) });
+        const double ducked2 = onHalves (reversed[0], music.getLatencySamples()) - onHalves (noVox[1], music.getLatencySamples());
+        check (ducked2 < -6.0, "it still works when the DAW plays the music track first: " + juce::String (-ducked2, 1) + " dB");
+        writeWav (withVox[1], outDir.getChildFile ("master link music makes room.wav"));
+
+        setLink (music, 0);
+        const auto unlinked = together ({ &vocals, &music }, { bursts (4.2, 0.3f, 0.0), tone });
+        const double none = onHalves (unlinked[1], music.getLatencySamples()) - onHalves (noVox[1], music.getLatencySamples());
+        check (std::abs (none) < 0.5, "with Link off, nothing is ducked (" + juce::String (none, 1) + " dB)");
+        setLink (music, 3);
+
+        // The 808 makes room for the drums' low end.
+        {
+            MasterProcessor drums, bass;
+            setLink (drums, 3); setLink (bass, 3);
+            drums.applyMagic (1, 2);
+            bass.applyMagic (1, 3);
+            const auto sub = sine (4.2, 50.0, 0.2f, 2);
+            const auto hit = together ({ &drums, &bass }, { bursts (4.2, 0.4f, 60.0), sub });
+            const auto quiet = together ({ &drums, &bass }, { silence (4.2), sub });
+            const double d = onHalves (hit[1], bass.getLatencySamples()) - onHalves (quiet[1], bass.getLatencySamples());
+            check (d < -4.0, "the 808 ducks under the linked drums: " + juce::String (-d, 1) + " dB");
+        }
+
+        // Balance my stems: drums end up about 3 LU under the vocals.
+        {
+            MasterProcessor drums;
+            setLink (drums, 3);
+            drums.applyMagic (1, 2);
+            setParam (music.apvts, "room", 0.0f);
+            juce::Random rnd (4);
+            juce::AudioBuffer<float> vox (2, (int) (SR * 5.0)), kit (2, (int) (SR * 5.0));
+            for (int i = 0; i < vox.getNumSamples(); ++i)
+            {
+                const float a = (rnd.nextFloat() * 2.0f - 1.0f) * 0.05f, b = (rnd.nextFloat() * 2.0f - 1.0f) * 0.12f;
+                vox.setSample (0, i, a); vox.setSample (1, i, a);
+                kit.setSample (0, i, b); kit.setSample (1, i, b);
+            }
+            together ({ &master, &vocals, &drums }, { kit, vox, kit });
+            for (auto* p : { &master, &vocals, &drums }) p->linkTick();
+            auto& b = msg::link::board();
+            const float vBefore = b[(size_t) vocals.linkSlot()].integrated.load(), dBefore = b[(size_t) drums.linkSlot()].integrated.load();
+            const int changed = master.balanceStems();
+            drums.linkTick();
+            const float trim = drums.apvts.getRawParameterValue ("trim")->load();
+            together ({ &master, &vocals, &drums }, { kit, vox, kit });
+            for (auto* p : { &master, &vocals, &drums }) p->linkTick();
+            const float vAfter = b[(size_t) vocals.linkSlot()].integrated.load(), dAfter = b[(size_t) drums.linkSlot()].integrated.load();
+            check (changed >= 1 && std::abs ((dAfter - vAfter) + 3.0f) < 1.5f,
+                   "Balance my stems: drums went from " + juce::String (dBefore - vBefore, 1) + " to " + juce::String (dAfter - vAfter, 1)
+                       + " LU against the vocals (trim " + juce::String (trim, 1) + " dB, want -3)");
+            drums.setupDone.store (true);
+            drums.magicNote = {};
+            snapshot (drums, outDir.getChildFile ("window Master Enhancer link stem.png"), 4);
+            master.setupDone.store (true);
+            snapshot (master, outDir.getChildFile ("window Master Enhancer link master.png"), 4);
+        }
+
+        // No sidechain and Link off on a lone copy: unchanged from before.
+        MasterProcessor lone;
+        setLink (lone, 0);
+        lone.applyMagic (1, 1);
+        lone.linkTick();
+        check ((int) lone.apvts.getRawParameterValue ("genre")->load() == 1, "a copy with Link off is left alone");
+        check (usedSlots() == before + 4, "each copy takes one place on the link board");
+    }
+    {
+        int c = 0;
+        for (auto& sl : msg::link::board()) c += sl.used.load();
+        check (c == 1, "closing a copy frees its place (" + juce::String (c) + " left, want 1)");
+    }
+
     // Pictures with the Auto EQ learned
+    proc.setupDone.store (true);
     proc.setCurrentProgram (presetIndex (proc, "Stem: Music"));
     run (proc, song, 2);
-    snapshotAll (proc, outDir, "Master Enhancer", { "Auto EQ", "EQ", "Stem tools", "Finish" });
+    snapshotAll (proc, outDir, "Master Enhancer", { "Auto EQ", "EQ", "Stem tools", "Finish", "Link" });
 }
 
 //==============================================================================

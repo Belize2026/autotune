@@ -1,6 +1,7 @@
 #pragma once
 #include <array>
 #include <vector>
+#include <juce_core/juce_core.h>
 #include "msg/Bands.h"
 
 // Master Enhancer: controls, genres, track types and presets.
@@ -45,7 +46,7 @@ inline constexpr std::array<TrackType, 6> kTrackTypes {{
     { "Vocals",         { -24.0f, -13.0f, -4.0f, 0.0f, 0.0f, 0.0f, -1.0f, -3.0f, -6.0f, -11.0f }, "Put it on your vocal bus, after MSG." },
     { "Drums",          {   4.0f,   5.0f,  2.0f, 0.0f,-1.0f, 0.0f,  0.0f, -1.0f, -3.0f,  -7.0f }, "Put it on your drum bus." },
     { "808 / Bass",     {   8.0f,  10.0f,  4.0f,-2.0f,-6.0f, 0.0f, -4.0f, -9.0f,-16.0f, -24.0f }, "Put it on your 808 or bass track." },
-    { "Music / Synths", {  -4.0f,   0.0f,  2.0f, 1.0f, 0.0f, 0.0f, -1.0f, -3.0f, -6.0f, -10.0f }, "Put it on your beat or synth bus. Try Make room with your vocal as the sidechain." },
+    { "Music / Synths", {  -4.0f,   0.0f,  2.0f, 1.0f, 0.0f, 0.0f, -1.0f, -3.0f, -6.0f, -10.0f }, "Put it on your beat or synth bus. Make room listens to your linked vocals, or to a sidechain." },
     { "Adlibs",         { -28.0f, -18.0f, -8.0f,-2.0f, 0.0f, 0.0f,  0.0f, -2.0f, -5.0f,  -9.0f }, "Put it on your adlib bus." },
 }};
 inline constexpr const char* kTrackId = "track";
@@ -87,7 +88,7 @@ inline constexpr std::array<KnobInfo, 7> kStemKnobs {{
     { "vocallift", "Vocal lift",  -100, 100, 0, "", "Turns up the middle of the mix where the main vocal lives. On a full mix this lifts the vocal." },
     { "basslevel", "Bass level",  -100, 100, 0, "", "Turns the low end up or down." },
     { "air",       "Air",         -100, 100, 0, "", "Turns the very top up or down for more or less shine." },
-    { "room",      "Make room",      0, 100, 0, "", "Ducks this track when the sidechain plays, so the vocal or kick cuts through. Set the sidechain in your DAW." },
+    { "room",      "Make room",      0, 100, 0, "", "Ducks this track so the vocal or kick cuts through. It listens to the sidechain, or to the linked vocals (or drums, on an 808)." },
 }};
 enum StemIndex { kPunch, kPhoneBass, kClarity, kVocalLift, kBassLevel, kAir, kRoom };
 
@@ -106,6 +107,15 @@ inline constexpr const char* kMonoDesc = "Hear it in mono, like a phone speaker.
 
 inline constexpr KnobInfo kOutput { "output", "Output", -12, 0, 0, "dB",
     "Final volume after the limiter. Leave at 0 unless you need it quieter." };
+
+// Link tab
+inline constexpr const char* kLinkId = "link";
+inline constexpr const char* kLinkDesc = "Every Master Enhancer in the same group works as a team. Use another group for a second song open at the same time.";
+inline constexpr std::array<const char*, 5> kLinkNames { "Off", "Group 1", "Group 2", "Group 3", "Group 4" };
+inline constexpr const char* kFollowId = "follow";
+inline constexpr const char* kFollowDesc = "Copies the genre from the Master Enhancer on your master track, so every stem aims for the same sound.";
+inline constexpr KnobInfo kTrim { "trim", "Input level", -12, 12, 0, "dB",
+    "Turns the sound up or down before anything else. Balance my stems sets this for you." };
 
 //------------------------------------------------------------------ Presets
 struct Setting { const char* id; float value; };
@@ -129,6 +139,7 @@ namespace detail
 }
 
 inline const std::vector<Preset> kPresets {
+    // The first 12 presets are the genres, in the same order as kGenres. The quick setup relies on this.
     { "Universal",   "A safe, balanced master for any style.",                          detail::finish (0, 0, { 60, 50, 35, 20, 25, 25, 50 }) },
     { "Hyperpop",    "Bright, wide and loud with lifted details. The main MSG sound.",    detail::finish (1, 0, { 70, 60, 45, 40, 45, 40, 70 }, { { "punch", 15 } }) },
     { "Scenecore",   "Sparkly and wide, with a big glossy top end.",                      detail::finish (2, 0, { 70, 55, 45, 45, 50, 35, 70 }, { { "air", 25 } }) },
@@ -149,11 +160,114 @@ inline const std::vector<Preset> kPresets {
       detail::finish (1, 2, { 50, 40, 30, 15, 15, 20, 0 }, { { "punch", 40 } }) },
     { "Stem: 808 / Bass",   "For your 808 or bass. Heard on phones, mono and controlled.",
       detail::finish (5, 3, { 50, 90, 30, 0, 0, 30, 0 }, { { "phonebass", 45 }, { "punch", 15 } }) },
-    { "Stem: Music",        "For your beat or synths. Makes room for the vocal. Set your vocal as the sidechain for Make room.",
+    { "Stem: Music",        "For your beat or synths. Makes room when your linked vocals play, or set your vocal as the sidechain.",
       detail::finish (1, 4, { 55, 50, 30, 20, 40, 20, 0 }, { { "clarity", 25 }, { "room", 50 }, { "roomband", 0 } }) },
     { "Stem: Adlibs",       "For your adlib bus. Thin, bright and out of the way of the main vocal.",
       detail::finish (1, 5, { 60, 0, 30, 30, 50, 10, 0 }, { { "clarity", 35 }, { "air", 20 }, { "basslevel", -30 } }) },
-    { "Stem: 808 under kick", "For your 808. Ducks the low end when the kick hits. Set your kick as the sidechain.",
+    { "Stem: 808 under kick", "For your 808. Ducks the low end when the kick hits. It listens to your linked drums, or set your kick as the sidechain.",
       detail::finish (5, 3, { 40, 90, 20, 0, 0, 25, 0 }, { { "phonebass", 35 }, { "room", 70 }, { "roomband", 1 } }) },
 };
+
+//------------------------------------------------------------------ Quick setup
+// "What genre is your song?" then "What am I on?". The magic starts from the matching preset
+// and then flavours it for the genre.
+inline int magicBasePreset (int genre, int track)
+{
+    if (track <= 0) return genre;                // the genre presets come first
+    return 11 + track;                           // Stem: Vocals, Drums, 808 / Bass, Music, Adlibs
+}
+
+inline float defaultOf (const char* id)
+{
+    const juce::String key (id);
+    for (auto& k : kKnobs) if (key == k.id) return k.defaultValue;
+    for (auto& k : kStemKnobs) if (key == k.id) return k.defaultValue;
+    return 0.0f;
+}
+
+inline float presetValue (const Preset& p, const char* id)
+{
+    float v = defaultOf (id);
+    const juce::String key (id);
+    for (auto& st : p.settings) if (key == st.id) v = st.value;
+    return v;
+}
+
+inline std::vector<Setting> magic (int genre, int track)
+{
+    genre = juce::jlimit (0, (int) kGenres.size() - 1, genre);
+    track = juce::jlimit (0, (int) kTrackTypes.size() - 1, track);
+    const auto& base = kPresets[(size_t) magicBasePreset (genre, track)];
+    std::vector<Setting> out { { "genre", (float) genre }, { "track", (float) track } };
+    auto add = [&] (const char* id, float delta, float lo = 0.0f, float hi = 100.0f)
+    {
+        out.push_back ({ id, juce::jlimit (lo, hi, presetValue (base, id) + delta) });
+    };
+
+    const bool bright = genre == 1 || genre == 2 || genre == 4;     // Hyperpop, Scenecore, Digicore
+    const bool hard   = genre == 3 || genre == 6 || genre == 9;     // Ravecore, Rage, EDM / House
+    const bool trap   = genre == 5;
+    const bool lofi   = genre == 11;
+    const bool smooth = genre == 8;                                  // R&B
+    const bool rock   = genre == 10;
+
+    if (track == 0) return out; // the genre preset already is the magic for a full mix
+
+    switch (track)
+    {
+        case 1: // Vocals
+            if (bright) { add ("air", 15, -100, 100); add ("hype", 10); }
+            if (hard)   { add ("hype", 15); add ("glue", 10); }
+            if (trap)   { add ("clarity", 10); }
+            if (lofi)   { add ("air", -30, -100, 100); add ("warmth", 25); }
+            if (smooth) { add ("warmth", 10); add ("air", -5, -100, 100); }
+            break;
+        case 2: // Drums
+            if (bright) { add ("air", 10, -100, 100); add ("hype", 10); }
+            if (hard)   { add ("punch", 25, -100, 100); add ("warmth", 15); }
+            if (trap)   { add ("punch", 15, -100, 100); }
+            if (rock)   { add ("punch", 10, -100, 100); }
+            if (lofi)   { add ("punch", -40, -100, 100); add ("warmth", 30); add ("air", -30, -100, 100); }
+            if (smooth) { add ("punch", -10, -100, 100); }
+            break;
+        case 3: // 808 / Bass: also makes room for the kick when the drums are linked
+            out.push_back ({ "room", 60 });
+            out.push_back ({ "roomband", 1 });
+            if (hard || trap) add ("phonebass", 15);
+            if (bright)       add ("phonebass", 10);
+            if (lofi)         { add ("phonebass", -25); add ("warmth", 20); }
+            if (smooth)       add ("phonebass", -10);
+            break;
+        case 4: // Music / Synths: makes room for the vocal
+            if (bright) { add ("width", 15); add ("air", 10, -100, 100); }
+            if (hard)   { add ("width", 10); add ("hype", 10); }
+            if (lofi)   { add ("air", -30, -100, 100); add ("warmth", 25); add ("width", -15); }
+            if (smooth) { add ("warmth", 10); }
+            break;
+        case 5: // Adlibs
+            if (bright) { add ("air", 15, -100, 100); add ("width", 10); }
+            if (hard)   { add ("hype", 10); }
+            if (lofi)   { add ("air", -30, -100, 100); add ("warmth", 20); }
+            break;
+        default: break;
+    }
+    return out;
+}
+
+// What the magic did, in one sentence, for the left panel.
+inline juce::String magicSummary (int genre, int track)
+{
+    genre = juce::jlimit (0, (int) kGenres.size() - 1, genre);
+    track = juce::jlimit (0, (int) kTrackTypes.size() - 1, track);
+    const juce::String g (kGenres[(size_t) genre].name);
+    switch (track)
+    {
+        case 0:  return "Set up as the " + g + " master. Put this last on your master track.";
+        case 1:  return "Set up for " + g + " vocals: clear, upfront and smooth.";
+        case 2:  return "Set up for " + g + " drums: snappy hits and a tight low end.";
+        case 3:  return "Set up for a " + g + " 808: heard on phones, and it ducks under linked drums.";
+        case 4:  return "Set up for " + g + " music: it makes room when the linked vocals play.";
+        default: return "Set up for " + g + " adlibs: thin, bright and out of the way.";
+    }
+}
 } // namespace msg::master

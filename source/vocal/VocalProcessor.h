@@ -10,6 +10,7 @@
 #include "msg/EQ.h"
 #include "msg/Glitch.h"
 #include "msg/MsgDSP.h"
+#include "msg/VoxFx.h"
 #include "vocal/VocalParams.h"
 #include "vocal/VocalPresets.h"
 
@@ -62,6 +63,7 @@ private:
     void updateFilters (const float* v, float fxTone);
     void processChunk (const float* inL, const float* inR, float* outL, float* outR, int n, double ppqStart);
     void runDetection (bool tuneOn);
+    double vibratoRatio();
     float tuneSample (float x, bool on, bool shifting, float formantSemis, const int* harmChoice, const float* harmMix);
 
     int currentProgram = 0;
@@ -81,6 +83,9 @@ private:
     std::array<std::atomic<float>*, msg::vocal::kVocal.size()> vocalParams {};
     std::array<std::atomic<float>*, msg::vocal::kFx.size()> fxParams {};
     std::atomic<float>* echoTimeParam = nullptr;
+    std::array<std::atomic<float>*, msg::vocal::kMoreFx.size()> moreFxParams {};
+    std::atomic<float>* vocoderChordParam = nullptr;
+    std::atomic<float>* motionRateParam = nullptr;
     std::atomic<float>* outputParam = nullptr;
     std::atomic<float>* glitchParam = nullptr;
     std::atomic<float>* glitchTypeParam = nullptr;
@@ -149,6 +154,19 @@ private:
     Filter spaceHp;
     juce::Reverb reverb;
 
+    // ---- More FX ----
+    msg::Vocoder vocoder;
+    msg::SubVoice subVoice;
+    msg::RingMod ringMod;
+    msg::Megaphone megaphone;
+    msg::Whisper whisper;
+    msg::Flanger flanger;
+    msg::PitchShifter shimmerShift;
+    Filter shimmerHp;
+    msg::MovingLowPass sweepFilter;
+    double vibPhase = 0.0;
+    float vibDepth = 0.0f;
+
     // ---- Glitch ----
     msg::GlitchEngine glitch;
     msg::Chopper chopper;
@@ -161,6 +179,7 @@ private:
     msg::LookaheadLimiter limiter;
 
     juce::SmoothedValue<float> sDoubles, sEcho, sSpace, sOut, sGrit, sBuzz, sSquash, sChorus, sPhaser, sWidth;
+    juce::SmoothedValue<float> sVocoder, sSub, sShimmer, sFlanger, sRing, sMega, sWhisper, sTrem, sSweep;
     juce::AudioBuffer<float> mono, wide, verb, duck;
 
     std::array<float, msg::vocal::kVocal.size()> lastV {};

@@ -194,6 +194,15 @@ VocalContent::VocalContent (VocalProcessor& p)
         fxCells.add (knob (kFx[(size_t) i]));
     fxCells.add (knob (kOutput));
 
+    // More FX: rows of voice changers, space and motion
+    for (int i : { (int) kVocoder })
+        moreFxCells.add (knob (kMoreFx[(size_t) i]));
+    moreFxCells.add (new ChoiceCell (s, kVocoderChordId, "Vocoder chord", kVocoderChordDesc));
+    for (int i : { (int) kSubVoice, (int) kVibrato, (int) kShimmer, (int) kFlanger, (int) kRingMod, (int) kMegaphone,
+                   (int) kWhisper, (int) kTremolo, (int) kSweep })
+        moreFxCells.add (knob (kMoreFx[(size_t) i]));
+    moreFxCells.add (new ChoiceCell (s, kMotionRateId, "Motion rate", kMotionRateDesc));
+
     glitchCells.add (new GlitchCard (proc));
     glitchCells.add (new ChoiceCell (s, kGlitchTypeId, "Type", kGlitchTypeDesc));
     glitchCells.add (new ChoiceCell (s, kGlitchRateId, "Rate", kGlitchRateDesc));
@@ -208,7 +217,7 @@ VocalContent::VocalContent (VocalProcessor& p)
     glitchCells.add (knob (kGlitchKnobs[kTape]));
 
     // The smaller boxes use slightly smaller description text so it fits.
-    for (auto* arr : { &autotuneCells, &eqCells, &vocalCells, &fxCells, &glitchCells })
+    for (auto* arr : { &autotuneCells, &eqCells, &vocalCells, &fxCells, &moreFxCells, &glitchCells })
         for (auto* c : *arr)
         {
             if (auto* k = dynamic_cast<KnobCell*> (c)) k->setDescriptionSize (13.5f);
@@ -222,8 +231,9 @@ VocalContent::VocalContent (VocalProcessor& p)
     for (auto* c : eqCells) eqPage.addAndMakeVisible (c);
     for (auto* c : vocalCells) vocalPage.addAndMakeVisible (c);
     for (auto* c : fxCells) fxPage.addAndMakeVisible (c);
+    for (auto* c : moreFxCells) moreFxPage.addAndMakeVisible (c);
     for (auto* c : glitchCells) glitchPage.addAndMakeVisible (c);
-    for (auto* pg : { &autotunePage, &eqPage, &vocalPage, &fxPage, &glitchPage }) addChildComponent (pg);
+    for (auto* pg : { &autotunePage, &eqPage, &vocalPage, &fxPage, &moreFxPage, &glitchPage }) addChildComponent (pg);
     showPage (0);
 
     setSize (baseW, baseH);
@@ -234,7 +244,7 @@ VocalContent::VocalContent (VocalProcessor& p)
 void VocalContent::showPage (int index)
 {
     int i = 0;
-    for (auto* pg : { &autotunePage, &eqPage, &vocalPage, &fxPage, &glitchPage }) pg->setVisible (index == i++);
+    for (auto* pg : { &autotunePage, &eqPage, &vocalPage, &fxPage, &moreFxPage, &glitchPage }) pg->setVisible (index == i++);
 }
 
 void VocalContent::timerCallback()
@@ -267,7 +277,7 @@ void VocalContent::resized()
     tabs.setBounds (350, 92, baseW - 350 - 18, 46);
 
     const auto page = juce::Rectangle<int> (350, 152, baseW - 350 - 14, baseH - 152 - 12);
-    for (auto* p : { &autotunePage, &eqPage, &vocalPage, &fxPage, &glitchPage }) p->setBounds (page);
+    for (auto* p : { &autotunePage, &eqPage, &vocalPage, &fxPage, &moreFxPage, &glitchPage }) p->setBounds (page);
     const auto area = page.withZeroOrigin();
     const int gap = 10;
 
@@ -295,7 +305,7 @@ void VocalContent::resized()
         eqCells[0]->setBounds (cw * 2 + 2 * gap, bottom.getY(), cw, bottom.getHeight());
         eqCells[1]->setBounds (cw * 3 + 3 * gap, bottom.getY(), cw, bottom.getHeight());
     }
-    for (auto* arr : { &vocalCells, &fxCells, &glitchCells })
+    for (auto* arr : { &vocalCells, &fxCells, &moreFxCells, &glitchCells })
     {
         juce::Array<juce::Component*> items;
         for (auto* c : *arr) items.add (c);

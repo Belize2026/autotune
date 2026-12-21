@@ -1,6 +1,7 @@
 #pragma once
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_dsp/juce_dsp.h>
+#include "master/Link.h"
 #include "master/MasterParams.h"
 #include "msg/AutoEQ.h"
 #include "msg/EQ.h"
@@ -8,11 +9,11 @@
 
 // Master Enhancer: Auto EQ, EQ, stem tools, low end, glue, hype, width, warmth and loudness.
 // Works on a full mix or on a single stem (vocals, drums, 808, music, adlibs).
-class MasterProcessor : public juce::AudioProcessor
+class MasterProcessor : public juce::AudioProcessor, private juce::Timer
 {
 public:
     MasterProcessor();
-    ~MasterProcessor() override = default;
+    ~MasterProcessor() override;
 
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;
     void releaseResources() override {}
@@ -49,9 +50,28 @@ public:
     std::atomic<float> sidechainLevel { 0.0f }, roomReduction { 0.0f };
     double getSampleRateForUi() const { return sr; }
 
+    // Quick setup
+    void applyMagic (int genre, int track);
+    std::atomic<bool> setupDone { false };      // false only for a brand new copy
+    juce::String magicNote;                     // what the last quick setup did (message thread only)
+    int magicGenre = -1, magicTrack = -1;       // the answers it was given
+
+    // Link
+    int linkSlot() const { return slot; }
+    int linkGroup() const;
+    int trackType() const;
+    int genreIndex() const;
+    void linkTick();                            // runs 4 times a second on the message thread
+    // Balances the linked stems against the vocals. Returns how many were changed,
+    // 0 if there is nothing to balance yet, or -1 if no vocals are linked.
+    int balanceStems();
+    std::atomic<float> linkedLevel { -1.0f };   // what Make room hears from a linked track, -1 if none
+
 private:
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
-    void processChunk (float* l, float* r, const float* sc, int n);
+    void processChunk (float* l, float* r, const float* sc, int n, long long position);
+    void timerCallback() override { linkTick(); }
+    void publish();
     void updateStemFilters (const float* st);
 
     int currentProgram = 0;
@@ -65,6 +85,12 @@ private:
     std::atomic<float>* ceilingParam = nullptr;
     std::atomic<float>* monoParam = nullptr;
     std::atomic<float>* outputParam = nullptr;
+    std::atomic<float>* linkParam = nullptr;
+    std::atomic<float>* followParam = nullptr;
+    std::atomic<float>* trimParam = nullptr;
+    int slot = -1;
+    msg::Envelope pubEnv, pubLowEnv;
+    juce::dsp::IIR::Filter<float> pubLp;
 
     double sr = 44100.0;
     int maxChunk = 512;
@@ -97,7 +123,7 @@ private:
     juce::dsp::Oversampling<float> oversampler { 2, 1, juce::dsp::Oversampling<float>::filterHalfBandPolyphaseIIR, true, true };
     msg::LookaheadLimiter limiter;
 
-    juce::SmoothedValue<float> sWidth, sLowEnd, sHype, sWarmth, sDrive, sOut, sPhone;
+    juce::SmoothedValue<float> sWidth, sLowEnd, sHype, sWarmth, sDrive, sOut, sPhone, sTrim;
     bool smoothersPrimed = false;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (MasterProcessor)

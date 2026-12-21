@@ -70,12 +70,12 @@ private:
 
     VocalProcessor& proc;
     TopBar top;
-    Tabs tabs { { "Autotune", "EQ", "Vocal", "Effects", "Glitch" } };
+    Tabs tabs { { "Autotune", "EQ", "Vocal", "Effects", "More FX", "Glitch" } };
     juce::Slider bigKnob;
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> bigAttachment;
 
-    juce::Component autotunePage, eqPage, vocalPage, fxPage, glitchPage;
-    juce::OwnedArray<juce::Component> autotuneCells, eqCells, vocalCells, fxCells, glitchCells;
+    juce::Component autotunePage, eqPage, vocalPage, fxPage, moreFxPage, glitchPage;
+    juce::OwnedArray<juce::Component> autotuneCells, eqCells, vocalCells, fxCells, moreFxCells, glitchCells;
     eq::EqGraph eqGraph;
     eq::EqBandCard eqBand;
 
