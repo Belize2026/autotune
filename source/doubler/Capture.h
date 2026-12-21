@@ -2,7 +2,7 @@
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <juce_audio_processors/juce_audio_processors.h>
 
-// Records the plugin's output to a WAV file while the song plays.
+// Records the double (never your main voice) to a WAV file while the song plays.
 // The finished file starts at the very beginning of the song, so it lines up when you
 // drop it at bar 1 of a new track.
 namespace msg::doubler
