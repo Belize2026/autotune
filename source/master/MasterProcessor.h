@@ -1,11 +1,13 @@
 #pragma once
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_dsp/juce_dsp.h>
-#include "master/MasterDSP.h"
 #include "master/MasterParams.h"
+#include "msg/AutoEQ.h"
+#include "msg/EQ.h"
 #include "msg/MsgDSP.h"
 
-// MSG Master: Auto EQ, low end, glue, hype, width, warmth and loudness for the whole song.
+// Master Enhancer: Auto EQ, EQ, stem tools, low end, glue, hype, width, warmth and loudness.
+// Works on a full mix or on a single stem (vocals, drums, 808, music, adlibs).
 class MasterProcessor : public juce::AudioProcessor
 {
 public:
@@ -21,7 +23,7 @@ public:
     juce::AudioProcessorEditor* createEditor() override;
     bool hasEditor() const override { return true; }
 
-    const juce::String getName() const override { return "MSG Master"; }
+    const juce::String getName() const override { return "Master Enhancer"; }
     bool acceptsMidi() const override { return false; }
     bool producesMidi() const override { return false; }
     bool isMidiEffect() const override { return false; }
@@ -36,21 +38,29 @@ public:
     void getStateInformation (juce::MemoryBlock& destData) override;
     void setStateInformation (const void* data, int sizeInBytes) override;
 
+    // The target the Auto EQ aims for, from the genre and the track type.
+    msg::Curve currentTarget() const;
+
     juce::AudioProcessorValueTreeState apvts;
-    msg::master::AutoEQ autoEq;
-    msg::master::LoudnessMeter meter;
+    msg::AutoEQ autoEq;
+    msg::LoudnessMeter meter;
+    msg::eq::SpectrumTap spectrum;
     std::atomic<bool> relearnRequest { false }, resetMeterRequest { false };
+    std::atomic<float> sidechainLevel { 0.0f }, roomReduction { 0.0f };
     double getSampleRateForUi() const { return sr; }
 
 private:
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
-    void processChunk (float* l, float* r, int n, bool stereoIn);
-    void updateEqFilters();
+    void processChunk (float* l, float* r, const float* sc, int n);
+    void updateStemFilters (const float* st);
 
     int currentProgram = 0;
     std::atomic<float>* amountParam = nullptr;
     std::atomic<float>* genreParam = nullptr;
+    std::atomic<float>* trackParam = nullptr;
     std::array<std::atomic<float>*, msg::master::kKnobs.size()> knobParams {};
+    std::array<std::atomic<float>*, msg::master::kStemKnobs.size()> stemParams {};
+    std::atomic<float>* roomBandParam = nullptr;
     std::atomic<float>* holdParam = nullptr;
     std::atomic<float>* ceilingParam = nullptr;
     std::atomic<float>* monoParam = nullptr;
@@ -62,8 +72,17 @@ private:
     using Filter = juce::dsp::IIR::Filter<float>;
     using Coefs = juce::dsp::IIR::ArrayCoefficients<float>;
 
-    std::array<Filter, msg::master::kNumBands> eqL, eqR;
-    std::array<float, msg::master::kNumBands> eqShown {};
+    msg::AutoEqFilters autoFilters;
+    msg::eq::ParamEQ eq;
+
+    // Stem tools
+    msg::Envelope scEnv, mudEnv, fullEnv;
+    Filter roomBand[2], mudBand[2], liftMid, bassShelf[2], airShelf[2], phoneLp, phoneHp, phoneTop;
+    juce::dsp::LinkwitzRileyFilter<float> roomLow;
+    msg::TransientShaper shaper;
+    std::array<float, msg::master::kStemKnobs.size()> lastStem {};
+    bool stemReady = false;
+    std::vector<float> sidechain;
 
     Filter subL, subR;
     float lastLowEnd = -1.0f;
@@ -78,7 +97,8 @@ private:
     juce::dsp::Oversampling<float> oversampler { 2, 1, juce::dsp::Oversampling<float>::filterHalfBandPolyphaseIIR, true, true };
     msg::LookaheadLimiter limiter;
 
-    juce::SmoothedValue<float> sWidth, sLowEnd, sHype, sWarmth, sDrive, sOut;
+    juce::SmoothedValue<float> sWidth, sLowEnd, sHype, sWarmth, sDrive, sOut, sPhone;
+    bool smoothersPrimed = false;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (MasterProcessor)
 };

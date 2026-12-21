@@ -78,10 +78,11 @@ jobs:
       - name: Codesign (macOS)
         if: runner.os == 'macOS'
         run: |
-          codesign --force --deep -s - "build/MSG_artefacts/Release/AU/MSG.component"
-          codesign --force --deep -s - "build/MSG_artefacts/Release/VST3/MSG.vst3"
-          codesign --force --deep -s - "build/MSGMaster_artefacts/Release/AU/MSG Master.component"
-          codesign --force --deep -s - "build/MSGMaster_artefacts/Release/VST3/MSG Master.vst3"
+          for pair in "MSG|MSG" "MSGDoubler|MSG Doubler" "MasterEnhancer|Master Enhancer"; do
+            target="${pair%%|*}"; product="${pair##*|}"
+            codesign --force --deep -s - "build/${target}_artefacts/Release/AU/${product}.component"
+            codesign --force --deep -s - "build/${target}_artefacts/Release/VST3/${product}.vst3"
+          done
 
       # Zip the bundles ourselves: upload-artifact does not preserve the
       # executable bits that .component/.vst3 bundles need on macOS/Linux.
@@ -89,24 +90,28 @@ jobs:
         if: runner.os == 'macOS'
         run: |
           mkdir dist
-          ditto -c -k --keepParent "build/MSG_artefacts/Release/AU/MSG.component" dist/MSG-AU-macOS.zip
-          ditto -c -k --keepParent "build/MSG_artefacts/Release/VST3/MSG.vst3" dist/MSG-VST3-macOS.zip
-          ditto -c -k --keepParent "build/MSGMaster_artefacts/Release/AU/MSG Master.component" dist/MSG-Master-AU-macOS.zip
-          ditto -c -k --keepParent "build/MSGMaster_artefacts/Release/VST3/MSG Master.vst3" dist/MSG-Master-VST3-macOS.zip
+          for pair in "MSG|MSG" "MSGDoubler|MSG Doubler" "MasterEnhancer|Master Enhancer"; do
+            target="${pair%%|*}"; product="${pair##*|}"; slug="${product// /-}"
+            ditto -c -k --keepParent "build/${target}_artefacts/Release/AU/${product}.component" "dist/${slug}-AU-macOS.zip"
+            ditto -c -k --keepParent "build/${target}_artefacts/Release/VST3/${product}.vst3" "dist/${slug}-VST3-macOS.zip"
+          done
 
       - name: Package (Windows)
         if: runner.os == 'Windows'
         run: |
           mkdir dist
           Compress-Archive -Path "build/MSG_artefacts/Release/VST3/MSG.vst3" -DestinationPath dist/MSG-VST3-Windows.zip
-          Compress-Archive -Path "build/MSGMaster_artefacts/Release/VST3/MSG Master.vst3" -DestinationPath dist/MSG-Master-VST3-Windows.zip
+          Compress-Archive -Path "build/MSGDoubler_artefacts/Release/VST3/MSG Doubler.vst3" -DestinationPath dist/MSG-Doubler-VST3-Windows.zip
+          Compress-Archive -Path "build/MasterEnhancer_artefacts/Release/VST3/Master Enhancer.vst3" -DestinationPath dist/Master-Enhancer-VST3-Windows.zip
 
       - name: Package (Linux)
         if: runner.os == 'Linux'
         run: |
           mkdir dist
-          (cd build/MSG_artefacts/Release/VST3 && zip -r "$GITHUB_WORKSPACE/dist/MSG-VST3-Linux.zip" "MSG.vst3")
-          (cd build/MSGMaster_artefacts/Release/VST3 && zip -r "$GITHUB_WORKSPACE/dist/MSG-Master-VST3-Linux.zip" "MSG Master.vst3")
+          for pair in "MSG|MSG" "MSGDoubler|MSG Doubler" "MasterEnhancer|Master Enhancer"; do
+            target="${pair%%|*}"; product="${pair##*|}"; slug="${product// /-}"
+            (cd "build/${target}_artefacts/Release/VST3" && zip -r "$GITHUB_WORKSPACE/dist/${slug}-VST3-Linux.zip" "${product}.vst3")
+          done
 
       - uses: actions/upload-artifact@v4
         with:
@@ -115,41 +120,36 @@ jobs:
           if-no-files-found: error
 
       # ----------------------------------------------------------------
-      # Installers: macOS .pkg (AU + VST3 of both plugins into
-      # /Library/Audio/Plug-Ins) and Windows Inno Setup .exe (both VST3s
-      # into Common Files\VST3).
+      # Installers: macOS .pkg (AU + VST3 of all three plugins into
+      # /Library/Audio/Plug-Ins) and Windows Inno Setup .exe (all three
+      # VST3s into Common Files\VST3).
       # ----------------------------------------------------------------
       - name: Build installer (macOS)
         if: runner.os == 'macOS'
         run: |
           mkdir pkg-components dist-installer
           chmod +x installer/macos/scripts/preinstall
-          pkgbuild --component "build/MSG_artefacts/Release/AU/MSG.component" \
-                   --install-location /Library/Audio/Plug-Ins/Components \
-                   --identifier com.autismidol.msg.au \
-                   --version "$MSG_VERSION" \
-                   --scripts installer/macos/scripts \
-                   pkg-components/MSG-AU.pkg
-          pkgbuild --component "build/MSG_artefacts/Release/VST3/MSG.vst3" \
-                   --install-location /Library/Audio/Plug-Ins/VST3 \
-                   --identifier com.autismidol.msg.vst3 \
-                   --version "$MSG_VERSION" \
-                   pkg-components/MSG-VST3.pkg
-          pkgbuild --component "build/MSGMaster_artefacts/Release/AU/MSG Master.component" \
-                   --install-location /Library/Audio/Plug-Ins/Components \
-                   --identifier com.autismidol.msgmaster.au \
-                   --version "$MSG_VERSION" \
-                   pkg-components/MSG-Master-AU.pkg
-          pkgbuild --component "build/MSGMaster_artefacts/Release/VST3/MSG Master.vst3" \
-                   --install-location /Library/Audio/Plug-Ins/VST3 \
-                   --identifier com.autismidol.msgmaster.vst3 \
-                   --version "$MSG_VERSION" \
-                   pkg-components/MSG-Master-VST3.pkg
-          productbuild --package pkg-components/MSG-AU.pkg \
-                       --package pkg-components/MSG-VST3.pkg \
-                       --package pkg-components/MSG-Master-AU.pkg \
-                       --package pkg-components/MSG-Master-VST3.pkg \
-                       dist-installer/MSG-Installer-macOS.pkg
+          args=()
+          for row in "MSG|MSG|msg" "MSGDoubler|MSG Doubler|msgdoubler" "MasterEnhancer|Master Enhancer|masterenhancer"; do
+            IFS='|' read -r target product id <<< "$row"
+            slug="${product// /-}"
+            scripts=()
+            # The clean-up script runs once, with the first package.
+            if [ "$target" = "MSG" ]; then scripts=(--scripts installer/macos/scripts); fi
+            pkgbuild --component "build/${target}_artefacts/Release/AU/${product}.component" \
+                     --install-location /Library/Audio/Plug-Ins/Components \
+                     --identifier "com.autismidol.${id}.au" \
+                     --version "$MSG_VERSION" \
+                     "${scripts[@]}" \
+                     "pkg-components/${slug}-AU.pkg"
+            pkgbuild --component "build/${target}_artefacts/Release/VST3/${product}.vst3" \
+                     --install-location /Library/Audio/Plug-Ins/VST3 \
+                     --identifier "com.autismidol.${id}.vst3" \
+                     --version "$MSG_VERSION" \
+                     "pkg-components/${slug}-VST3.pkg"
+            args+=(--package "pkg-components/${slug}-AU.pkg" --package "pkg-components/${slug}-VST3.pkg")
+          done
+          productbuild "${args[@]}" dist-installer/MSG-Installer-macOS.pkg
 
       - name: Build installer (Windows)
         if: runner.os == 'Windows'
@@ -207,19 +207,20 @@ jobs:
           body: |
             ## What you get
 
-            **MSG**: the autotune and the full vocal chain in one plugin. Put it on your vocal track.
-            **MSG Master**: Auto EQ, glue and loudness. Put it last on your master track.
+            **MSG**: the autotune, EQ, vocal chain, effects and glitch in one plugin. Put it on your vocal track.
+            **MSG Doubler**: makes a double of your vocal. Use it on a copy of your vocal, or record the double to a file.
+            **Master Enhancer**: Auto EQ, EQ, stem tools and loudness. Put it last on your master track, or on a stem.
 
             ## Installing
 
             **Mac (Logic Pro, Ableton, FL Studio and others):** download `MSG-Installer-macOS.pkg`.
             Right-click it and choose Open (it is not signed by Apple). Follow the steps.
-            It installs both plugins as AU and VST3 into `/Library/Audio/Plug-Ins`.
+            It installs all three plugins as AU and VST3 into `/Library/Audio/Plug-Ins`.
             Then rescan your plugins (in Logic: Settings, then Plug-in Manager).
 
             **Windows:** download `MSG-Installer-Windows.exe`. If a blue SmartScreen box appears,
             click "More info", then "Run anyway". Follow the steps.
-            It installs both VST3 plugins into `C:\Program Files\Common Files\VST3`.
+            It installs all three VST3 plugins into `C:\Program Files\Common Files\VST3`.
             Then rescan your plugins in your DAW.
 
             The zip files are the plugins on their own, if you prefer to copy them in yourself.

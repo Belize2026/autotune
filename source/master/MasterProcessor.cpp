@@ -1,8 +1,19 @@
+#include "msg/State.h"
 #include "master/MasterProcessor.h"
 #include "master/MasterEditor.h"
 
 using namespace msg;
 using namespace msg::master;
+
+namespace
+{
+bool presetLeavesAlone (const juce::String& id)
+{
+    for (auto& b : eq::kBands)
+        if (id == b.freqId || (b.gainId != nullptr && id == b.gainId) || (b.qId != nullptr && id == b.qId)) return true;
+    return false;
+}
+} // namespace
 
 juce::AudioProcessorValueTreeState::ParameterLayout MasterProcessor::createLayout()
 {
@@ -10,23 +21,31 @@ juce::AudioProcessorValueTreeState::ParameterLayout MasterProcessor::createLayou
     auto addKnob = [&] (const KnobInfo& p)
     {
         const juce::String unit (p.unit);
+        const bool bipolar = p.minValue < 0.0f && unit.isEmpty();
         auto attrs = juce::AudioParameterFloatAttributes()
                          .withLabel (unit)
-                         .withStringFromValueFunction ([unit] (float v, int)
+                         .withStringFromValueFunction ([unit, bipolar] (float v, int)
                          {
                              if (unit == "dB") return juce::String (v, 1) + " dB";
-                             return juce::String (juce::roundToInt (v));
+                             const int i = juce::roundToInt (v);
+                             return (bipolar && i > 0 ? "+" : "") + juce::String (i);
                          });
         layout.add (std::make_unique<juce::AudioParameterFloat> (juce::ParameterID { p.id, 1 }, p.name,
                         juce::NormalisableRange<float> (p.minValue, p.maxValue, 0.1f), p.defaultValue, attrs));
     };
-    juce::StringArray genres, ceilings;
+    juce::StringArray genres, ceilings, tracks, roomBands;
     for (auto& g : kGenres) genres.add (g.name);
     for (auto* c : kCeilingNames) ceilings.add (c);
+    for (auto& t : kTrackTypes) tracks.add (t.name);
+    for (auto* r : kRoomBandNames) roomBands.add (r);
 
     addKnob (kAmount);
     layout.add (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { kGenreId, 1 }, "Genre", genres, 1));
+    layout.add (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { kTrackId, 1 }, "Track type", tracks, 0));
     for (auto& k : kKnobs) addKnob (k);
+    for (auto& k : kStemKnobs) addKnob (k);
+    layout.add (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { kRoomBandId, 1 }, "Make room in", roomBands, 0));
+    eq::addParams (layout);
     layout.add (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { kHoldId, 1 }, "Hold EQ", false));
     layout.add (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { kCeilingId, 1 }, "Ceiling", ceilings, 0));
     layout.add (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { kMonoId, 1 }, "Mono Check", false));
@@ -37,16 +56,21 @@ juce::AudioProcessorValueTreeState::ParameterLayout MasterProcessor::createLayou
 MasterProcessor::MasterProcessor()
     : AudioProcessor (BusesProperties()
                           .withInput ("Input", juce::AudioChannelSet::stereo(), true)
-                          .withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
+                          .withOutput ("Output", juce::AudioChannelSet::stereo(), true)
+                          .withInput ("Sidechain", juce::AudioChannelSet::stereo(), false)),
       apvts (*this, nullptr, "MSGMaster", createLayout())
 {
     amountParam = apvts.getRawParameterValue (kAmount.id);
     genreParam = apvts.getRawParameterValue (kGenreId);
+    trackParam = apvts.getRawParameterValue (kTrackId);
     for (size_t i = 0; i < kKnobs.size(); ++i) knobParams[i] = apvts.getRawParameterValue (kKnobs[i].id);
+    for (size_t i = 0; i < kStemKnobs.size(); ++i) stemParams[i] = apvts.getRawParameterValue (kStemKnobs[i].id);
+    roomBandParam = apvts.getRawParameterValue (kRoomBandId);
     holdParam = apvts.getRawParameterValue (kHoldId);
     ceilingParam = apvts.getRawParameterValue (kCeilingId);
     monoParam = apvts.getRawParameterValue (kMonoId);
     outputParam = apvts.getRawParameterValue (kOutput.id);
+    eq.attach (apvts);
     setCurrentProgram (1);
 }
 
@@ -54,23 +78,38 @@ bool MasterProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
 {
     const auto in = layouts.getMainInputChannelSet();
     const auto out = layouts.getMainOutputChannelSet();
-    return out == juce::AudioChannelSet::stereo()
-        && (in == juce::AudioChannelSet::stereo() || in == juce::AudioChannelSet::mono());
+    if (out != juce::AudioChannelSet::stereo()) return false;
+    if (in != juce::AudioChannelSet::stereo() && in != juce::AudioChannelSet::mono()) return false;
+    if (layouts.inputBuses.size() > 1)
+    {
+        const auto sc = layouts.getChannelSet (true, 1);
+        if (! sc.isDisabled() && sc != juce::AudioChannelSet::stereo() && sc != juce::AudioChannelSet::mono()) return false;
+    }
+    return true;
+}
+
+msg::Curve MasterProcessor::currentTarget() const
+{
+    const int track = juce::jlimit (0, (int) kTrackTypes.size() - 1, (int) trackParam->load());
+    if (track == 0)
+        return kGenres[(size_t) juce::jlimit (0, (int) kGenres.size() - 1, (int) genreParam->load())].target;
+    return kTrackTypes[(size_t) track].target;
 }
 
 void MasterProcessor::setCurrentProgram (int index)
 {
     index = juce::jlimit (0, (int) kPresets.size() - 1, index);
     currentProgram = index;
-    const auto& pr = kPresets[(size_t) index];
-    auto set = [this] (const char* id, float value)
-    {
-        if (auto* p = apvts.getParameter (id))
-            p->setValueNotifyingHost (p->convertTo0to1 (value));
-    };
-    set (kGenreId, (float) pr.genre);
-    for (size_t i = 0; i < kKnobs.size(); ++i) set (kKnobs[i].id, pr.knobs[i]);
-    set (kAmount.id, 100.0f);
+
+    // Everything back to default first, except your own EQ.
+    for (auto* p : getParameters())
+        if (auto* rp = dynamic_cast<juce::RangedAudioParameter*> (p))
+            if (! presetLeavesAlone (rp->getParameterID()))
+                rp->setValueNotifyingHost (rp->getDefaultValue());
+
+    for (auto& s : kPresets[(size_t) index].settings)
+        if (auto* p = apvts.getParameter (s.id))
+            p->setValueNotifyingHost (p->convertTo0to1 (s.value));
 }
 
 const juce::String MasterProcessor::getProgramName (int index)
@@ -94,6 +133,7 @@ void MasterProcessor::setStateInformation (const void* data, int sizeInBytes)
             auto state = juce::ValueTree::fromXml (*xml);
             currentProgram = juce::jlimit (0, (int) kPresets.size() - 1, (int) state.getProperty ("program", 1));
             apvts.replaceState (state);
+            msg::snapParametersToState (apvts);
         }
 }
 
@@ -101,18 +141,38 @@ void MasterProcessor::setStateInformation (const void* data, int sizeInBytes)
 void MasterProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
 {
     sr = sampleRate;
+    spectrum.sampleRate = sr;
     maxChunk = std::max (64, std::min (samplesPerBlock, 2048));
+    sidechain.assign ((size_t) std::max (samplesPerBlock, maxChunk) * 2, 0.0f);
     juce::dsp::ProcessSpec mono { sr, (juce::uint32) maxChunk, 1 };
     juce::dsp::ProcessSpec stereo { sr, (juce::uint32) maxChunk, 2 };
 
     const auto flat = Coefs::makePeakFilter (sr, 1000.0f, 1.0f, 1.0f);
-    for (auto* arr : { &eqL, &eqR })
-        for (auto& f : *arr) { f.coefficients = new juce::dsp::IIR::Coefficients<float> (flat); f.prepare (mono); f.reset(); }
-    eqShown.fill (1000.0f); // force first update
-    for (auto* f : { &subL, &subR }) { f->coefficients = new juce::dsp::IIR::Coefficients<float> (flat); f->prepare (mono); f->reset(); }
+    auto initFilter = [&] (Filter& f) { f.coefficients = new juce::dsp::IIR::Coefficients<float> (flat); f.prepare (mono); f.reset(); };
+    for (auto* f : { &subL, &subR, &liftMid, &phoneLp, &phoneHp, &phoneTop }) initFilter (*f);
+    for (int c = 0; c < 2; ++c)
+        for (auto* f : { &roomBand[c], &mudBand[c], &bassShelf[c], &airShelf[c] }) initFilter (*f);
     lastLowEnd = -1.0f;
 
+    // Fixed stem filters: band passes for Make room and Clarity, and the Phone bass chain.
+    const auto roomBp = Coefs::makeBandPass (sr, 2500.0f, 0.7f);
+    const auto mudBp = Coefs::makeBandPass (sr, 300.0f, 1.0f);
+    for (int c = 0; c < 2; ++c) { *roomBand[c].coefficients = roomBp; *mudBand[c].coefficients = mudBp; }
+    *phoneLp.coefficients = Coefs::makeLowPass (sr, 120.0f, 0.7071f);
+    *phoneHp.coefficients = Coefs::makeHighPass (sr, 150.0f, 0.7071f);
+    *phoneTop.coefficients = Coefs::makeLowPass (sr, std::min (1000.0f, (float) sr * 0.45f), 0.7071f);
+    stemReady = false;
+
+    roomLow.setType (juce::dsp::LinkwitzRileyFilterType::lowpass); roomLow.setCutoffFrequency (150.0f);
+    roomLow.prepare (stereo); roomLow.reset();
+    scEnv.setup (sr, 5.0f, 180.0f); scEnv.reset();
+    mudEnv.setup (sr, 10.0f, 150.0f); mudEnv.reset();
+    fullEnv.setup (sr, 10.0f, 150.0f); fullEnv.reset();
+    shaper.prepare (sr);
+
     autoEq.prepare (sr);
+    autoFilters.prepare (sr, 2);
+    eq.prepare (sr);
     meter.prepare (sr);
 
     sideSplit.setType (juce::dsp::LinkwitzRileyFilterType::lowpass); sideSplit.setCutoffFrequency (120.0f);
@@ -135,26 +195,30 @@ void MasterProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     oversampler.reset();
     limiter.prepare (sr, -1.0f);
 
-    for (auto* s : { &sWidth, &sLowEnd, &sHype, &sWarmth, &sDrive, &sOut }) s->reset (sr, 0.05);
+    for (auto* s : { &sWidth, &sLowEnd, &sHype, &sWarmth, &sDrive, &sOut, &sPhone }) s->reset (sr, 0.05);
+    smoothersPrimed = false;
 
     setLatencySamples ((int) std::round (oversampler.getLatencyInSamples()) + limiter.latencySamples());
 }
 
-void MasterProcessor::updateEqFilters()
+void MasterProcessor::updateStemFilters (const float* st)
 {
-    for (int b = 0; b < kNumBands; ++b)
+    // Only the tone controls (lift, bass, air) need new filters when they move.
+    auto changed = [&] (int i) { return ! stemReady || std::abs (st[i] - lastStem[(size_t) i]) > 0.002f; };
+    if (changed (kVocalLift))
+        *liftMid.coefficients = Coefs::makePeakFilter (sr, 2500.0f, 0.8f, dbToGain (st[kVocalLift] * 6.0f));
+    if (changed (kBassLevel))
     {
-        const float gDb = autoEq.gain (b);
-        if (std::abs (gDb - eqShown[(size_t) b]) < 0.05f) continue;
-        eqShown[(size_t) b] = gDb;
-        const float hz = std::min (kBandHz[(size_t) b], (float) sr * 0.45f);
-        std::array<float, 6> c;
-        if (b == 0) c = Coefs::makeLowShelf (sr, 45.0f, 0.7071f, dbToGain (gDb));
-        else if (b == kNumBands - 1) c = Coefs::makeHighShelf (sr, std::min (11000.0f, (float) sr * 0.45f), 0.7071f, dbToGain (gDb));
-        else c = Coefs::makePeakFilter (sr, hz, 1.2f, dbToGain (gDb));
-        *eqL[(size_t) b].coefficients = c;
-        *eqR[(size_t) b].coefficients = c;
+        const auto c = Coefs::makeLowShelf (sr, 100.0f, 0.7071f, dbToGain (st[kBassLevel] * 6.0f));
+        *bassShelf[0].coefficients = c; *bassShelf[1].coefficients = c;
     }
+    if (changed (kAir))
+    {
+        const auto c = Coefs::makeHighShelf (sr, std::min (12000.0f, (float) sr * 0.42f), 0.7071f, dbToGain (st[kAir] * 6.0f));
+        *airShelf[0].coefficients = c; *airShelf[1].coefficients = c;
+    }
+    for (size_t i = 0; i < lastStem.size(); ++i) lastStem[i] = st[i];
+    stemReady = true;
 }
 
 //==============================================================================
@@ -163,30 +227,62 @@ void MasterProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     juce::ScopedNoDenormals noDenormals;
     const int n = buffer.getNumSamples();
     if (n == 0 || buffer.getNumChannels() < 2) return;
-    const bool stereoIn = getTotalNumInputChannels() > 1;
+
+    // Read the sidechain first: in some hosts it shares channels with the main buffer.
+    bool hasSc = false;
+    if (getBusCount (true) > 1)
+        if (auto* scBus = getBus (true, 1); scBus != nullptr && scBus->isEnabled())
+        {
+            auto sc = getBusBuffer (buffer, true, 1);
+            if (sc.getNumChannels() > 0)
+            {
+                if ((int) sidechain.size() < n) sidechain.resize ((size_t) n); // only if the host breaks its block size promise
+                const float scale = 1.0f / (float) sc.getNumChannels();
+                for (int i = 0; i < n; ++i)
+                {
+                    float m = 0.0f;
+                    for (int c = 0; c < sc.getNumChannels(); ++c) m += sc.getSample (c, i);
+                    sidechain[(size_t) i] = m * scale;
+                }
+                hasSc = true;
+            }
+        }
+
+    const bool stereoIn = getMainBusNumInputChannels() > 1;
     if (! stereoIn) buffer.copyFrom (1, 0, buffer, 0, 0, n);
 
     if (relearnRequest.exchange (false)) autoEq.reset();
     if (resetMeterRequest.exchange (false)) meter.reset();
 
+    float scPeak = 0.0f;
+    if (hasSc) for (int i = 0; i < n; ++i) scPeak = std::max (scPeak, std::abs (sidechain[(size_t) i]));
+    sidechainLevel.store (scPeak, std::memory_order_relaxed);
+
     for (int start = 0; start < n; start += maxChunk)
     {
         const int len = std::min (maxChunk, n - start);
-        processChunk (buffer.getWritePointer (0, start), buffer.getWritePointer (1, start), len, stereoIn);
+        processChunk (buffer.getWritePointer (0, start), buffer.getWritePointer (1, start),
+                      hasSc ? sidechain.data() + start : nullptr, len);
     }
 }
 
-void MasterProcessor::processChunk (float* L, float* R, int n, bool)
+void MasterProcessor::processChunk (float* L, float* R, const float* sc, int n)
 {
     const float amount = amountParam->load() / 100.0f;
     float k[kKnobs.size()];
     for (size_t i = 0; i < kKnobs.size(); ++i)
         k[i] = juce::jlimit (0.0f, 1.0f, knobParams[i]->load() / 100.0f * amount);
+    float st[kStemKnobs.size()];
+    for (size_t i = 0; i < kStemKnobs.size(); ++i)
+        st[i] = juce::jlimit (-1.0f, 1.0f, stemParams[i]->load() / 100.0f * amount);
+    updateStemFilters (st);
 
     // Auto EQ: listen to the input, then update the EQ
     for (int i = 0; i < n; ++i) autoEq.push (0.5f * (L[i] + R[i]));
-    autoEq.update ((int) genreParam->load(), k[kAutoEq], holdParam->load() > 0.5f, n);
-    updateEqFilters();
+    autoEq.update (currentTarget(), k[kAutoEq], holdParam->load() > 0.5f, n);
+    autoFilters.update (autoEq);
+    const bool autoActive = ! autoFilters.isFlat();
+    eq.update();
 
     if (std::abs (k[kLowEnd] - lastLowEnd) > 0.001f)
     {
@@ -209,20 +305,108 @@ void MasterProcessor::processChunk (float* L, float* R, int n, bool)
     sWarmth.setTargetValue (k[kWarmth]);
     sDrive.setTargetValue (dbToGain (k[kLoudness] * 16.0f));
     sOut.setTargetValue (dbToGain (outputParam->load()));
+    sPhone.setTargetValue (std::max (0.0f, st[kPhoneBass]));
+    if (! smoothersPrimed)
+    {
+        for (auto* s : { &sWidth, &sLowEnd, &sHype, &sWarmth, &sDrive, &sOut, &sPhone }) s->setCurrentAndTargetValue (s->getTargetValue());
+        smoothersPrimed = true;
+    }
     limiter.setCeiling (kCeilingDb[(size_t) juce::jlimit (0, 3, (int) ceilingParam->load())]);
     const bool monoCheck = monoParam->load() > 0.5f;
+
+    const float room = std::max (0.0f, st[kRoom]);
+    const int roomWhere = juce::jlimit (0, 2, (int) roomBandParam->load());
+    const float clarity = std::max (0.0f, st[kClarity]);
+    const float punch = st[kPunch];
+    const bool liftOn = std::abs (st[kVocalLift]) > 0.002f;
+    const bool bassOn = std::abs (st[kBassLevel]) > 0.002f;
+    const bool airOn = std::abs (st[kAir]) > 0.002f;
+    float maxRoomDb = 0.0f;
 
     for (int i = 0; i < n; ++i)
     {
         float l = L[i], r = R[i];
 
-        // Auto EQ
-        for (int b = 0; b < kNumBands; ++b)
+        // Auto EQ, then your own EQ
+        if (autoActive) { l = autoFilters.process (0, l); r = autoFilters.process (1, r); }
+        l = eq.process (0, l);
+        r = eq.process (1, r);
+        spectrum.push (0.5f * (l + r));
+
+        // ---- Stem tools
+        // Make room: duck this track while the sidechain plays.
+        const float scLevel = scEnv.process (sc != nullptr ? std::abs (sc[i]) : 0.0f);
+        if (room > 0.001f)
         {
-            l = eqL[(size_t) b].processSample (l);
-            r = eqR[(size_t) b].processSample (r);
+            // 0 at -40 dB and below, full at -10 dB and above.
+            const float drive = juce::jlimit (0.0f, 1.0f, (gainToDb (scLevel) + 40.0f) / 30.0f);
+            if (roomWhere == 0)
+            {
+                const float cut = dbToGain (-8.0f * room * drive);
+                const float bl = roomBand[0].processSample (l), br = roomBand[1].processSample (r);
+                l += bl * (cut - 1.0f); r += br * (cut - 1.0f);
+                maxRoomDb = std::max (maxRoomDb, 8.0f * room * drive);
+            }
+            else if (roomWhere == 1)
+            {
+                const float cut = dbToGain (-12.0f * room * drive);
+                float lo, hi;
+                roomLow.processSample (0, l, lo, hi); l = lo * cut + hi;
+                roomLow.processSample (1, r, lo, hi); r = lo * cut + hi;
+                maxRoomDb = std::max (maxRoomDb, 12.0f * room * drive);
+            }
+            else
+            {
+                const float cut = dbToGain (-12.0f * room * drive);
+                l *= cut; r *= cut;
+                maxRoomDb = std::max (maxRoomDb, 12.0f * room * drive);
+            }
         }
 
+        // Clarity: dip the muddy low mids only when they build up compared with the rest.
+        if (clarity > 0.001f)
+        {
+            const float ml = mudBand[0].processSample (l), mr = mudBand[1].processSample (r);
+            const float mud = mudEnv.process (std::max (std::abs (ml), std::abs (mr)));
+            const float full = fullEnv.process (std::max (std::abs (l), std::abs (r)));
+            const float over = gainToDb (mud + 1.0e-6f) - gainToDb (full + 1.0e-6f) + 9.0f; // mud louder than usual
+            const float cut = dbToGain (-juce::jlimit (0.0f, 6.0f, over * 0.8f) * clarity);
+            l += ml * (cut - 1.0f); r += mr * (cut - 1.0f);
+        }
+
+        // Vocal lift works on the middle only, where the lead vocal sits.
+        if (liftOn)
+        {
+            float mid = 0.5f * (l + r);
+            const float side = 0.5f * (l - r);
+            mid = liftMid.processSample (mid);
+            l = mid + side; r = mid - side;
+        }
+        if (bassOn) { l = bassShelf[0].processSample (l); r = bassShelf[1].processSample (r); }
+        if (airOn)  { l = airShelf[0].processSample (l);  r = airShelf[1].processSample (r); }
+
+        // Phone bass: distort the lowest part and add back the harmonics phones can play.
+        const float ph = sPhone.getNextValue();
+        {
+            const float lowMono = phoneLp.processSample (0.5f * (l + r));
+            if (ph > 0.001f)
+            {
+                const float drive = 4.0f + ph * 10.0f;
+                const float sat = std::tanh (lowMono * drive);
+                // Odd harmonics from the clipping, plus a little even harmonic for a rounder tone.
+                float h = (sat + 0.35f * sat * sat) / std::sqrt (drive);
+                h = phoneTop.processSample (phoneHp.processSample (h));
+                l += h * ph * 1.6f; r += h * ph * 1.6f;
+            }
+        }
+
+        // Punch: transient shaper
+        {
+            const float g = shaper.process (std::max (std::abs (l), std::abs (r)), punch);
+            l *= g; r *= g;
+        }
+
+        // ---- Finish
         // Low end and width: bass in the middle, wider above it
         const float le = sLowEnd.getNextValue();
         if (le > 0.001f) { l = subL.processSample (l); r = subR.processSample (r); }
@@ -272,6 +456,7 @@ void MasterProcessor::processChunk (float* L, float* R, int n, bool)
         L[i] = bl[0][0] + bl[0][1] + bl[0][2];
         R[i] = bl[1][0] + bl[1][1] + bl[1][2];
     }
+    roomReduction.store (maxRoomDb, std::memory_order_relaxed);
 
     // Warmth at double rate
     {

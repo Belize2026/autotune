@@ -28,7 +28,7 @@ FetchContent_MakeAvailable(JUCE)
 # folders); CI turns it OFF and ships the bundles as artifacts instead.
 option(MSG_COPY_PLUGIN "Copy built plugins into the system plugin folders" ON)
 
-# The logo, shared by both plugins. Replace assets/logo.png and rebuild to swap it.
+# The logo, shared by all the plugins. Replace assets/logo.png and rebuild to swap it.
 juce_add_binary_data(MsgAssets SOURCES assets/logo.png)
 
 set(MSG_DEFINES JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0)
@@ -62,12 +62,41 @@ target_sources(MSG PRIVATE
 )
 
 # ------------------------------------------------------------------
-# MSG Master: Auto EQ and loudness for the whole song
+# MSG Doubler: makes a double of your vocal, and can record it to a file
 # ------------------------------------------------------------------
-juce_add_plugin(MSGMaster
-    PRODUCT_NAME                "MSG Master"
+juce_add_plugin(MSGDoubler
+    PRODUCT_NAME                "MSG Doubler"
     COMPANY_NAME                "AutismIdol"
-    BUNDLE_ID                   "com.autismidol.msgmaster"
+    BUNDLE_ID                   "com.autismidol.msgdoubler"
+    PLUGIN_MANUFACTURER_CODE    Blze
+    PLUGIN_CODE                 Msgd
+    FORMATS                     VST3 AU Standalone
+    IS_SYNTH                    FALSE
+    NEEDS_MIDI_INPUT            FALSE
+    NEEDS_MIDI_OUTPUT           FALSE
+    IS_MIDI_EFFECT              FALSE
+    EDITOR_WANTS_KEYBOARD_FOCUS FALSE
+    COPY_PLUGIN_AFTER_BUILD     ${MSG_COPY_PLUGIN}
+    MICROPHONE_PERMISSION_ENABLED TRUE
+    MICROPHONE_PERMISSION_TEXT  "MSG Doubler needs audio input for the standalone app."
+    VST3_CATEGORIES             "Fx" "Pitch Shift"
+    AU_MAIN_TYPE                "kAudioUnitType_Effect"
+)
+
+target_sources(MSGDoubler PRIVATE
+    source/doubler/DoublerProcessor.cpp
+    source/doubler/DoublerEditor.cpp
+    source/doubler/DoublerEntry.cpp
+)
+
+# ------------------------------------------------------------------
+# Master Enhancer: Auto EQ, EQ, stem tools and loudness.
+# It keeps the old MSG Master plugin code, so old projects still open with it.
+# ------------------------------------------------------------------
+juce_add_plugin(MasterEnhancer
+    PRODUCT_NAME                "Master Enhancer"
+    COMPANY_NAME                "AutismIdol"
+    BUNDLE_ID                   "com.autismidol.masterenhancer"
     PLUGIN_MANUFACTURER_CODE    Blze
     PLUGIN_CODE                 Msgm
     FORMATS                     VST3 AU Standalone
@@ -81,13 +110,13 @@ juce_add_plugin(MSGMaster
     AU_MAIN_TYPE                "kAudioUnitType_Effect"
 )
 
-target_sources(MSGMaster PRIVATE
+target_sources(MasterEnhancer PRIVATE
     source/master/MasterProcessor.cpp
     source/master/MasterEditor.cpp
     source/master/MasterEntry.cpp
 )
 
-foreach(target MSG MSGMaster)
+foreach(target MSG MSGDoubler MasterEnhancer)
     target_include_directories(${target} PRIVATE source)
     target_compile_definitions(${target} PUBLIC ${MSG_DEFINES})
     target_link_libraries(${target}
@@ -113,7 +142,7 @@ target_include_directories(HardTuneDspTests PRIVATE source)
 target_compile_features(HardTuneDspTests PRIVATE cxx_std_17)
 add_test(NAME DspTests COMMAND HardTuneDspTests)
 
-# Full plugin tests: runs every preset of both plugins and checks the sound.
+# Full plugin tests: runs every preset of all three plugins and checks the sound.
 option(MSG_BUILD_TESTS "Build the MSG plugin test program" OFF)
 if(MSG_BUILD_TESTS)
     juce_add_console_app(MSGTests PRODUCT_NAME "MSGTests")
@@ -123,6 +152,8 @@ if(MSG_BUILD_TESTS)
         source/vocal/VocalEditor.cpp
         source/master/MasterProcessor.cpp
         source/master/MasterEditor.cpp
+        source/doubler/DoublerProcessor.cpp
+        source/doubler/DoublerEditor.cpp
     )
     target_include_directories(MSGTests PRIVATE source)
     target_compile_definitions(MSGTests PRIVATE ${MSG_DEFINES})

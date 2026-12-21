@@ -1,11 +1,13 @@
-// Runs every preset of MSG and MSG Master on made-up audio, checks the results,
-// and writes WAV files and pictures of both windows so a person can listen and look.
+// Runs every preset of MSG, MSG Doubler and Master Enhancer on made-up audio, checks the results,
+// and writes WAV files and pictures of every window so a person can listen and look.
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <juce_audio_utils/juce_audio_utils.h>
 #include "vocal/VocalProcessor.h"
 #include "vocal/VocalEditor.h"
 #include "master/MasterProcessor.h"
 #include "master/MasterEditor.h"
+#include "doubler/DoublerProcessor.h"
+#include "doubler/DoublerEditor.h"
 
 static constexpr double SR = 48000.0;
 static int failures = 0;
@@ -95,9 +97,29 @@ static juce::AudioBuffer<float> makeSong (double seconds)
     return b;
 }
 
-static juce::AudioBuffer<float> run (juce::AudioProcessor& p, const juce::AudioBuffer<float>& in, int inChannels, int blockSize = 512)
+// A pretend DAW transport, so tempo-synced effects and recording can be tested.
+struct FakeHead : public juce::AudioPlayHead
+{
+    double bpm = 120.0;
+    bool playing = true;
+    juce::int64 time = 0;
+    juce::Optional<PositionInfo> getPosition() const override
+    {
+        PositionInfo info;
+        info.setBpm (bpm);
+        info.setIsPlaying (playing);
+        info.setTimeInSamples (time);
+        info.setPpqPosition ((double) time / SR * bpm / 60.0);
+        return info;
+    }
+};
+
+static juce::AudioBuffer<float> run (juce::AudioProcessor& p, const juce::AudioBuffer<float>& in, int inChannels, int blockSize = 512,
+                                     FakeHead* head = nullptr, juce::int64 headStart = 0,
+                                     std::function<void (int)> beforeBlock = {})
 {
     p.setPlayConfigDetails (inChannels, 2, SR, blockSize);
+    p.setPlayHead (head);
     p.prepareToPlay (SR, blockSize);
     const int n = in.getNumSamples();
     juce::AudioBuffer<float> out (2, n);
@@ -106,13 +128,53 @@ static juce::AudioBuffer<float> run (juce::AudioProcessor& p, const juce::AudioB
     for (int s = 0; s < n; s += blockSize)
     {
         const int len = std::min (blockSize, n - s);
+        if (head != nullptr) head->time = headStart + s;
+        if (beforeBlock) beforeBlock (s);
         block.setSize (2, len, false, false, true);
         block.clear();
         for (int c = 0; c < inChannels; ++c) block.copyFrom (c, 0, in, std::min (c, in.getNumChannels() - 1), s, len);
         p.processBlock (block, midi);
         for (int c = 0; c < 2; ++c) out.copyFrom (c, s, block, c, 0, len);
     }
+    p.setPlayHead (nullptr);
     return out;
+}
+
+static juce::AudioBuffer<float> sine (double seconds, double hz, float amp, int channels = 1, bool sideOnly = false)
+{
+    const int n = (int) (seconds * SR);
+    juce::AudioBuffer<float> b (channels, n);
+    for (int i = 0; i < n; ++i)
+    {
+        const float v = amp * (float) std::sin (2.0 * juce::MathConstants<double>::pi * hz * i / SR);
+        for (int c = 0; c < channels; ++c) b.setSample (c, i, (sideOnly && c == 1) ? -v : v);
+    }
+    return b;
+}
+
+static int presetIndex (juce::AudioProcessor& p, const juce::String& name)
+{
+    for (int i = 0; i < p.getNumPrograms(); ++i)
+        if (p.getProgramName (i) == name) return i;
+    std::cout << "  (no preset called " << name << ")" << std::endl;
+    ++failures;
+    return 0;
+}
+
+static double rmsRange (const juce::AudioBuffer<float>& b, int start, int end)
+{
+    double sum = 0.0;
+    for (int c = 0; c < b.getNumChannels(); ++c)
+        for (int s = start; s < end; ++s) sum += (double) b.getSample (c, s) * b.getSample (c, s);
+    return 10.0 * std::log10 (sum / (b.getNumChannels() * (double) (end - start)) + 1e-20);
+}
+
+static float maxDiff (const juce::AudioBuffer<float>& a, const juce::AudioBuffer<float>& b, int start, int end)
+{
+    float d = 0.0f;
+    for (int c = 0; c < 2; ++c)
+        for (int s = start; s < end; ++s) d = std::max (d, std::abs (a.getSample (c, s) - b.getSample (c, s)));
+    return d;
 }
 
 static void writeWav (const juce::AudioBuffer<float>& b, const juce::File& f)
@@ -184,7 +246,7 @@ static msg::Tabs* findTabs (juce::Component& c)
     return nullptr;
 }
 
-static void snapshot (juce::AudioProcessor& p, const juce::File& f, int tab = 0)
+static void snapshot (juce::AudioProcessor& p, const juce::File& f, int tab)
 {
     std::unique_ptr<juce::AudioProcessorEditor> ed (p.createEditor());
     ed->setSize (1100, 740);
@@ -196,6 +258,13 @@ static void snapshot (juce::AudioProcessor& p, const juce::File& f, int tab = 0)
     if (os.openedOk()) juce::PNGImageFormat().writeImageToStream (img, os);
 }
 
+static void snapshotAll (juce::AudioProcessor& p, const juce::File& outDir, const juce::String& name, juce::StringArray tabNames)
+{
+    if (tabNames.isEmpty()) { snapshot (p, outDir.getChildFile ("window " + name + ".png"), 0); return; }
+    for (int t = 0; t < tabNames.size(); ++t)
+        snapshot (p, outDir.getChildFile ("window " + name + " " + juce::String (t + 1) + " " + tabNames[t] + ".png"), t);
+}
+
 //==============================================================================
 static void testVocal (const juce::File& outDir)
 {
@@ -203,6 +272,8 @@ static void testVocal (const juce::File& outDir)
     VocalProcessor proc;
     const auto voice = makeVoice (7.5, 0.0f, false);
     writeWav (voice, outDir.getChildFile ("vocal 00 original demo voice.wav"));
+    proc.setPlayConfigDetails (1, 2, SR, 512);
+    proc.prepareToPlay (SR, 512);
     std::cout << "Latency reported: " << proc.getLatencySamples() << " samples ("
               << juce::String (proc.getLatencySamples() / SR * 1000.0, 1) << " ms)" << std::endl;
 
@@ -232,7 +303,7 @@ static void testVocal (const juce::File& outDir)
 
     std::cout << "\nTiming with clicks (all effects off, autotune off):" << std::endl;
     {
-        proc.setCurrentProgram (11);
+        proc.setCurrentProgram (presetIndex (proc, "Clean Rap"));
         setParam (proc.apvts, "amount", 0.0f);
         setParam (proc.apvts, "power", 0.0f);
         juce::AudioBuffer<float> clicks (1, (int) SR * 3);
@@ -251,8 +322,9 @@ static void testVocal (const juce::File& outDir)
     std::cout << "\nTiming with the autotune on (voice lines up after the reported latency):" << std::endl;
     for (float cronk : { 0.0f, 100.0f })
     {
-        proc.setCurrentProgram (11);
+        proc.setCurrentProgram (presetIndex (proc, "Clean Rap"));
         setParam (proc.apvts, "amount", 0.0f);
+        setParam (proc.apvts, "power", 1.0f);
         setParam (proc.apvts, "scale", 0.0f); // chromatic
         setParam (proc.apvts, "cronk", cronk);
         const auto out = run (proc, voice, 1);
@@ -285,8 +357,9 @@ static void testVocal (const juce::File& outDir)
     {
         auto tuneOnly = [&] (bool on, int key, int scale, float cronk)
         {
-            proc.setCurrentProgram (4); // Robot Max
-            for (auto id : { "echo", "space", "doubles", "squash", "grit", "buzz", "radio" })
+            proc.setCurrentProgram (presetIndex (proc, "Robot Max"));
+            for (auto id : { "echo", "space", "doubles", "squash", "grit", "buzz", "radio", "chorus", "phaser",
+                             "gauto", "chop", "crush", "tape", "tonematch", "transpose", "speed" })
                 setParam (proc.apvts, id, 0.0f);
             for (auto id : { "mix1", "mix2", "mix3", "mix4" }) setParam (proc.apvts, id, 0.0f);
             setParam (proc.apvts, "formant", 0.0f);
@@ -337,9 +410,191 @@ static void testVocal (const juce::File& outDir)
         check (allFinite (low), "formant -12: no broken numbers");
     }
 
+    std::cout << "\nTranspose and retune speed:" << std::endl;
+    {
+        auto tuneOnly = [&] (bool on, float transpose, float speed)
+        {
+            proc.setCurrentProgram (presetIndex (proc, "Robot Max"));
+            for (auto id : { "echo", "space", "doubles", "squash", "grit", "buzz", "radio", "chorus", "phaser",
+                             "gauto", "chop", "crush", "tape", "tonematch", "formant", "mix1", "mix2", "mix3", "mix4" })
+                setParam (proc.apvts, id, 0.0f);
+            setParam (proc.apvts, "power", on ? 1.0f : 0.0f);
+            setParam (proc.apvts, "key", 0.0f);
+            setParam (proc.apvts, "scale", 1.0f); // C major
+            setParam (proc.apvts, "cronk", 100.0f);
+            setParam (proc.apvts, "transpose", transpose);
+            setParam (proc.apvts, "speed", speed);
+        };
+        auto pitchOf = [&] (const juce::AudioBuffer<float>& b) { return measurePitch (b.getReadPointer (0), (int) SR, b.getNumSamples()); };
+        const auto a4 = makeVoice (4.0, 0.0f, true, 69);
+
+        tuneOnly (true, 2.0f, 0.0f);
+        const double up2 = cents (pitchOf (run (proc, a4, 1)), 493.883);
+        check (std::abs (up2) < 10.0, "Transpose +2 in C major: A4 becomes B4 (" + juce::String (up2, 1) + " cents off)");
+        tuneOnly (true, 3.0f, 0.0f);
+        const double up3 = cents (pitchOf (run (proc, a4, 1)), 523.251);
+        check (std::abs (up3) < 10.0, "Transpose +3 in C major: A4 becomes C5 (" + juce::String (up3, 1) + " cents off)");
+        tuneOnly (true, 1.0f, 0.0f);
+        const double up1 = pitchOf (run (proc, a4, 1));
+        const double toB = std::abs (cents (up1, 493.883)), toA = std::abs (cents (up1, 440.0));
+        check (std::min (toA, toB) < 10.0, "Transpose +1 in C major stays in the key (no A#), lands " + juce::String (std::min (toA, toB), 1) + " cents from a key note");
+        tuneOnly (false, 5.0f, 0.0f);
+        const double off5 = cents (pitchOf (run (proc, a4, 1)), 587.330);
+        check (std::abs (off5) < 12.0, "Transpose +5 with the tune off: A4 becomes D5 (" + juce::String (off5, 1) + " cents off)");
+
+        // The test voice has a small vibrato. Hard tune flattens it. A slow retune speed keeps it.
+        auto vibratoCents = [&] (const juce::AudioBuffer<float>& b)
+        {
+            std::vector<double> c;
+            for (int st = (int) SR; st + 4096 < b.getNumSamples(); st += 480)
+                c.push_back (cents (measurePitch (b.getReadPointer (0), st, st + 2048 + 1001), 440.0));
+            double mean = 0.0; for (auto v : c) mean += v; mean /= (double) c.size();
+            double var = 0.0; for (auto v : c) var += (v - mean) * (v - mean);
+            return std::sqrt (var / (double) c.size());
+        };
+        tuneOnly (false, 0.0f, 0.0f);
+        const double vibIn = vibratoCents (run (proc, a4, 1));
+        tuneOnly (true, 0.0f, 0.0f);
+        const double vibHard = vibratoCents (run (proc, a4, 1));
+        tuneOnly (true, 0.0f, 200.0f);
+        const auto natural = run (proc, a4, 1);
+        const double vibSlow = vibratoCents (natural);
+        std::cout << "  vibrato wobble: input " << vibIn << ", speed 0 ms " << vibHard << ", speed 200 ms " << vibSlow << " cents" << std::endl;
+        check (vibHard < vibIn * 0.5, "Retune speed 0 flattens the vibrato (robot)");
+        check (vibSlow > vibHard * 1.8, "Retune speed 200 ms keeps more of the vibrato (natural)");
+        writeWav (natural, outDir.getChildFile ("tune test 4 retune speed 200 ms.wav"));
+    }
+
+    std::cout << "\nEQ and Tone match:" << std::endl;
+    {
+        auto plain = [&]
+        {
+            proc.setCurrentProgram (presetIndex (proc, "Clean Rap"));
+            setParam (proc.apvts, "amount", 0.0f);
+            setParam (proc.apvts, "power", 0.0f);
+            setParam (proc.apvts, "eq2f", 1000.0f);
+            setParam (proc.apvts, "eq2q", 1.0f);
+            setParam (proc.apvts, "eq2g", 0.0f);
+        };
+        const auto tone = sine (3.0, 1000.0, 0.05f);
+        plain();
+        const double flat = rmsRange (run (proc, tone, 1), (int) SR, (int) (SR * 3.0));
+        setParam (proc.apvts, "eq2g", 12.0f);
+        const double boosted = rmsRange (run (proc, tone, 1), (int) SR, (int) (SR * 3.0));
+        check (std::abs (boosted - flat - 12.0) < 1.5, "EQ +12 dB at 1 kHz makes a 1 kHz tone " + juce::String (boosted - flat, 1) + " dB louder");
+        setParam (proc.apvts, "eq2g", -12.0f);
+        const double cut = rmsRange (run (proc, tone, 1), (int) SR, (int) (SR * 3.0));
+        check (std::abs (cut - flat + 12.0) < 1.5, "EQ -12 dB at 1 kHz makes it " + juce::String (flat - cut, 1) + " dB quieter");
+        setParam (proc.apvts, "eqlcf", 400.0f);
+        setParam (proc.apvts, "eq2g", 0.0f);
+        const double lowGone = rmsRange (run (proc, sine (3.0, 100.0, 0.05f), 1), (int) SR, (int) (SR * 3.0));
+        setParam (proc.apvts, "eqlcf", 20.0f);
+        const double lowKept = rmsRange (run (proc, sine (3.0, 100.0, 0.05f), 1), (int) SR, (int) (SR * 3.0));
+        check (lowKept - lowGone > 30.0, "Low cut at 400 Hz removes a 100 Hz hum (" + juce::String (lowKept - lowGone, 1) + " dB quieter)");
+        // Put the EQ back to flat for the other tests (presets leave the EQ alone on purpose).
+        setParam (proc.apvts, "eq2f", 350.0f);
+
+        proc.setCurrentProgram (presetIndex (proc, "Robot Max"));
+        setParam (proc.apvts, "tonestyle", 5.0f); // Phone
+        setParam (proc.apvts, "tonematch", 100.0f);
+        const auto matched = run (proc, voice, 1);
+        float most = 0.0f;
+        for (int b = 0; b < msg::kNumBands; ++b) most = std::max (most, std::abs (proc.toneEq.uiGain[(size_t) b].load()));
+        check (allFinite (matched) && most > 1.0f, "Tone match (Phone) moves the EQ, biggest move " + juce::String (most, 1) + " dB");
+        writeWav (matched, outDir.getChildFile ("vocal tone match phone.wav"));
+        setParam (proc.apvts, "tonematch", 0.0f);
+        run (proc, voice, 1);
+        most = 0.0f;
+        for (int b = 0; b < msg::kNumBands; ++b) most = std::max (most, std::abs (proc.toneEq.uiGain[(size_t) b].load()));
+        check (most < 0.1f, "Tone match at 0 does nothing");
+    }
+
+    std::cout << "\nGlitch:" << std::endl;
+    {
+        FakeHead head;
+        head.bpm = 140.0;
+        auto clean = [&]
+        {
+            proc.setCurrentProgram (presetIndex (proc, "Clean Rap"));
+            setParam (proc.apvts, "amount", 0.0f);
+        };
+        clean();
+        const auto plainOut = run (proc, voice, 1, 512, &head);
+
+        // Switch the glitch on from 3 to 5 seconds, like automation in a DAW.
+        bool sawGlitching = false;
+        const auto automated = run (proc, voice, 1, 512, &head, 0, [&] (int s)
+        {
+            setParam (proc.apvts, "glitch", (s >= 3 * (int) SR && s < 5 * (int) SR) ? 1.0f : 0.0f);
+            sawGlitching = sawGlitching || proc.glitching.load();
+        });
+        setParam (proc.apvts, "glitch", 0.0f);
+        const float before = maxDiff (plainOut, automated, 0, (int) (SR * 2.9));
+        const float during = maxDiff (plainOut, automated, (int) (SR * 3.2), (int) (SR * 4.8));
+        check (before < 1.0e-4f, "Glitch automation: nothing changes before the switch (" + juce::String (before, 6) + ")");
+        check (during > 0.02f && sawGlitching, "Glitch automation: the sound changes while it is on, and the light comes on");
+        writeWav (automated, outDir.getChildFile ("glitch 0 automation on from 3 to 5 s.wav"));
+
+        // Every glitch type with extreme settings stays clean and under the ceiling.
+        // The switch goes on at 2 seconds, while the voice is singing.
+        for (int t = 0; t < (int) msg::vocal::kGlitchTypeNames.size(); ++t)
+        {
+            clean();
+            setParam (proc.apvts, "glitch", 0.0f);
+            setParam (proc.apvts, "gtype", (float) t);
+            setParam (proc.apvts, "grate", 3.0f);
+            setParam (proc.apvts, "gpitch", t % 2 == 0 ? -12.0f : 12.0f);
+            setParam (proc.apvts, "gfilter", t % 2 == 0 ? -100.0f : 100.0f);
+            const auto out = run (proc, voice, 1, 512, &head, 0, [&] (int s)
+            {
+                if (s >= 2 * (int) SR) setParam (proc.apvts, "glitch", 1.0f);
+            });
+            const float peak = out.getMagnitude (0, out.getNumSamples());
+            check (allFinite (out) && peak <= 0.8913f && rmsRange (out, (int) (SR * 2.0), (int) (SR * 2.3)) > -50.0,
+                   juce::String ("glitch type ") + msg::vocal::kGlitchTypeNames[(size_t) t] + ": peak " + juce::String (peak, 3));
+            writeWav (out, outDir.getChildFile ("glitch " + juce::String (t + 1) + " " + msg::vocal::kGlitchTypeNames[(size_t) t] + ".wav"));
+        }
+        setParam (proc.apvts, "glitch", 0.0f);
+
+        clean();
+        setParam (proc.apvts, "gauto", 60.0f);
+        bool autoLit = false;
+        const auto autoOut = run (proc, voice, 1, 512, &head, 0, [&] (int) { autoLit = autoLit || proc.glitching.load(); });
+        check (allFinite (autoOut) && autoLit && maxDiff (plainOut, autoOut, 0, autoOut.getNumSamples()) > 0.02f, "Auto glitch glitches by itself, in time with the song");
+        writeWav (autoOut, outDir.getChildFile ("glitch auto 60.wav"));
+
+        clean();
+        setParam (proc.apvts, "crush", 100.0f);
+        setParam (proc.apvts, "tape", 100.0f);
+        const auto ct = run (proc, voice, 1, 512, &head);
+        check (allFinite (ct) && ct.getMagnitude (0, ct.getNumSamples()) <= 0.8913f, "Crush 100 and Tape wobble 100: no broken numbers, no clipping");
+        writeWav (ct, outDir.getChildFile ("glitch crush and tape.wav"));
+
+        // Chop must land on the song's beat grid after the DAW lines up the delay.
+        clean();
+        setParam (proc.apvts, "power", 0.0f);
+        setParam (proc.apvts, "chop", 100.0f);
+        setParam (proc.apvts, "choprate", 2.0f); // 1/16 notes
+        head.bpm = 120.0;
+        const auto chopped = run (proc, sine (4.0, 440.0, 0.1f), 1, 512, &head, (juce::int64) (SR * 0.37));
+        const int L = proc.getLatencySamples();
+        double open = 0.0, closed = 0.0; int no = 0, nc = 0;
+        for (int j = L + (int) SR; j < chopped.getNumSamples(); ++j)
+        {
+            const double beat = (double) (j - L + (int) (SR * 0.37)) / SR * 2.0;
+            const double ph = beat / 0.25 - std::floor (beat / 0.25);
+            const double v = std::abs (chopped.getSample (0, j));
+            if (ph > 0.1 && ph < 0.4) { open += v; ++no; }
+            else if (ph > 0.6 && ph < 0.9) { closed += v; ++nc; }
+        }
+        const double ratio = (closed / std::max (1, nc)) / (open / std::max (1, no) + 1e-12);
+        check (ratio < 0.05, "Chop lands on the beat (sound left in the gaps: " + juce::String (ratio * 100.0, 1) + "%)");
+        writeWav (chopped, outDir.getChildFile ("glitch chop 16ths.wav"));
+    }
+
     std::cout << "\nSpeed:" << std::endl;
     {
-        proc.setCurrentProgram (5);
+        proc.setCurrentProgram (presetIndex (proc, "Robot Max"));
         setParam (proc.apvts, "mix1", 100.0f);
         const auto t0 = juce::Time::getMillisecondCounterHiRes();
         run (proc, voice, 1);
@@ -363,19 +618,20 @@ static void testVocal (const juce::File& outDir)
                "settings come back after reopening a project");
     }
 
-    proc.setCurrentProgram (5);
-    snapshot (proc, outDir.getChildFile ("window MSG.png"));
-    snapshot (proc, outDir.getChildFile ("window MSG vocal page.png"), 1);
-    snapshot (proc, outDir.getChildFile ("window MSG effects page.png"), 2);
+    proc.setCurrentProgram (presetIndex (proc, "Glitch Pop"));
+    run (proc, voice, 1);
+    snapshotAll (proc, outDir, "MSG", { "Autotune", "EQ", "Vocal", "Effects", "Glitch" });
 }
 
 //==============================================================================
 static void testMaster (const juce::File& outDir)
 {
-    std::cout << "\n===== MSG Master =====" << std::endl;
+    std::cout << "\n===== Master Enhancer =====" << std::endl;
     MasterProcessor proc;
     const auto song = makeSong (14.0);
     writeWav (song, outDir.getChildFile ("master 00 original demo song.wav"));
+    proc.setPlayConfigDetails (2, 2, SR, 512);
+    proc.prepareToPlay (SR, 512);
     std::cout << "Latency reported: " << proc.getLatencySamples() << " samples" << std::endl;
 
     std::cout << "\nEvery preset:" << std::endl;
@@ -397,18 +653,18 @@ static void testMaster (const juce::File& outDir)
         setParam (proc.apvts, "autoeq", 100.0f);
         run (proc, song, 2);
         juce::String gains;
-        for (int b = 0; b < msg::master::kNumBands; ++b) gains << juce::String (proc.autoEq.uiGain[(size_t) b].load(), 1) << " ";
+        for (int b = 0; b < msg::kNumBands; ++b) gains << juce::String (proc.autoEq.uiGain[(size_t) b].load(), 1) << " ";
         std::cout << "  EQ per band (dB): " << gains << std::endl;
         check (proc.autoEq.uiGain[8].load() > 1.0f && proc.autoEq.uiGain[9].load() > 1.0f, "Auto EQ boosts the dull top end");
         bool inRange = true;
-        for (int b = 0; b < msg::master::kNumBands; ++b)
+        for (int b = 0; b < msg::kNumBands; ++b)
             inRange = inRange && proc.autoEq.uiGain[(size_t) b].load() >= -8.01f && proc.autoEq.uiGain[(size_t) b].load() <= 6.01f;
         check (inRange, "every band stays between -8 and +6 dB");
 
         setParam (proc.apvts, "autoeq", 0.0f);
         run (proc, song, 2);
         float maxAbs = 0.0f;
-        for (int b = 0; b < msg::master::kNumBands; ++b) maxAbs = std::max (maxAbs, std::abs (proc.autoEq.uiGain[(size_t) b].load()));
+        for (int b = 0; b < msg::kNumBands; ++b) maxAbs = std::max (maxAbs, std::abs (proc.autoEq.uiGain[(size_t) b].load()));
         check (maxAbs < 0.1f, "Auto EQ at 0 does nothing");
     }
 
@@ -435,7 +691,7 @@ static void testMaster (const juce::File& outDir)
 
     std::cout << "\nLoudness meter accuracy:" << std::endl;
     {
-        msg::master::LoudnessMeter m;
+        msg::LoudnessMeter m;
         m.prepare (SR);
         for (int i = 0; i < (int) SR * 5; ++i)
         {
@@ -469,10 +725,306 @@ static void testMaster (const juce::File& outDir)
                "settings come back after reopening a project");
     }
 
-    // Picture with the Auto EQ learned
-    proc.setCurrentProgram (1);
+    // Puts the finish knobs at zero so one tool can be measured on its own.
+    auto bare = [&]
+    {
+        proc.setCurrentProgram (0);
+        for (auto& k : msg::master::kKnobs) setParam (proc.apvts, k.id, 0.0f);
+    };
+
+    std::cout << "\nTrack types:" << std::endl;
+    {
+        bool ok = true;
+        for (int t = 0; t < (int) msg::master::kTrackTypes.size(); ++t)
+        {
+            setParam (proc.apvts, "track", (float) t);
+            setParam (proc.apvts, "genre", 3.0f);
+            const auto want = t == 0 ? msg::master::kGenres[3].target : msg::master::kTrackTypes[(size_t) t].target;
+            ok = ok && proc.currentTarget() == want;
+        }
+        check (ok, "each track type gives the Auto EQ its own target (Full mix follows the genre)");
+        proc.setCurrentProgram (presetIndex (proc, "Stem: Vocals"));
+        setParam (proc.apvts, "autoeq", 100.0f);
+        const auto v = run (proc, makeVoice (8.0, 0.0f, false), 1);
+        check (allFinite (v) && proc.autoEq.uiGain[0].load() < 0.05f, "Vocals stem: Auto EQ never boosts the rumble band (" + juce::String (proc.autoEq.uiGain[0].load(), 1) + " dB)");
+    }
+
+    std::cout << "\nEQ:" << std::endl;
+    {
+        bare();
+        setParam (proc.apvts, "eq2f", 1000.0f); setParam (proc.apvts, "eq2q", 1.0f); setParam (proc.apvts, "eq2g", 0.0f);
+        const auto tone = sine (3.0, 1000.0, 0.05f, 2);
+        const double flat = rmsRange (run (proc, tone, 2), (int) SR, (int) (SR * 3.0));
+        setParam (proc.apvts, "eq2g", 12.0f);
+        const double boosted = rmsRange (run (proc, tone, 2), (int) SR, (int) (SR * 3.0));
+        check (std::abs (boosted - flat - 12.0) < 1.5, "EQ +12 dB at 1 kHz: " + juce::String (boosted - flat, 1) + " dB louder");
+        setParam (proc.apvts, "eq2g", 0.0f); setParam (proc.apvts, "eq2f", 350.0f);
+    }
+
+    std::cout << "\nStem tools:" << std::endl;
+    {
+        auto change = [&] (const char* id, float value, const juce::AudioBuffer<float>& in)
+        {
+            bare();
+            const double before = rmsRange (run (proc, in, 2), (int) SR, in.getNumSamples());
+            setParam (proc.apvts, id, value);
+            const double after = rmsRange (run (proc, in, 2), (int) SR, in.getNumSamples());
+            return after - before;
+        };
+        const double bass = change ("basslevel", 100.0f, sine (3.0, 50.0, 0.05f, 2));
+        check (bass > 4.0 && bass < 6.5, "Bass level +100 turns up 50 Hz by " + juce::String (bass, 1) + " dB");
+        const double bassDown = change ("basslevel", -100.0f, sine (3.0, 50.0, 0.05f, 2));
+        check (bassDown < -4.0, "Bass level -100 turns down 50 Hz by " + juce::String (-bassDown, 1) + " dB");
+        const double air = change ("air", 100.0f, sine (3.0, 16000.0, 0.05f, 2));
+        check (air > 4.0 && air < 6.5, "Air +100 turns up 16 kHz by " + juce::String (air, 1) + " dB");
+        const double liftMid = change ("vocallift", 100.0f, sine (3.0, 2500.0, 0.05f, 2));
+        const double liftSide = change ("vocallift", 100.0f, sine (3.0, 2500.0, 0.05f, 2, true));
+        check (liftMid > 4.5 && std::abs (liftSide) < 0.5, "Vocal lift turns up the middle (" + juce::String (liftMid, 1)
+                   + " dB) and leaves the sides alone (" + juce::String (liftSide, 1) + " dB)");
+
+        // Phone bass adds harmonics between 150 Hz and 1 kHz that a 50 Hz tone does not have.
+        auto upperPart = [&] (const juce::AudioBuffer<float>& b)
+        {
+            juce::dsp::IIR::Filter<float> hp1, hp2;
+            hp1.coefficients = juce::dsp::IIR::Coefficients<float>::makeHighPass (SR, 140.0f);
+            hp2.coefficients = hp1.coefficients;
+            juce::AudioBuffer<float> h (1, b.getNumSamples());
+            for (int i = 0; i < b.getNumSamples(); ++i) h.setSample (0, i, hp2.processSample (hp1.processSample (b.getSample (0, i))));
+            return rmsRange (h, (int) SR, b.getNumSamples());
+        };
+        bare();
+        const auto sub = sine (3.0, 50.0, 0.2f, 2);
+        const double plainHarm = upperPart (run (proc, sub, 2));
+        setParam (proc.apvts, "phonebass", 100.0f);
+        const auto phoned = run (proc, sub, 2);
+        const double phoneHarm = upperPart (phoned);
+        check (phoneHarm > plainHarm + 20.0, "Phone bass adds harmonics you can hear on a phone (+" + juce::String (phoneHarm - plainHarm, 1) + " dB above 140 Hz)");
+        writeWav (phoned, outDir.getChildFile ("master stem phone bass.wav"));
+
+        auto crest = [] (const juce::AudioBuffer<float>& b)
+        {
+            return juce::Decibels::gainToDecibels (b.getMagnitude (0, (int) SR, b.getNumSamples() - (int) SR)) - rmsRange (b, (int) SR, b.getNumSamples());
+        };
+        juce::AudioBuffer<float> quietSong (song);
+        quietSong.applyGain (0.25f);
+        bare();
+        setParam (proc.apvts, "punch", 100.0f);
+        const auto punchy = run (proc, quietSong, 2);
+        setParam (proc.apvts, "punch", -100.0f);
+        const auto soft = run (proc, quietSong, 2);
+        check (crest (punchy) > crest (soft) + 2.0, "Punch +100 makes hits snappier than -100 (peak to average " + juce::String (crest (punchy), 1)
+                   + " vs " + juce::String (crest (soft), 1) + " dB)");
+        writeWav (punchy, outDir.getChildFile ("master stem punch.wav"));
+
+        bare();
+        setParam (proc.apvts, "clarity", 100.0f);
+        const auto clear = run (proc, song, 2);
+        check (allFinite (clear) && rmsDb (clear) > -40.0, "Clarity 100: no broken numbers");
+    }
+
+    std::cout << "\nMake room (sidechain):" << std::endl;
+    {
+        // Turn on the sidechain input, like routing a vocal to it in a DAW.
+        juce::AudioProcessor::BusesLayout layout;
+        layout.inputBuses.add (juce::AudioChannelSet::stereo());
+        layout.inputBuses.add (juce::AudioChannelSet::stereo());
+        layout.outputBuses.add (juce::AudioChannelSet::stereo());
+        check (proc.setBusesLayout (layout), "the host can turn on the sidechain input");
+
+        // Sidechain: noise bursts, on for half a second, off for half a second.
+        auto runSc = [&] (const juce::AudioBuffer<float>& main, bool withSc)
+        {
+            proc.setRateAndBufferSizeDetails (SR, 512);
+            proc.prepareToPlay (SR, 512);
+            juce::Random rnd (3);
+            const int n = main.getNumSamples();
+            juce::AudioBuffer<float> out (2, n), block (4, 512);
+            juce::MidiBuffer midi;
+            for (int st = 0; st < n; st += 512)
+            {
+                const int len = std::min (512, n - st);
+                block.setSize (4, len, false, false, true);
+                for (int i = 0; i < len; ++i)
+                {
+                    const bool on = withSc && ((st + i) / (int) (SR / 2)) % 2 == 1;
+                    const float scv = on ? (rnd.nextFloat() * 2.0f - 1.0f) * 0.3f : 0.0f;
+                    block.setSample (0, i, main.getSample (0, st + i));
+                    block.setSample (1, i, main.getSample (1, st + i));
+                    block.setSample (2, i, scv);
+                    block.setSample (3, i, scv);
+                }
+                proc.processBlock (block, midi);
+                for (int c = 0; c < 2; ++c) out.copyFrom (c, st, block, c, 0, len);
+            }
+            return out;
+        };
+        // Level in the sidechain "on" halves minus the "off" halves, in the last 2 seconds.
+        auto duckDb = [&] (const juce::AudioBuffer<float>& b)
+        {
+            const int h = (int) (SR / 2), L = proc.getLatencySamples();
+            double on = 0.0, off = 0.0;
+            for (int k = 4; k < 8; ++k)
+            {
+                const double v = rmsRange (b, k * h + L + 4800, (k + 1) * h + L - 2400);
+                if (k % 2 == 1) on += v; else off += v;
+            }
+            return (on - off) / 2.0;
+        };
+        // How much quieter the "on" halves are than the same halves with no sidechain.
+        auto onHalves = [&] (const juce::AudioBuffer<float>& b)
+        {
+            const int h = (int) (SR / 2), L = proc.getLatencySamples();
+            double on = 0.0;
+            for (int k : { 5, 7 }) on += rmsRange (b, k * h + L + 4800, (k + 1) * h + L - 2400);
+            return on / 2.0;
+        };
+        auto roomTest = [&] (int where, double hz)
+        {
+            bare();
+            setParam (proc.apvts, "room", 100.0f);
+            setParam (proc.apvts, "roomband", (float) where);
+            const auto tone = sine (4.2, hz, 0.1f, 2);
+            return onHalves (runSc (tone, true)) - onHalves (runSc (tone, false));
+        };
+        const double whole = roomTest (2, 300.0);
+        check (whole < -9.0, "Whole track: ducks " + juce::String (-whole, 1) + " dB while the sidechain plays");
+        const double vocal = roomTest (0, 2500.0);
+        check (vocal < -5.0, "Vocal range: ducks 2.5 kHz by " + juce::String (-vocal, 1) + " dB");
+        const double lowLow = roomTest (1, 60.0);
+        const double lowHigh = roomTest (1, 5000.0);
+        check (lowLow < -8.0 && std::abs (lowHigh) < 1.0, "Low end: ducks 60 Hz by " + juce::String (-lowLow, 1)
+                   + " dB and leaves 5 kHz alone (" + juce::String (lowHigh, 1) + " dB)");
+        bare();
+        setParam (proc.apvts, "room", 100.0f);
+        setParam (proc.apvts, "roomband", 2.0f);
+        const double silent = duckDb (runSc (sine (4.2, 300.0, 0.1f, 2), false));
+        check (std::abs (silent) < 0.5, "no sidechain signal: nothing is ducked");
+        setParam (proc.apvts, "room", 0.0f);
+
+        // Back to normal stereo with no sidechain.
+        juce::AudioProcessor::BusesLayout plainLayout;
+        plainLayout.inputBuses.add (juce::AudioChannelSet::stereo());
+        plainLayout.inputBuses.add (juce::AudioChannelSet::disabled());
+        plainLayout.outputBuses.add (juce::AudioChannelSet::stereo());
+        proc.setBusesLayout (plainLayout);
+    }
+
+    // Pictures with the Auto EQ learned
+    proc.setCurrentProgram (presetIndex (proc, "Stem: Music"));
     run (proc, song, 2);
-    snapshot (proc, outDir.getChildFile ("window MSG Master.png"));
+    snapshotAll (proc, outDir, "Master Enhancer", { "Auto EQ", "EQ", "Stem tools", "Finish" });
+}
+
+//==============================================================================
+static void testDoubler (const juce::File& outDir)
+{
+    std::cout << "\n===== MSG Doubler =====" << std::endl;
+    DoublerProcessor proc;
+    const auto voice = makeVoice (7.5, 0.0f, false);
+    proc.setPlayConfigDetails (1, 2, SR, 512);
+    proc.prepareToPlay (SR, 512);
+    std::cout << "Latency reported: " << proc.getLatencySamples() << " samples" << std::endl;
+
+    std::cout << "\nEvery preset:" << std::endl;
+    for (int i = 0; i < proc.getNumPrograms(); ++i)
+    {
+        proc.setCurrentProgram (i);
+        const auto out = run (proc, voice, 1);
+        const float peak = out.getMagnitude (0, out.getNumSamples());
+        check (allFinite (out) && peak < 1.0f && rmsDb (out) > -40.0,
+               juce::String (proc.getProgramName (i)) + ": peak " + juce::String (peak, 3) + ", average " + juce::String (rmsDb (out), 1) + " dB");
+        writeWav (out, outDir.getChildFile ("doubler " + juce::String (i + 1) + " " + proc.getProgramName (i) + ".wav"));
+    }
+
+    std::cout << "\nThe double is a real double:" << std::endl;
+    {
+        proc.setCurrentProgram (0);
+        const auto a4 = makeVoice (4.0, 0.0f, true, 69);
+        const auto out = run (proc, a4, 1);
+        const double c = cents (measurePitch (out.getReadPointer (0), (int) SR, out.getNumSamples()), 440.0);
+        check (std::abs (c) < 30.0, "it stays close to your pitch (" + juce::String (c, 1) + " cents)");
+        float diff = 0.0f;
+        for (int s = (int) SR; s < out.getNumSamples(); ++s) diff = std::max (diff, std::abs (out.getSample (0, s) - out.getSample (1, s)));
+        check (diff > 0.01f, "left and right are different copies (it sounds wide)");
+        proc.newTake();
+        const auto take2 = run (proc, a4, 1);
+        check (maxDiff (out, take2, (int) SR, out.getNumSamples()) > 0.01f, "New take makes a different double");
+    }
+
+    std::cout << "\nTiming:" << std::endl;
+    {
+        proc.setCurrentProgram (0);
+        setParam (proc.apvts, "listen", 1.0f); // mix with voice
+        setParam (proc.apvts, "level", -24.0f);
+        juce::AudioBuffer<float> clicks (1, (int) SR * 3);
+        clicks.clear();
+        for (int k = 1; k < 6; ++k) clicks.setSample (0, k * (int) (SR / 2), 0.5f);
+        const auto out = run (proc, clicks, 1);
+        int bestI = 0; float bestV = 0.0f;
+        for (int i = (int) (SR / 2); i < (int) (SR / 2) + 8000; ++i)
+            if (std::abs (out.getSample (0, i)) > bestV) { bestV = std::abs (out.getSample (0, i)); bestI = i; }
+        const int measured = bestI - (int) (SR / 2);
+        check (std::abs (measured - proc.getLatencySamples()) <= 2,
+               "your voice comes out " + juce::String (measured) + " samples later, reported " + juce::String (proc.getLatencySamples()));
+    }
+
+    std::cout << "\nRecord the double to a file:" << std::endl;
+    {
+        proc.setCurrentProgram (0);
+        setParam (proc.apvts, "listen", 1.0f); // hearing voice + double, but the file should only have the double
+        setParam (proc.apvts, "level", -24.0f);
+        setParam (proc.apvts, "tight", 100.0f);
+        // A click 3 seconds into the song. We press play at 2 seconds.
+        juce::AudioBuffer<float> in (1, (int) (SR * 2.0));
+        in.clear();
+        in.setSample (0, (int) SR, 0.5f);
+        FakeHead head;
+        proc.setPlayConfigDetails (1, 2, SR, 512);
+        proc.prepareToPlay (SR, 512);
+        check (proc.capture.start (SR, proc.getLatencySamples()), "recording starts");
+        const auto recorded = run (proc, in, 1, 512, &head, (juce::int64) (SR * 2.0));
+        // Press stop.
+        head.playing = false;
+        proc.setPlayHead (&head);
+        juce::AudioBuffer<float> block (2, 512);
+        block.clear();
+        juce::MidiBuffer midi;
+        proc.processBlock (block, midi);
+        proc.setPlayHead (nullptr);
+        const bool done = proc.capture.waitUntilDone (20000);
+        const auto file = proc.capture.getResult();
+        check (done && file.existsAsFile(), "the file is saved: " + file.getFullPathName());
+        if (file.existsAsFile())
+        {
+            juce::AudioFormatManager fm;
+            fm.registerBasicFormats();
+            std::unique_ptr<juce::AudioFormatReader> r (fm.createReaderFor (file));
+            check (r != nullptr && r->numChannels == 2, "it is a stereo WAV file");
+            if (r != nullptr)
+            {
+                juce::AudioBuffer<float> b (2, (int) r->lengthInSamples);
+                r->read (&b, 0, (int) r->lengthInSamples, 0, true, true);
+                int bestI = 0; float bestV = 0.0f;
+                for (int i = 0; i < b.getNumSamples(); ++i)
+                    for (int c = 0; c < 2; ++c)
+                        if (std::abs (b.getSample (c, i)) > bestV) { bestV = std::abs (b.getSample (c, i)); bestI = i; }
+                const int want = (int) (SR * 3.0);
+                // The double is a loose copy on purpose, so allow a little drift.
+                check (std::abs (bestI - want) <= (int) (SR * 0.025), "dropped at the start of the song, the double lines up at 3 s (off by "
+                           + juce::String ((bestI - want) / SR * 1000.0, 1) + " ms)");
+                check (bestV < 0.1f, "only the double is recorded, not your main voice (peak " + juce::String (bestV, 3) + ")");
+                const int wantLen = (int) (SR * 4.0) - proc.getLatencySamples();
+                check (std::abs ((int) r->lengthInSamples - wantLen) <= 512, "file length " + juce::String (r->lengthInSamples / SR, 3) + " s");
+            }
+            r.reset();
+            file.deleteFile();
+        }
+        juce::ignoreUnused (recorded);
+    }
+
+    proc.setCurrentProgram (presetIndex (proc, "Hyperpop stack"));
+    run (proc, voice, 1);
+    snapshotAll (proc, outDir, "MSG Doubler", {});
 }
 
 int main (int argc, char** argv)
@@ -482,6 +1034,7 @@ int main (int argc, char** argv)
     outDir.createDirectory();
 
     testVocal (outDir);
+    testDoubler (outDir);
     testMaster (outDir);
 
     std::cout << "\n" << (failures == 0 ? "All checks passed." : juce::String (failures) + " check(s) failed.") << std::endl;

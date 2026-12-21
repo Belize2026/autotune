@@ -102,6 +102,8 @@ public:
         return note;
     }
 
+    bool isAllowed (int midiNote) const noexcept { return allowed[((midiNote % 12) + 12) % 12]; }
+
     float snapFrequencyHz (float frequencyHz) const noexcept
     {
         const float midi = frequencyToMidi (frequencyHz);

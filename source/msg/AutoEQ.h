@@ -2,14 +2,15 @@
 #include <juce_dsp/juce_dsp.h>
 #include <array>
 #include <atomic>
-#include "master/MasterParams.h"
+#include <complex>
+#include "msg/Bands.h"
 #include "msg/MsgDSP.h"
 
-namespace msg::master
+namespace msg
 {
 //==============================================================================
-// Listens to the song, compares its tone with the genre target, and works out
-// gentle EQ moves. The analysis happens on the input, so it never chases its own changes.
+// Listens to the audio, compares its tone with a target curve, and works out
+// gentle EQ moves. Used by the Master Enhancer Auto EQ and the vocal Tone match. The analysis happens on the input, so it never chases its own changes.
 class AutoEQ
 {
 public:
@@ -50,10 +51,9 @@ public:
         if (++sinceHop >= hop) { sinceHop = 0; analyse(); }
     }
 
-    // Moves the EQ a little toward the genre target. Call once per block.
-    void update (int genre, float depth, bool hold, int numSamples)
+    // Moves the EQ a little toward the target. Call once per block.
+    void update (const Curve& target, float depth, bool hold, int numSamples)
     {
-        const auto& target = kGenres[(size_t) juce::jlimit (0, (int) kGenres.size() - 1, genre)].target;
         std::array<float, kNumBands> measured {};
         for (int b = 0; b < kNumBands; ++b)
             measured[(size_t) b] = 10.0f * (float) std::log10 (avg[(size_t) b] + 1.0e-20);
@@ -71,6 +71,7 @@ public:
             uiMeasured[(size_t) b].store (shape, std::memory_order_relaxed);
             float want = juce::jlimit (-8.0f, 6.0f, (target[(size_t) b] - tMid) - shape);
             if (b == 0 || b == kNumBands - 1) want *= 0.6f; // be gentle at the very edges
+            if (target[(size_t) b] - tMid < -15.0f) want = std::min (want, 0.0f); // never boost what should be nearly empty (like rumble on a vocal)
             want *= depth * confidence;
             if (! hold)
                 gains[(size_t) b] += juce::jlimit (-maxStep, maxStep, want - gains[(size_t) b]);
@@ -204,4 +205,81 @@ private:
     std::array<long long, 750> hist {};
     std::array<double, 750> histE {};
 };
-} // namespace msg::master
+//==============================================================================
+// The filters that apply the AutoEQ gains: low shelf, 8 bells and a high shelf.
+class AutoEqFilters
+{
+public:
+    void prepare (double sampleRate, int channels)
+    {
+        sr = sampleRate;
+        numCh = juce::jlimit (1, 2, channels);
+        const auto flat = juce::dsp::IIR::ArrayCoefficients<float>::makePeakFilter (sr, 1000.0f, 1.0f, 1.0f);
+        for (int c = 0; c < 2; ++c)
+            for (auto& f : filters[c])
+            {
+                f.coefficients = new juce::dsp::IIR::Coefficients<float> (flat);
+                f.reset();
+            }
+        shown.fill (1000.0f);
+    }
+
+    static std::array<float, 6> coefficientsFor (int band, float gainDb, double sampleRate)
+    {
+        using C = juce::dsp::IIR::ArrayCoefficients<float>;
+        const float g = dbToGain (gainDb);
+        if (band == 0) return C::makeLowShelf (sampleRate, 45.0f, 0.7071f, g);
+        if (band == kNumBands - 1) return C::makeHighShelf (sampleRate, std::min (11000.0f, (float) sampleRate * 0.45f), 0.7071f, g);
+        return C::makePeakFilter (sampleRate, std::min (kBandHz[(size_t) band], (float) sampleRate * 0.45f), 1.2f, g);
+    }
+
+    void update (const AutoEQ& eq)
+    {
+        for (int b = 0; b < kNumBands; ++b)
+        {
+            const float gDb = eq.gain (b);
+            if (std::abs (gDb - shown[(size_t) b]) < 0.05f) continue;
+            shown[(size_t) b] = gDb;
+            const auto c = coefficientsFor (b, gDb, sr);
+            for (int ch = 0; ch < 2; ++ch) *filters[ch][(size_t) b].coefficients = c;
+        }
+    }
+
+    bool isFlat() const
+    {
+        for (float g : shown) if (std::abs (g) > 0.05f) return false;
+        return true;
+    }
+
+    float process (int ch, float x)
+    {
+        for (auto& f : filters[ch]) x = f.processSample (x);
+        return x;
+    }
+
+    // For drawing: the response of the whole bank at one frequency, in dB.
+    static float responseDb (const Curve& gains, double hz, double sampleRate)
+    {
+        double mag = 1.0;
+        for (int b = 0; b < kNumBands; ++b)
+            mag *= magnitude (coefficientsFor (b, gains[(size_t) b], sampleRate), hz, sampleRate);
+        return (float) juce::Decibels::gainToDecibels (mag, -60.0);
+    }
+
+    static double magnitude (const std::array<float, 6>& c, double hz, double sampleRate)
+    {
+        const double w = 2.0 * juce::MathConstants<double>::pi * hz / sampleRate;
+        const std::complex<double> z1 = std::polar (1.0, -w), z2 = z1 * z1;
+        const auto num = (double) c[0] + (double) c[1] * z1 + (double) c[2] * z2;
+        const auto den = (double) c[3] + (double) c[4] * z1 + (double) c[5] * z2;
+        return std::abs (num / den);
+    }
+
+private:
+    double sr = 44100.0;
+    int numCh = 2;
+    std::array<juce::dsp::IIR::Filter<float>, kNumBands> filters[2];
+    std::array<float, kNumBands> shown {};
+};
+
+} // namespace msg

@@ -1,7 +1,8 @@
 #pragma once
 #include <array>
+#include "msg/Bands.h"
 
-// Every control in MSG (the vocal plugin), grouped by section.
+// Every control in MSG (the vocal plugin), grouped by tab.
 // The description is shown under each control in the plugin window.
 namespace msg::vocal
 {
@@ -25,39 +26,70 @@ inline constexpr const char* kScaleDesc = "Which notes of the key are allowed. C
 inline constexpr std::array<const char*, 8> kScaleNames { "Chromatic", "Major", "Minor", "Minor Pentatonic",
                                                           "Major Pentatonic", "Harmonic Minor", "Dorian", "Phrygian" };
 
-inline constexpr KnobInfo kCronk   { "cronk", "Cronk", 0, 100, 50, "%",
-    "How harsh and robotic the tuning sounds. Low is smooth, high is gritty and metallic. Notes always snap instantly." };
-inline constexpr KnobInfo kFormant { "formant", "Formant", -12, 12, 0, "st",
-    "Changes the character of your voice without changing the note. Up sounds smaller and cuter, down sounds deeper." };
+inline constexpr KnobInfo kCronk     { "cronk", "Cronk", 0, 100, 50, "%",
+    "How harsh and robotic the tuning sounds. Low is smooth, high is gritty and metallic." };
+inline constexpr KnobInfo kFormant   { "formant", "Formant", -12, 12, 0, "st",
+    "Changes the character of your voice, not the note. Up sounds cuter, down sounds deeper." };
+inline constexpr KnobInfo kTranspose { "transpose", "Transpose", -12, 12, 0, "st",
+    "Moves your voice up or down. Notes still snap to your key, so it stays in tune." };
+inline constexpr KnobInfo kSpeed     { "speed", "Retune speed", 0, 200, 0, "ms",
+    "How fast notes snap. Instant is robotic. Higher slides into notes and sounds more natural." };
 
 inline constexpr int kNumHarmonies = 4;
 inline constexpr std::array<const char*, 7> kHarmonyNames { "None", "+3rd", "+5th", "+Octave", "-3rd", "-5th", "-Octave" };
 inline constexpr const char* kHarmonyDesc = "Adds an extra voice that follows your key. Pick the interval, then set its level.";
 
+//------------------------------------------------------------------ EQ
+// Tone match: listens to the voice and gently shapes it toward one of these tones.
+// Levels of each octave band compared with 1 kHz, in dB. Starting points, not measurements.
+struct ToneStyle { const char* name; Curve target; };
+inline constexpr std::array<ToneStyle, 6> kToneStyles {{
+    { "Bright pop",     { -24.0f, -14.0f, -4.0f,  0.0f, 0.0f, 0.0f, -1.0f, -3.0f,  -6.0f, -11.0f } },
+    { "Hyperpop shine", { -26.0f, -16.0f, -6.0f, -2.0f,-1.0f, 0.0f,  0.0f, -1.5f,  -4.0f,  -8.0f } },
+    { "Upfront rap",    { -24.0f, -12.0f, -3.0f,  0.0f, 0.0f, 0.0f, -0.5f, -4.0f,  -9.0f, -16.0f } },
+    { "Airy",           { -26.0f, -16.0f, -6.0f, -2.0f,-1.0f, 0.0f, -2.0f, -3.5f,  -5.0f,  -7.0f } },
+    { "Warm",           { -22.0f, -10.0f, -1.0f,  1.0f, 0.5f, 0.0f, -3.5f, -8.0f, -13.0f, -21.0f } },
+    { "Phone",          { -40.0f, -30.0f,-18.0f, -8.0f,-2.0f, 0.0f,  0.0f, -6.0f, -20.0f, -35.0f } },
+}};
+inline constexpr const char* kToneStyleId = "tonestyle";
+inline constexpr const char* kToneStyleDesc = "The tone you want your voice to have. Tone match moves toward it.";
+inline constexpr KnobInfo kToneMatch { "tonematch", "Tone match", 0, 100, 0, "%",
+    "Listens to your voice and shapes it toward the tone you picked. 0 is off. The dashed line shows what it adds." };
+
 //------------------------------------------------------------------ Vocal
 inline constexpr KnobInfo kAmount { "amount", "MSG", 0, 100, 100, "%",
     "Turns all the Vocal and Effects controls up or down together. 0 is off, 100 is the full preset." };
 
-inline constexpr std::array<KnobInfo, 8> kVocal {{
-    { "clean",  "Clean",  0, 100, 70, "", "Cuts rumble and muddy low sound so the voice is clear." },
-    { "punch",  "Punch",  0, 100, 60, "", "Evens out loud and quiet words so every word is heard." },
-    { "deess",  "De-ess", 0, 100, 60, "", "Softens sharp S and T sounds. Autotune can make these harsh." },
-    { "buzz",   "Buzz",   0, 100, 30, "", "Brings out the buzzy, electronic edge of the autotune. The robot sound." },
-    { "grit",   "Grit",   0, 100, 20, "", "Adds warm distortion and crunch." },
-    { "radio",  "Radio",  0, 100,  0, "", "Makes the voice small and thin, like a phone or an old radio." },
-    { "squash", "Squash", 0, 100, 40, "", "A heavy squeeze in three bands. Lifts breaths and tails and makes the autotune sparkle." },
-    { "air",    "Air",    0, 100, 65, "", "Adds brightness and shine on top." },
+inline constexpr std::array<KnobInfo, 12> kVocal {{
+    { "gate",     "Gate",       0, 100,   0, "", "Turns down noise and room sound between your words. Too much cuts off quiet words." },
+    { "clean",    "Clean",      0, 100,  70, "", "Cuts rumble and muddy low sound so the voice is clear." },
+    { "body",     "Body",       0, 100,   0, "", "Adds warmth and weight in the low mids. Good for thin voices." },
+    { "presence", "Presence",   0, 100,  30, "", "Brings the voice forward so the words cut through the beat." },
+    { "punch",    "Punch",      0, 100,  60, "", "Compression. Evens out loud and quiet words so every word is heard." },
+    { "level",    "Auto level", 0, 100, 100, "", "Keeps your voice at a steady volume before everything else, like an automatic fader." },
+    { "deess",    "De-ess",     0, 100,  60, "", "Softens sharp S and T sounds. Autotune can make these harsh." },
+    { "squash",   "Squash",     0, 100,  40, "", "A heavy squeeze in three bands. Lifts breaths and tails and makes the autotune sparkle." },
+    { "air",      "Air",        0, 100,  65, "", "Adds brightness and shine on top." },
+    { "buzz",     "Buzz",       0, 100,  30, "", "Brings out the buzzy, electronic edge of the autotune. The robot sound." },
+    { "grit",     "Grit",       0, 100,  20, "", "Adds warm distortion and crunch." },
+    { "radio",    "Radio",      0, 100,   0, "", "Makes the voice small and thin, like a phone or an old radio." },
 }};
-enum VocalIndex { kClean, kPunch, kDeess, kBuzz, kGrit, kRadio, kSquash, kAir };
+enum VocalIndex { kGate, kClean, kBody, kPresence, kPunch, kLevel, kDeess, kSquash, kAir, kBuzz, kGrit, kRadio };
 
 //------------------------------------------------------------------ Effects
-inline constexpr std::array<KnobInfo, 4> kFx {{
-    { "doubles", "Doubles", 0, 100, 35, "", "Two slightly detuned copies, left and right. Makes the voice wide and shimmery." },
-    { "echo",    "Echo",    0, 100, 18, "", "A delay that bounces left and right, in time with your song." },
-    { "space",   "Space",   0, 100, 30, "", "Reverb. Puts the voice in a room or a big hall." },
-    { "size",    "Size",    0, 100, 45, "", "How big the reverb room is. Small is a vocal booth, big is a hall." },
+inline constexpr std::array<KnobInfo, 10> kFx {{
+    { "doubles", "Doubles",      0, 100, 35, "", "Two slightly detuned copies, left and right. Makes the voice wide and shimmery." },
+    { "width",   "Width",        0, 100,  0, "", "Spreads the voice wider in stereo. It still sounds right on a phone speaker." },
+    { "chorus",  "Chorus",       0, 100,  0, "", "A soft, swirly shimmer. Dreamy on long notes." },
+    { "phaser",  "Phaser",       0, 100,  0, "", "A sweeping, whooshing sound that moves left and right." },
+    { "echo",    "Echo",         0, 100, 18, "", "A delay that bounces left and right, in time with your song." },
+    { "echorep", "Echo repeats", 0, 100, 20, "", "How many times the echo repeats. High numbers ring out for a long time." },
+    { "space",   "Space",        0, 100, 30, "", "Reverb. Puts the voice in a room or a big hall." },
+    { "size",    "Size",         0, 100, 45, "", "How big the reverb room is. Small is a vocal booth, big is a hall." },
+    { "duck",    "Ducking",      0, 100, 30, "", "Turns the echo and reverb down while you sing and back up in the gaps, so words stay clear." },
+    { "fxtone",  "FX tone",   -100, 100,  0, "", "Makes the echo and reverb darker (left) or brighter (right)." },
 }};
-enum FxIndex { kDoubles, kEcho, kSpace, kSize };
+enum FxIndex { kDoubles, kWidth, kChorus, kPhaser, kEcho, kEchoRep, kSpace, kSize, kDuck, kFxTone };
 
 inline constexpr const char* kEchoTimeId = "echotime";
 inline constexpr const char* kEchoTimeDesc = "How far apart the echoes are. It follows your DAW tempo.";
@@ -66,4 +98,34 @@ inline constexpr std::array<float, 6> kEchoTimeBeats { 1.0f, 0.5f, 0.75f, 0.25f,
 
 inline constexpr KnobInfo kOutput { "output", "Output", -12, 12, 0, "dB",
     "Final volume. Turn it down if MSG makes the track too loud." };
+
+//------------------------------------------------------------------ Glitch
+inline constexpr const char* kGlitchId = "glitch";
+inline constexpr const char* kGlitchDesc = "Hold to glitch, or click Stay on. For exact moments, draw the Glitch switch in an automation lane.";
+inline constexpr const char* kGlitchTypeId = "gtype";
+inline constexpr const char* kGlitchTypeDesc = "What the glitch does. Stutter repeats, Reverse plays backwards, Tape stop slows to a halt.";
+inline constexpr std::array<const char*, 6> kGlitchTypeNames { "Stutter", "Reverse", "Tape stop", "Scramble", "Half speed", "Roll up" };
+inline constexpr const char* kGlitchRateId = "grate";
+inline constexpr const char* kGlitchRateDesc = "How long each repeated slice is. Short slices sound buzzy, long ones sound like a loop.";
+inline constexpr std::array<const char*, 6> kGlitchRateNames { "1/2 note", "1/4 note", "1/8 note", "1/16 note", "1/32 note", "1/8 triplet" };
+inline constexpr std::array<double, 6> kGlitchRateBeats { 2.0, 1.0, 0.5, 0.25, 0.125, 1.0 / 3.0 };
+inline constexpr const char* kAutoLenId = "glen";
+inline constexpr const char* kAutoLenDesc = "How long each automatic glitch lasts.";
+inline constexpr std::array<const char*, 3> kAutoLenNames { "1 beat", "2 beats", "1 bar" };
+inline constexpr std::array<double, 3> kAutoLenBeats { 1.0, 2.0, 4.0 };
+inline constexpr const char* kChopRateId = "choprate";
+inline constexpr const char* kChopRateDesc = "How fast the chop cuts in and out, in time with your song.";
+inline constexpr std::array<const char*, 6> kChopRateNames { "1/4 note", "1/8 note", "1/16 note", "1/32 note", "1/8 triplet", "1/16 triplet" };
+inline constexpr std::array<double, 6> kChopRateBeats { 1.0, 0.5, 0.25, 0.125, 1.0 / 3.0, 1.0 / 6.0 };
+
+inline constexpr std::array<KnobInfo, 7> kGlitchKnobs {{
+    { "gauto",   "Auto glitch",   0, 100,   0, "%",  "Glitches by itself at random, in time with the beat. Higher glitches more often." },
+    { "gpitch",  "Glitch pitch", -12, 12,   0, "st", "Pitches the glitched sound up or down." },
+    { "gfilter", "Glitch filter", -100, 100, 0, "",  "Makes the glitch darker (left) or thinner (right)." },
+    { "gmix",    "Glitch mix",    0, 100, 100, "%",  "How much glitch you hear. 100 is only the glitch, lower blends it with your voice." },
+    { "crush",   "Crush",         0, 100,   0, "",   "Digital crunch. Lowers the quality like an old game console." },
+    { "chop",    "Chop",          0, 100,   0, "",   "Cuts the voice in and out in time with the beat. A classic ravecore trick." },
+    { "tape",    "Tape wobble",   0, 100,   0, "",   "Makes the pitch wobble like an old tape or a warped record." },
+}};
+enum GlitchKnob { kGAuto, kGPitch, kGFilter, kGMix, kCrush, kChop, kTape };
 } // namespace msg::vocal

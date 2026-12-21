@@ -6,11 +6,14 @@
 #include "dsp/PitchDetector.h"
 #include "dsp/PitchShifter.h"
 #include "dsp/Quantizer.h"
+#include "msg/AutoEQ.h"
+#include "msg/EQ.h"
+#include "msg/Glitch.h"
 #include "msg/MsgDSP.h"
 #include "vocal/VocalParams.h"
 #include "vocal/VocalPresets.h"
 
-// MSG: autotune + vocal finisher + effects, in one plugin.
+// MSG: autotune, EQ, the vocal chain, effects and glitch, in one plugin.
 class VocalProcessor : public juce::AudioProcessor
 {
 public:
@@ -30,7 +33,7 @@ public:
     bool acceptsMidi() const override { return false; }
     bool producesMidi() const override { return false; }
     bool isMidiEffect() const override { return false; }
-    double getTailLengthSeconds() const override { return 4.0; }
+    double getTailLengthSeconds() const override { return 5.0; }
 
     int getNumPrograms() override { return (int) msg::vocal::kPresets.size(); }
     int getCurrentProgram() override { return currentProgram; }
@@ -43,16 +46,23 @@ public:
 
     juce::AudioProcessorValueTreeState apvts;
 
-    // Live readout for the window (0 = no pitch right now).
-    std::atomic<float> detectedHz { 0.0f };
+    // Live readouts for the window.
+    std::atomic<float> detectedHz { 0.0f };    // 0 = no pitch right now
     std::atomic<float> targetHz { 0.0f };
+    std::atomic<bool> glitching { false };
+    msg::AutoEQ toneEq;                         // Tone match analysis and gains
+    msg::eq::SpectrumTap spectrum;              // after the EQ, for the EQ picture
+    double getSampleRateForUi() const { return sr; }
+
+    // Parameters that presets leave alone, because they belong to your song or your mic.
+    static bool presetLeavesAlone (const juce::String& id);
 
 private:
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
-    void updateFilters (const float* v);
-    void processChunk (const float* inL, const float* inR, float* outL, float* outR, int n);
-    void runDetection();
-    float tuneSample (float x, bool on, float formantSemis, const int* harmChoice, const float* harmMix);
+    void updateFilters (const float* v, float fxTone);
+    void processChunk (const float* inL, const float* inR, float* outL, float* outR, int n, double ppqStart);
+    void runDetection (bool tuneOn);
+    float tuneSample (float x, bool on, bool shifting, float formantSemis, const int* harmChoice, const float* harmMix);
 
     int currentProgram = 0;
 
@@ -62,23 +72,36 @@ private:
     std::atomic<float>* scaleParam = nullptr;
     std::atomic<float>* cronkParam = nullptr;
     std::atomic<float>* formantParam = nullptr;
+    std::atomic<float>* transposeParam = nullptr;
+    std::atomic<float>* speedParam = nullptr;
     std::array<std::atomic<float>*, msg::vocal::kNumHarmonies> harmParams {}, harmMixParams {};
+    std::atomic<float>* toneStyleParam = nullptr;
+    std::atomic<float>* toneMatchParam = nullptr;
     std::atomic<float>* amountParam = nullptr;
     std::array<std::atomic<float>*, msg::vocal::kVocal.size()> vocalParams {};
     std::array<std::atomic<float>*, msg::vocal::kFx.size()> fxParams {};
     std::atomic<float>* echoTimeParam = nullptr;
     std::atomic<float>* outputParam = nullptr;
+    std::atomic<float>* glitchParam = nullptr;
+    std::atomic<float>* glitchTypeParam = nullptr;
+    std::atomic<float>* glitchRateParam = nullptr;
+    std::atomic<float>* autoLenParam = nullptr;
+    std::atomic<float>* chopRateParam = nullptr;
+    std::array<std::atomic<float>*, msg::vocal::kGlitchKnobs.size()> glitchKnobParams {};
 
     double sr = 44100.0;
     int maxChunk = 512;
 
+    // tempo and position
+    double bpm = 120.0, beatsPerSample = 0.0, freePpq = 0.0;
+
     using Filter = juce::dsp::IIR::Filter<float>;
     using Coefs = juce::dsp::IIR::ArrayCoefficients<float>;
 
-    // Auto level
+    // ---- Before the autotune ----
+    msg::Gate gate;
     msg::Envelope agcEnv;
     float agcDb = 0.0f;
-
     Filter hp1, hp2, mud, box;
 
     // ---- Autotune (the AUTISMIDOL AUTOTUNE engine) ----
@@ -88,14 +111,20 @@ private:
     hardtune::PitchShifter harmonyShifters[msg::vocal::kNumHarmonies];
     hardtune::FormantShifter formantShifter;
     int detectionHop = 144, sinceDetection = 0;
-    double currentRatio = 1.0, lastTargetHz = 0.0;
+    double currentRatio = 1.0, logRatio = 0.0, lastTargetHz = 0.0;
     int currentNote = -1, pendingNote = -1, pendingCount = 0;
     int lastKey = -1, lastScale = -1;
     // Keeps total delay the same whatever the Cronk setting, so the vocal stays in time.
     std::vector<float> pad;
     int padPos = 0, maxTuneLatency = 0;
+    bool smoothersPrimed = false;
+
+    // ---- EQ ----
+    msg::AutoEqFilters toneFilters;
+    msg::eq::ParamEQ eq;
 
     // ---- Vocal ----
+    Filter body, presence;
     msg::Compressor punch;
     juce::dsp::LinkwitzRileyFilter<float> deessSplit;
     msg::Envelope hfEnv, fullEnv;
@@ -104,21 +133,38 @@ private:
     Filter radioHp1, radioHp2, radioLp1, radioLp2, radioPeak;
     juce::dsp::LinkwitzRileyFilter<float> xLow, xHigh, xAllpass;
     std::array<msg::Envelope, 3> bandEnv;
-    Filter presence, airShelf;
+    Filter airShelf;
 
     // ---- Effects ----
+    msg::Phaser phaser;
+    msg::Chorus chorus;
+    msg::FixedDelay widthDelay;
+    Filter widthHp;
     Filter doublesHp;
     msg::PitchShifter doubleL, doubleR;
+    Filter sendTone;
+    msg::Envelope duckEnv;
     msg::PingPongDelay echo;
     msg::FixedDelay preDelay;
     Filter spaceHp;
     juce::Reverb reverb;
+
+    // ---- Glitch ----
+    msg::GlitchEngine glitch;
+    msg::Chopper chopper;
+    msg::Crusher crusher;
+    msg::TapeWobble tape;
+    juce::Random autoRng { 777 };
+    long long lastAutoIndex = -1;
+    bool autoActive = false;
+
     msg::LookaheadLimiter limiter;
 
-    juce::SmoothedValue<float> sDoubles, sEcho, sSpace, sOut, sGrit, sBuzz, sSquash;
-    juce::AudioBuffer<float> mono, wide, verb;
+    juce::SmoothedValue<float> sDoubles, sEcho, sSpace, sOut, sGrit, sBuzz, sSquash, sChorus, sPhaser, sWidth;
+    juce::AudioBuffer<float> mono, wide, verb, duck;
 
     std::array<float, msg::vocal::kVocal.size()> lastV {};
+    float lastFxTone = 0.0f;
     bool filtersReady = false;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (VocalProcessor)

@@ -2,7 +2,7 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_gui_basics/juce_gui_basics.h>
 
-// Shared look for MSG and MSG Master: pink, teal and yellow cards with ink outlines.
+// Shared look for MSG, MSG Doubler and the Master Enhancer: pink, teal and yellow cards with ink outlines.
 namespace msg
 {
 namespace colours
@@ -161,12 +161,32 @@ public:
         drawCard (g, getLocalBounds().toFloat());
         const int k = knob.getWidth();
         const int tx = 12 + k + 10, tw = getWidth() - tx - 12;
+        // Shrink long names to fit beside the knob, or let them use two lines.
+        auto widthAt = [] (const juce::String& text, float size)
+        {
+            return juce::GlyphArrangement::getStringWidth (font (size, true), text);
+        };
+        float ts = 18.0f;
+        while (ts > 14.0f && widthAt (name, ts) > (float) tw) ts -= 0.5f;
+        const bool twoLines = widthAt (name, ts) > (float) tw;
+        const auto valueText = knob.getTextFromValue (knob.getValue());
+        float vs = twoLines ? 19.0f : 23.0f;
+        while (vs > 15.0f && widthAt (valueText, vs) > (float) tw) vs -= 0.5f;
+
         g.setColour (colours::ink);
-        g.setFont (font (18.0f, true));
-        g.drawText (name, tx, 14, tw, 22, juce::Justification::left);
-        g.setFont (font (23.0f, true));
+        if (twoLines)
+        {
+            g.setFont (font (15.0f, true));
+            g.drawFittedText (name, tx, 10, tw, 38, juce::Justification::topLeft, 2, 0.9f);
+        }
+        else
+        {
+            g.setFont (font (ts, true));
+            g.drawText (name, tx, 14, tw, 22, juce::Justification::left);
+        }
+        g.setFont (font (vs, true));
         g.setColour (colours::pink.darker (0.4f));
-        g.drawText (knob.getTextFromValue (knob.getValue()), tx, 38, tw, 28, juce::Justification::left);
+        g.drawText (valueText, tx, twoLines ? 48 : 38, tw, 26, juce::Justification::left);
         g.setColour (colours::mute);
         g.setFont (font (descSize));
         const int dy = std::max (12 + k + 8, 72);
@@ -297,9 +317,12 @@ public:
 
     void paint (juce::Graphics& g) override
     {
-        g.fillAll (colours::pink);
-        g.setColour (colours::ink);
-        g.fillRect (0, getHeight() - 3, getWidth(), 3);
+        // Dark bar so both the teal and the pink in the logo stand out.
+        g.fillAll (colours::ink);
+        g.setColour (colours::pink);
+        g.fillRect (0, getHeight() - 4, getWidth() / 2, 4);
+        g.setColour (colours::teal);
+        g.fillRect (getWidth() / 2, getHeight() - 4, getWidth() - getWidth() / 2, 4);
         float x = 18.0f;
         if (logo.isValid())
         {
@@ -307,9 +330,9 @@ public:
             g.drawImage (logo, juce::Rectangle<float> (x, 8.0f, w, h), juce::RectanglePlacement::centred);
             x += w + 14.0f;
         }
-        g.setColour (colours::ink);
-        g.setFont (font (40.0f, true));
-        g.drawText (product, (int) x, 10, 300, 52, juce::Justification::left);
+        g.setColour (colours::paper);
+        g.setFont (font (38.0f, true));
+        g.drawText (product, (int) x, 10, 420, 52, juce::Justification::left);
     }
 
     std::function<void()> onPresetChosen;
@@ -398,7 +421,7 @@ public:
         content.setTransform (juce::AffineTransform::scale ((float) getWidth() / (float) ContentType::baseW));
         content.setBounds (0, 0, ContentType::baseW, ContentType::baseH);
     }
-    void paint (juce::Graphics& g) override { g.fillAll (colours::pink); }
+    void paint (juce::Graphics& g) override { g.fillAll (colours::ink); }
 
     ContentType& getContent() { return content; }
 

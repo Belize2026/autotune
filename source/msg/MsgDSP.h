@@ -298,4 +298,137 @@ private:
     std::vector<float> buffer;
     int pos = 0;
 };
+//==============================================================================
+// Four-stage phaser. Mono in, stereo out (left and right sweep in different directions).
+class Phaser
+{
+public:
+    void prepare (double sampleRate) { sr = sampleRate; reset(); }
+    void reset() { for (auto& c : z) c.fill (0.0f); fb[0] = fb[1] = 0.0f; phase = 0.0; counter = 0; }
+
+    void process (float x, float amount, float& outL, float& outR)
+    {
+        if (counter-- <= 0)
+        {
+            counter = 16;
+            phase += 16.0 * 0.35 / sr;
+            if (phase > 1.0) phase -= 1.0;
+            for (int c = 0; c < 2; ++c)
+            {
+                const double lfo = 0.5 + 0.5 * std::sin (juce::MathConstants<double>::twoPi * (phase + 0.25 * c));
+                const double f = 250.0 * std::pow (12.0, lfo);
+                const double t = std::tan (juce::MathConstants<double>::pi * std::min (f, sr * 0.45) / sr);
+                a[c] = (float) ((t - 1.0) / (t + 1.0));
+            }
+        }
+        float out[2];
+        for (int c = 0; c < 2; ++c)
+        {
+            float y = x + fb[c] * 0.45f;
+            for (auto& st : z[c])
+            {
+                const float v = a[c] * y + st;
+                st = y - a[c] * v;
+                y = v;
+            }
+            fb[c] = y;
+            out[c] = x + (0.5f * (x + y) - x) * amount;
+        }
+        outL = out[0]; outR = out[1];
+    }
+
+private:
+    double sr = 44100.0, phase = 0.0;
+    int counter = 0;
+    float a[2] { 0.0f, 0.0f }, fb[2] { 0.0f, 0.0f };
+    std::array<float, 4> z[2] {};
+};
+
+//==============================================================================
+// Two-voice chorus. Mono in, stereo out.
+class Chorus
+{
+public:
+    void prepare (double sampleRate)
+    {
+        sr = sampleRate;
+        size = 1;
+        while (size < (int) (sr * 0.05)) size <<= 1;
+        buf.assign ((size_t) size, 0.0f);
+        reset();
+    }
+    void reset() { std::fill (buf.begin(), buf.end(), 0.0f); write = 0; phase = 0.0; }
+
+    void process (float x, float& outL, float& outR)
+    {
+        buf[(size_t) write] = x;
+        phase += 0.8 / sr;
+        if (phase > 1.0) phase -= 1.0;
+        const double tp = juce::MathConstants<double>::twoPi;
+        const double dl = sr * (0.016 + 0.004 * std::sin (tp * phase));
+        const double dr = sr * (0.019 + 0.004 * std::sin (tp * (phase + 0.33)));
+        outL = read (dl);
+        outR = read (dr);
+        write = (write + 1) & (size - 1);
+    }
+
+private:
+    float read (double d) const
+    {
+        double pos = (double) write - d;
+        if (pos < 0.0) pos += size;
+        const int i = (int) pos;
+        const float f = (float) (pos - i);
+        return buf[(size_t) (i & (size - 1))] * (1.0f - f) + buf[(size_t) ((i + 1) & (size - 1))] * f;
+    }
+
+    double sr = 44100.0, phase = 0.0;
+    std::vector<float> buf;
+    int size = 1, write = 0;
+};
+
+//==============================================================================
+// Noise gate (a soft downward expander). Turns quiet noise down between phrases.
+struct Gate
+{
+    Envelope env;
+    float gainDb = 0.0f, attackCoef = 0.9f, releaseCoef = 0.999f;
+
+    void prepare (double sr)
+    {
+        env.setup (sr, 1.0f, 60.0f);
+        env.reset();
+        attackCoef = std::exp (-1.0f / (float (sr) * 0.001f));
+        releaseCoef = std::exp (-1.0f / (float (sr) * 0.12f));
+        gainDb = 0.0f;
+    }
+
+    float process (float x, float amount)
+    {
+        const float lvl = gainToDb (env.process (std::abs (x)));
+        const float threshold = -72.0f + amount * 34.0f;
+        float target = 0.0f;
+        if (lvl < threshold) target = std::max (-60.0f, (lvl - threshold) * 3.0f);
+        gainDb = target > gainDb ? target + attackCoef * (gainDb - target) : target + releaseCoef * (gainDb - target);
+        return x * dbToGain (gainDb);
+    }
+};
+
+//==============================================================================
+// Transient shaper: compares a fast and a slow envelope to find hits,
+// then turns them up (more punch) or down (softer).
+struct TransientShaper
+{
+    Envelope fast, slow;
+    void prepare (double sr) { fast.setup (sr, 0.5f, 40.0f); slow.setup (sr, 25.0f, 250.0f); fast.reset(); slow.reset(); }
+
+    // amount -1..1. Returns the gain for this sample.
+    float process (float absInput, float amount)
+    {
+        const float f = fast.process (absInput), s = slow.process (absInput);
+        if (std::abs (amount) < 0.001f) return 1.0f;
+        const float diff = gainToDb (f + 1.0e-6f) - gainToDb (s + 1.0e-6f);
+        return dbToGain (juce::jlimit (-12.0f, 12.0f, diff * amount * 0.9f));
+    }
+};
 } // namespace msg

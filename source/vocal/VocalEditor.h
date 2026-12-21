@@ -1,4 +1,5 @@
 #pragma once
+#include "msg/EqPanel.h"
 #include "msg/Theme.h"
 #include "vocal/VocalProcessor.h"
 
@@ -31,6 +32,31 @@ private:
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> levelAttachment;
 };
 
+// The Glitch switch: hold the big button to glitch, or click Stay on.
+class GlitchCard : public juce::Component, private juce::Timer
+{
+public:
+    explicit GlitchCard (VocalProcessor&);
+    ~GlitchCard() override;
+    void paint (juce::Graphics&) override;
+    void resized() override;
+private:
+    struct HoldButton : public juce::TextButton
+    {
+        HoldButton() : juce::TextButton ("HOLD") {}
+        std::function<void (bool)> onHold;
+        void mouseDown (const juce::MouseEvent& e) override { juce::TextButton::mouseDown (e); if (onHold) onHold (true); }
+        void mouseUp (const juce::MouseEvent& e) override   { juce::TextButton::mouseUp (e);   if (onHold) onHold (false); }
+    };
+    void timerCallback() override;
+
+    VocalProcessor& proc;
+    HoldButton hold;
+    juce::TextButton stay { "Stay on" };
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> stayAttachment;
+    bool lit = false;
+};
+
 class VocalContent : public juce::Component, private juce::Timer
 {
 public:
@@ -44,12 +70,14 @@ private:
 
     VocalProcessor& proc;
     TopBar top;
-    Tabs tabs { { "Autotune", "Vocal", "Effects" } };
+    Tabs tabs { { "Autotune", "EQ", "Vocal", "Effects", "Glitch" } };
     juce::Slider bigKnob;
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> bigAttachment;
 
-    juce::Component autotunePage, vocalPage, fxPage;
-    juce::OwnedArray<juce::Component> autotuneCells, vocalCells, fxCells;
+    juce::Component autotunePage, eqPage, vocalPage, fxPage, glitchPage;
+    juce::OwnedArray<juce::Component> autotuneCells, eqCells, vocalCells, fxCells, glitchCells;
+    eq::EqGraph eqGraph;
+    eq::EqBandCard eqBand;
 
     juce::String noteText { "-" };
     float meterCents = 0.0f;

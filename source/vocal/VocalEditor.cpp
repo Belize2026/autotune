@@ -89,9 +89,60 @@ void HarmonyCard::paint (juce::Graphics& g)
 }
 
 //==============================================================================
+GlitchCard::GlitchCard (VocalProcessor& p) : proc (p)
+{
+    hold.setTooltip ("Glitches while you hold it down. If your DAW is recording automation, it records your moves.");
+    hold.onHold = [this] (bool down)
+    {
+        if (auto* param = proc.apvts.getParameter (kGlitchId))
+        {
+            if (down) param->beginChangeGesture();
+            param->setValueNotifyingHost (down ? 1.0f : 0.0f);
+            if (! down) param->endChangeGesture();
+        }
+    };
+    addAndMakeVisible (hold);
+    stay.setClickingTogglesState (true);
+    stay.setTooltip ("Keeps the glitch on until you click again.");
+    addAndMakeVisible (stay);
+    stayAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (proc.apvts, kGlitchId, stay);
+    startTimerHz (20);
+}
+
+GlitchCard::~GlitchCard() { stopTimer(); }
+
+void GlitchCard::timerCallback()
+{
+    const bool now = proc.glitching.load (std::memory_order_relaxed);
+    if (now != lit) { lit = now; repaint(); }
+}
+
+void GlitchCard::resized()
+{
+    hold.setBounds (14, 40, getWidth() - 34, 44);
+    stay.setBounds (14, 92, getWidth() - 34, 30);
+}
+
+void GlitchCard::paint (juce::Graphics& g)
+{
+    drawCard (g, getLocalBounds().toFloat(), lit ? colours::yellow : colours::paper);
+    g.setColour (colours::ink);
+    g.setFont (font (18.0f, true));
+    g.drawText ("Glitch", 14, 10, getWidth() - 28, 24, juce::Justification::left);
+    g.setColour (lit ? colours::pink.darker (0.3f) : colours::mute);
+    g.setFont (font (12.5f, true));
+    g.drawText (lit ? "GLITCHING" : "", 14, 12, getWidth() - 34, 20, juce::Justification::right);
+    g.setColour (colours::mute);
+    g.setFont (font (12.5f));
+    g.drawFittedText (kGlitchDesc, 14, 128, getWidth() - 28, getHeight() - 134, juce::Justification::topLeft, 4, 1.0f);
+}
+
+//==============================================================================
 VocalContent::VocalContent (VocalProcessor& p)
     : proc (p),
-      top (p, loadLogo(), "MSG")
+      top (p, loadLogo(), "MSG"),
+      eqGraph (p.apvts, p.spectrum, [&p] { return p.getSampleRateForUi(); }),
+      eqBand (p.apvts)
 {
     addAndMakeVisible (top);
     top.onPresetChosen = [this] { repaint(); };
@@ -108,28 +159,71 @@ VocalContent::VocalContent (VocalProcessor& p)
     bigKnob.setDoubleClickReturnValue (true, 100.0);
 
     auto& s = proc.apvts;
+    auto knob = [&s] (const KnobInfo& k) { return new KnobCell (s, k.id, k.name, k.description, k.defaultValue); };
+
+    // Autotune
     autotuneCells.add (new ToggleCell (s, kTuneOnId, "Autotune", kTuneOnDesc, "ON", "OFF"));
     autotuneCells.add (new KeyCard (s));
     autotuneCells.add (new ChoiceCell (s, kScaleId, "Scale", kScaleDesc));
-    autotuneCells.add (new KnobCell (s, kCronk.id, kCronk.name, kCronk.description, kCronk.defaultValue));
-    autotuneCells.add (new KnobCell (s, kFormant.id, kFormant.name, kFormant.description, kFormant.defaultValue));
+    autotuneCells.add (knob (kCronk));
+    autotuneCells.add (knob (kFormant));
+    autotuneCells.add (knob (kTranspose));
+    autotuneCells.add (knob (kSpeed));
     for (int h = 0; h < kNumHarmonies; ++h) autotuneCells.add (new HarmonyCard (s, h));
 
-    for (auto& k : kVocal) vocalCells.add (new KnobCell (s, k.id, k.name, k.description, k.defaultValue));
+    // EQ
+    eqGraph.overlayName = "what Tone match adds";
+    eqGraph.overlay = [this] (double hz)
+    {
+        msg::Curve gains {};
+        for (int b = 0; b < msg::kNumBands; ++b) gains[(size_t) b] = proc.toneEq.uiGain[(size_t) b].load (std::memory_order_relaxed);
+        return msg::AutoEqFilters::responseDb (gains, hz, std::max (8000.0, proc.getSampleRateForUi()));
+    };
+    eqGraph.onSelect = [this] (int b) { eqBand.select (b); };
+    eqBand.onSelect = [this] (int b) { eqGraph.select (b); };
+    eqCells.add (new ChoiceCell (s, kToneStyleId, "Tone style", kToneStyleDesc));
+    eqCells.add (knob (kToneMatch));
 
-    fxCells.add (new KnobCell (s, kFx[kDoubles].id, kFx[kDoubles].name, kFx[kDoubles].description, kFx[kDoubles].defaultValue));
-    fxCells.add (new KnobCell (s, kFx[kEcho].id, kFx[kEcho].name, kFx[kEcho].description, kFx[kEcho].defaultValue));
+    // Vocal, Effects, Glitch
+    for (auto& k : kVocal) vocalCells.add (knob (k));
+
+    for (int i : { (int) kDoubles, (int) kWidth, (int) kChorus, (int) kPhaser, (int) kEcho })
+        fxCells.add (knob (kFx[(size_t) i]));
     fxCells.add (new ChoiceCell (s, kEchoTimeId, "Echo timing", kEchoTimeDesc));
-    fxCells.add (new KnobCell (s, kFx[kSpace].id, kFx[kSpace].name, kFx[kSpace].description, kFx[kSpace].defaultValue));
-    fxCells.add (new KnobCell (s, kFx[kSize].id, kFx[kSize].name, kFx[kSize].description, kFx[kSize].defaultValue));
-    fxCells.add (new KnobCell (s, kOutput.id, kOutput.name, kOutput.description, kOutput.defaultValue));
+    for (int i : { (int) kEchoRep, (int) kDuck, (int) kSpace, (int) kSize, (int) kFxTone })
+        fxCells.add (knob (kFx[(size_t) i]));
+    fxCells.add (knob (kOutput));
+
+    glitchCells.add (new GlitchCard (proc));
+    glitchCells.add (new ChoiceCell (s, kGlitchTypeId, "Type", kGlitchTypeDesc));
+    glitchCells.add (new ChoiceCell (s, kGlitchRateId, "Rate", kGlitchRateDesc));
+    glitchCells.add (knob (kGlitchKnobs[kGMix]));
+    glitchCells.add (knob (kGlitchKnobs[kGAuto]));
+    glitchCells.add (new ChoiceCell (s, kAutoLenId, "Auto length", kAutoLenDesc));
+    glitchCells.add (knob (kGlitchKnobs[kGPitch]));
+    glitchCells.add (knob (kGlitchKnobs[kGFilter]));
+    glitchCells.add (knob (kGlitchKnobs[kCrush]));
+    glitchCells.add (knob (kGlitchKnobs[kChop]));
+    glitchCells.add (new ChoiceCell (s, kChopRateId, "Chop rate", kChopRateDesc));
+    glitchCells.add (knob (kGlitchKnobs[kTape]));
+
+    // The smaller boxes use slightly smaller description text so it fits.
+    for (auto* arr : { &autotuneCells, &eqCells, &vocalCells, &fxCells, &glitchCells })
+        for (auto* c : *arr)
+        {
+            if (auto* k = dynamic_cast<KnobCell*> (c)) k->setDescriptionSize (13.5f);
+            if (auto* k = dynamic_cast<ChoiceCell*> (c)) k->setDescriptionSize (13.5f);
+            if (auto* k = dynamic_cast<ToggleCell*> (c)) k->setDescriptionSize (13.5f);
+        }
 
     for (auto* c : autotuneCells) autotunePage.addAndMakeVisible (c);
+    eqPage.addAndMakeVisible (eqGraph);
+    eqPage.addAndMakeVisible (eqBand);
+    for (auto* c : eqCells) eqPage.addAndMakeVisible (c);
     for (auto* c : vocalCells) vocalPage.addAndMakeVisible (c);
     for (auto* c : fxCells) fxPage.addAndMakeVisible (c);
-    addChildComponent (autotunePage);
-    addChildComponent (vocalPage);
-    addChildComponent (fxPage);
+    for (auto* c : glitchCells) glitchPage.addAndMakeVisible (c);
+    for (auto* pg : { &autotunePage, &eqPage, &vocalPage, &fxPage, &glitchPage }) addChildComponent (pg);
     showPage (0);
 
     setSize (baseW, baseH);
@@ -139,9 +233,8 @@ VocalContent::VocalContent (VocalProcessor& p)
 
 void VocalContent::showPage (int index)
 {
-    autotunePage.setVisible (index == 0);
-    vocalPage.setVisible (index == 1);
-    fxPage.setVisible (index == 2);
+    int i = 0;
+    for (auto* pg : { &autotunePage, &eqPage, &vocalPage, &fxPage, &glitchPage }) pg->setVisible (index == i++);
 }
 
 void VocalContent::timerCallback()
@@ -174,33 +267,39 @@ void VocalContent::resized()
     tabs.setBounds (350, 92, baseW - 350 - 18, 46);
 
     const auto page = juce::Rectangle<int> (350, 152, baseW - 350 - 14, baseH - 152 - 12);
-    for (auto* p : { &autotunePage, &vocalPage, &fxPage }) p->setBounds (page);
+    for (auto* p : { &autotunePage, &eqPage, &vocalPage, &fxPage, &glitchPage }) p->setBounds (page);
     const auto area = page.withZeroOrigin();
+    const int gap = 10;
 
-    // Autotune page: switch, key and scale on top; Cronk and Formant; four harmony voices.
+    // Autotune: switch, key and scale on top; four knobs; four harmony voices.
     {
-        const int gap = 10, w = area.getWidth();
-        const int r1 = 172, r2 = 170;
+        const int w = area.getWidth();
+        const int r1 = 160, r2 = 176;
         const int side = (w - 2 * gap) / 4;
         autotuneCells[0]->setBounds (0, 0, side, r1);
         autotuneCells[1]->setBounds (side + gap, 0, w - 2 * (side + gap), r1);
         autotuneCells[2]->setBounds (w - side, 0, side, r1);
-        const int half = (w - gap) / 2;
-        autotuneCells[3]->setBounds (0, r1 + gap, half, r2);
-        autotuneCells[4]->setBounds (half + gap, r1 + gap, half, r2);
-        juce::Array<juce::Component*> harm;
-        for (int h = 0; h < kNumHarmonies; ++h) harm.add (autotuneCells[5 + h]);
+        juce::Array<juce::Component*> knobs, harm;
+        for (int i = 3; i < 7; ++i) knobs.add (autotuneCells[i]);
+        for (int h = 0; h < kNumHarmonies; ++h) harm.add (autotuneCells[7 + h]);
+        layoutGrid (knobs, { 0, r1 + gap, w, r2 }, 4, 1, gap);
         layoutGrid (harm, area.withTrimmedTop (r1 + r2 + 2 * gap), 4, 1, gap);
     }
+    // EQ: the picture on top, then the band knobs and Tone match.
     {
-        juce::Array<juce::Component*> items;
-        for (auto* c : vocalCells) items.add (c);
-        layoutGrid (items, area, 4, 2);
+        const int graphH = 326;
+        eqGraph.setBounds (0, 0, area.getWidth(), graphH);
+        const auto bottom = area.withTrimmedTop (graphH + gap);
+        const int cw = (bottom.getWidth() - 3 * gap) / 4;
+        eqBand.setBounds (0, bottom.getY(), cw * 2 + gap, bottom.getHeight());
+        eqCells[0]->setBounds (cw * 2 + 2 * gap, bottom.getY(), cw, bottom.getHeight());
+        eqCells[1]->setBounds (cw * 3 + 3 * gap, bottom.getY(), cw, bottom.getHeight());
     }
+    for (auto* arr : { &vocalCells, &fxCells, &glitchCells })
     {
         juce::Array<juce::Component*> items;
-        for (auto* c : fxCells) items.add (c);
-        layoutGrid (items, area, 3, 2);
+        for (auto* c : *arr) items.add (c);
+        layoutGrid (items, area, 4, 3, gap);
     }
 }
 
