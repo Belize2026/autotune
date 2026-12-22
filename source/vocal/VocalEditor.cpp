@@ -10,12 +10,25 @@ static juce::Image loadLogo()
 }
 
 //==============================================================================
+// A small round button that uses its whole width for the name, so "C#" fits.
+struct KeyButton : juce::TextButton
+{
+    using juce::TextButton::TextButton;
+    void paintButton (juce::Graphics& g, bool over, bool down) override
+    {
+        getLookAndFeel().drawButtonBackground (g, *this, findColour (getToggleState() ? buttonOnColourId : buttonColourId), over, down);
+        g.setColour (findColour (getToggleState() ? textColourOnId : textColourOffId));
+        g.setFont (font (15.0f, true));
+        g.drawText (getButtonText(), getLocalBounds(), juce::Justification::centred, false);
+    }
+};
+
 KeyCard::KeyCard (juce::AudioProcessorValueTreeState& state)
 {
     auto* param = state.getParameter (kKeyId);
     for (int k = 0; k < 12; ++k)
     {
-        auto* b = buttons.add (new juce::TextButton (kKeyNames[(size_t) k]));
+        auto* b = buttons.add (new KeyButton (kKeyNames[(size_t) k]));
         b->setClickingTogglesState (false);
         b->setTooltip (kKeyDesc);
         b->onClick = [this, k] { if (attachment) attachment->setValueAsCompleteGesture ((float) k); };
@@ -169,6 +182,7 @@ VocalContent::VocalContent (VocalProcessor& p)
     autotuneCells.add (knob (kFormant));
     autotuneCells.add (knob (kTranspose));
     autotuneCells.add (knob (kSpeed));
+    autotuneCells.add (knob (kEzBoost));
     for (int h = 0; h < kNumHarmonies; ++h) autotuneCells.add (new HarmonyCard (s, h));
 
     // EQ
@@ -281,17 +295,18 @@ void VocalContent::resized()
     const auto area = page.withZeroOrigin();
     const int gap = 10;
 
-    // Autotune: switch, key and scale on top; four knobs; four harmony voices.
+    // Autotune: switch, key, scale and Ezempic boost on top; four knobs; four harmony voices.
     {
         const int w = area.getWidth();
         const int r1 = 160, r2 = 176;
-        const int side = (w - 2 * gap) / 4;
-        autotuneCells[0]->setBounds (0, 0, side, r1);
-        autotuneCells[1]->setBounds (side + gap, 0, w - 2 * (side + gap), r1);
-        autotuneCells[2]->setBounds (w - side, 0, side, r1);
+        const int onW = 128, scaleW = 152, boostW = (w - 3 * gap) / 4, keyW = w - 3 * gap - onW - scaleW - boostW;
+        autotuneCells[0]->setBounds (0, 0, onW, r1);
+        autotuneCells[1]->setBounds (onW + gap, 0, keyW, r1);
+        autotuneCells[2]->setBounds (onW + keyW + 2 * gap, 0, scaleW, r1);
+        autotuneCells[7]->setBounds (w - boostW, 0, boostW, r1);
         juce::Array<juce::Component*> knobs, harm;
         for (int i = 3; i < 7; ++i) knobs.add (autotuneCells[i]);
-        for (int h = 0; h < kNumHarmonies; ++h) harm.add (autotuneCells[7 + h]);
+        for (int h = 0; h < kNumHarmonies; ++h) harm.add (autotuneCells[8 + h]);
         layoutGrid (knobs, { 0, r1 + gap, w, r2 }, 4, 1, gap);
         layoutGrid (harm, area.withTrimmedTop (r1 + r2 + 2 * gap), 4, 1, gap);
     }

@@ -77,6 +77,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout VocalProcessor::createLayout
     addChoice (kAutoLenId, "Auto Glitch Length", choices (kAutoLenNames), 0);
     addChoice (kChopRateId, "Chop Rate", choices (kChopRateNames), 2);
     for (auto& p : kGlitchKnobs) addKnob (p);
+
+    addKnob (kEzBoost);
     return layout;
 }
 
@@ -94,6 +96,7 @@ VocalProcessor::VocalProcessor()
     formantParam = raw (kFormant.id);
     transposeParam = raw (kTranspose.id);
     speedParam = raw (kSpeed.id);
+    boostParam = raw (kEzBoost.id);
     for (int v = 0; v < kNumHarmonies; ++v)
     {
         harmParams[(size_t) v] = raw ("harm" + juce::String (v + 1));
@@ -130,7 +133,7 @@ bool VocalProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
 //==============================================================================
 bool VocalProcessor::presetLeavesAlone (const juce::String& id)
 {
-    if (id == kTuneOnId || id == kKeyId || id == kScaleId || id == kToneStyleId || id == kToneMatch.id) return true;
+    if (id == kTuneOnId || id == kKeyId || id == kScaleId || id == kToneStyleId || id == kEzBoost.id || id == kToneMatch.id) return true;
     for (auto& b : eq::kBands)
         if (id == b.freqId || (b.gainId != nullptr && id == b.gainId) || (b.qId != nullptr && id == b.qId)) return true;
     return false;
@@ -218,6 +221,7 @@ void VocalProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
         harmonyShifters[v].setPhase (0.125 + 0.25 * (double) v);
     }
     formantShifter.prepare (sr);
+    throat = 0.0f; slimHz = 250.0f; slim.reset(); thinDoubles.reset();
     detectionHop = std::max (32, (int) std::lround (sr * 0.003));
     sinceDetection = detectionHop;
     currentRatio = 1.0; logRatio = 0.0; lastTargetHz = 0.0;
@@ -450,6 +454,20 @@ float VocalProcessor::tuneSample (float x, bool on, bool shifting, float formant
     {
         sinceDetection = 0;
         runDetection (on);
+        if (boost > 0.001f)
+        {
+            // Pulling a note down also makes the throat bigger, and pulling it up makes it smaller.
+            // This takes that back, so every note has the same small throat.
+            const float undo = shifting ? (float) (-12.0 * std::log2 (currentRatio)) : 0.0f;
+            throat += (juce::jlimit (-9.0f, 9.0f, boost * (undo + 1.6f)) - throat) * 0.25f;
+            formantShifter.setRatio (std::exp2 ((double) (formantSemis + throat) / 12.0));
+            // The thick spot of a voice is the lowest strong part of the note, so it moves with the note.
+            float hz = lastTargetHz > 0.0 ? (float) lastTargetHz : 250.0f;
+            while (hz < 170.0f) hz *= 2.0f;
+            slimHz += (std::min (hz, 420.0f) - slimHz) * 0.3f;
+            slim.set (sr, slimHz, 1.1f);
+        }
+        else throat = 0.0f;
     }
 
     float y;
@@ -466,8 +484,13 @@ float VocalProcessor::tuneSample (float x, bool on, bool shifting, float formant
         delayNeeded = maxTuneLatency;
     }
 
-    if (std::abs (formantSemis) > 0.05f) y = formantShifter.processSample (y);
+    if (std::abs (formantSemis) > 0.05f || boost > 0.001f)
+    {
+        y = formantShifter.processSample (y);
+        delayNeeded -= formantShifter.getLatencySamples();
+    }
     else formantShifter.skipSample (y);
+    if (boost > 0.001f) y = slim.bell (y, dbToGain (-7.0f * boost));
 
     if (on && shifting)
     {
@@ -562,7 +585,9 @@ void VocalProcessor::processChunk (const float* inL, const float* inR, float* ou
     const bool shifting = tuneOn || std::abs (transposeParam->load()) > 0.05f || vibDepth > 0.001f;
     shifter.setWindowSeconds (hardtune::PitchShifter::cronkToWindowSeconds ((double) cronkParam->load()));
     const float formantSemis = formantParam->load();
+    boost = juce::jlimit (0.0f, 1.0f, boostParam->load() / 100.0f);
     formantShifter.setRatio (std::exp2 ((double) formantSemis / 12.0));
+    thinDoubles.set (sr, 220.0f + 430.0f * boost);
     int harmChoice[kNumHarmonies];
     float harmMix[kNumHarmonies];
     for (int h = 0; h < kNumHarmonies; ++h)
@@ -777,7 +802,8 @@ void VocalProcessor::processChunk (const float* inL, const float* inR, float* ou
         }
 
         const float dblLvl = sDoubles.getNextValue();
-        const float dIn = doublesHp.processSample (x);
+        float dIn = doublesHp.processSample (x);
+        if (boost > 0.001f) dIn = thinDoubles.highpass (dIn) * (1.0f - 0.3f * boost);
         l += doubleL.process (dIn, 1.0058, period) * dblLvl;
         r += doubleR.process (dIn, 0.9942, period) * dblLvl;
 

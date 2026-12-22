@@ -35,6 +35,9 @@ inline constexpr KnobInfo kTranspose { "transpose", "Transpose", -12, 12, 0, "st
 inline constexpr KnobInfo kSpeed     { "speed", "Retune speed", 0, 200, 0, "ms",
     "How fast notes snap. Instant is robotic. Higher slides into notes and sounds more natural." };
 
+inline constexpr KnobInfo kEzBoost   { "ezboost", "Ezempic boost", 0, 100, 0, "%",
+    "Helps Ezempic. Keeps your voice small on every note the autotune picks, and keeps the doubles thin." };
+
 inline constexpr int kNumHarmonies = 4;
 inline constexpr std::array<const char*, 7> kHarmonyNames { "None", "+3rd", "+5th", "+Octave", "-3rd", "-5th", "-Octave" };
 inline constexpr const char* kHarmonyDesc = "Adds an extra voice that follows your key. Pick the interval, then set its level.";

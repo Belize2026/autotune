@@ -253,7 +253,7 @@ The installers also remove old copies of MSG Master, so you do not end up with b
 
 The window has six tabs:
 
-- **Autotune**: on/off, key, scale, Cronk (how robotic it sounds), Formant (makes the voice sound cuter or deeper), Transpose (moves your voice up or down and keeps it in key), Retune speed (Instant is robotic, slower sounds natural) and 4 harmony voices.
+- **Autotune**: on/off, key, scale, Cronk (how robotic it sounds), Formant (makes the voice sound cuter or deeper), Transpose (moves your voice up or down and keeps it in key), Retune speed (Instant is robotic, slower sounds natural), **Ezempic boost** (see below) and 4 harmony voices.
 - **EQ**: a 6 band EQ you can drag on the picture, with a live view of your voice. Also **Tone match**: pick a tone style and it gently shapes your voice toward it.
 - **Vocal**: Gate, Clean, Body, Presence, Punch, Auto level, De-ess, Squash, Air, Buzz, Grit and Radio.
 - **Effects**: Doubles, Width, Chorus, Phaser, Echo, Echo timing, Echo repeats, Ducking, Space, Size, FX tone and Output.
@@ -261,6 +261,22 @@ The window has six tabs:
 - **Glitch**: the Glitch switch, Type, Rate, Glitch mix, Auto glitch, Auto length, Glitch pitch, Glitch filter, Crush, Chop, Chop rate and Tape wobble.
 
 The yellow box on the left shows the note you are being tuned to. The bar under it shows how hard the autotune is pulling. Green means you were nearly in tune. Red means it had to move you a lot.
+
+### Ezempic boost
+
+This knob makes Ezempic and the autotune work as a team. It does three things:
+
+- **Your voice stays small on every note.** When autotune pulls a note down, it also makes your voice sound bigger. The boost takes that back.
+- **It slims the right spot.** The thick part of your voice moves with the note. The boost follows it.
+- **The doubles stay thin.** So MSG does not make your voice wide and heavy again.
+
+How to use it:
+
+1. Put **Ezempic** before MSG on your vocal track.
+2. In Ezempic, pick the preset **Before The Autotune**. Then click **Weigh my voice** and sing.
+3. In MSG, open the **Autotune** tab and turn up **Ezempic boost**. Start at 50.
+
+It also works without Ezempic. At 0 it does nothing. Choosing another MSG preset does not change it.
 
 ### More FX
 

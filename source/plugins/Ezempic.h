@@ -35,6 +35,7 @@ public:
                 { "Just The Sides", "Only makes it narrow.", { { "thick", 0 }, { "boxy", 0 }, { "small", 0 }, { "bones", 0 }, { "narrow", 100 }, { "dose", 100 } } },
                 { "Maximum Dose", "Please ask a producer first.", { { "dose", 100 }, { "thick", 100 }, { "boxy", 70 }, { "small", 85 }, { "narrow", 100 }, { "bones", 85 }, { "keep", 0 } } },
                 { "Side Effects", "Sparkles. Nobody knows why.", { { "extra", 80 }, { "dose", 70 }, { "small", 45 } } },
+                { "Before The Autotune", "Use this with Ezempic boost in MSG. The boost makes the throat smaller.", { { "dose", 75 }, { "thick", 75 }, { "narrow", 95 }, { "small", 0 }, { "bones", 30 } } },
             }, { "Controls" }, false, 0, 206 };
         return i;
     }
@@ -114,8 +115,8 @@ private:
     private:
         void figure (juce::Graphics& g, juce::Rectangle<float> a, const std::array<float, kBands>& e, float wide, juce::Colour fill, bool line)
         {
-            const float mid = a.getCentreX(), most = a.getWidth() * 0.36f; juce::Path p; std::array<juce::Point<float>, kBands> q; for (int k = 0; k < kBands; ++k) q[(size_t) k] = { 7.0f + most * e[(size_t) k] * (0.75f + 0.6f * wide), juce::jmap ((float) k, 0.0f, (float) kBands - 1.0f, a.getBottom() + 4.0f, a.getY() + 16.0f) };
-            p.startNewSubPath (mid + q[0].x, q[0].y); for (int k = 1; k < kBands; ++k) { const auto u = q[(size_t) k - 1], w = q[(size_t) k]; const float h = 0.5f * (u.y + w.y); p.cubicTo (mid + u.x, h, mid + w.x, h, mid + w.x, w.y); } p.quadraticTo (mid, a.getY() + 4.0f, mid - q[kBands - 1].x, q[kBands - 1].y); for (int k = kBands - 1; k > 0; --k) { const auto u = q[(size_t) k], w = q[(size_t) k - 1]; const float h = 0.5f * (u.y + w.y); p.cubicTo (mid - u.x, h, mid - w.x, h, mid - w.x, w.y); } p.closeSubPath();
+            const float mid = a.getCentreX(), most = a.getWidth() * 0.36f; juce::Path p; std::array<juce::Point<float>, kBands> q; for (int k = 0; k < kBands; ++k) q[(size_t) k] = { 7.0f + most * e[(size_t) k] * (0.75f + 0.6f * wide), juce::jmap ((float) k, 0.0f, (float) kBands - 1.0f, a.getBottom() + 4.0f, a.getY() + 38.0f) };
+            p.startNewSubPath (mid + q[0].x, q[0].y); for (int k = 1; k < kBands; ++k) { const auto u = q[(size_t) k - 1], w = q[(size_t) k]; const float h = 0.5f * (u.y + w.y); p.cubicTo (mid + u.x, h, mid + w.x, h, mid + w.x, w.y); } p.quadraticTo (mid, a.getY() + 27.0f, mid - q[kBands - 1].x, q[kBands - 1].y); for (int k = kBands - 1; k > 0; --k) { const auto u = q[(size_t) k], w = q[(size_t) k - 1]; const float h = 0.5f * (u.y + w.y); p.cubicTo (mid - u.x, h, mid - w.x, h, mid - w.x, w.y); } p.closeSubPath();
             g.setColour (fill); g.fillPath (p); if (line) { g.setColour (colours::ink); g.strokePath (p, juce::PathStrokeType (2.5f)); }
         }
         void timerCallback() override { follow (calm::on() ? 0.04f : 0.16f); }

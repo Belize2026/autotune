@@ -680,6 +680,68 @@ static void testVocal (const juce::File& outDir)
             check (presetIndex (proc, name) >= 0, juce::String ("preset \"") + name + "\" is there");
     }
 
+    std::cout << "\nEzempic boost:" << std::endl;
+    {
+        // Loudness of each harmonic of a note, and where the middle of the sound is.
+        auto harmonics = [] (const juce::AudioBuffer<float>& b, double hz)
+        {
+            std::vector<double> e; const int from = (int) (SR * 1.2), to = std::min (b.getNumSamples(), (int) (SR * 2.6));
+            for (double f = hz; f < 5000.0; f += hz)
+            {
+                double c = 0.0, q = 0.0;
+                for (int i = from; i < to; ++i) { const double w = juce::MathConstants<double>::twoPi * f * i / SR, h = 0.5 - 0.5 * std::cos (juce::MathConstants<double>::twoPi * (i - from) / (to - from)); c += h * b.getSample (0, i) * std::cos (w); q += h * b.getSample (0, i) * std::sin (w); }
+                e.push_back (c * c + q * q);
+            }
+            return e;
+        };
+        auto middle = [] (const std::vector<double>& e, double hz) { double a = 0.0, all = 0.0; for (size_t k = 0; k < e.size(); ++k) { a += e[k] * std::log2 (hz * (double) (k + 1)); all += e[k]; } return std::exp2 (a / all); };
+        auto noteHz = [] (int midi) { return 440.0 * std::exp2 ((midi - 69) / 12.0); };
+        const auto low = makeVoice (3.0, 0.0f, true, 50);
+        auto plain = [&]
+        {
+            proc.setCurrentProgram (presetIndex (proc, "Clean Rap"));
+            for (auto* id : { "amount", "formant", "ezboost" }) setParam (proc.apvts, id, 0.0f);
+            setParam (proc.apvts, "power", 1.0f); setParam (proc.apvts, "scale", 0.0f);
+        };
+        double drift[2] {}, weight[2] {}, off = 0.0;
+        for (int b = 0; b < 2; ++b)
+        {
+            plain(); setParam (proc.apvts, "ezboost", b == 1 ? 100.0f : 0.0f);
+            setParam (proc.apvts, "transpose", 0.0f); const auto same = harmonics (run (proc, low, 1), noteHz (50));
+            setParam (proc.apvts, "transpose", -7.0f); const auto downOut = run (proc, low, 1); const auto down = harmonics (downOut, noteHz (43));
+            drift[b] = 12.0 * std::log2 (middle (down, noteHz (43)) / middle (same, noteHz (50)));
+            double thick = 0.0, all = 0.0; for (size_t k = 0; k < same.size(); ++k) { all += same[k]; if (k == 1) thick = same[k]; } weight[b] = 10.0 * std::log10 (thick / all);
+            if (b == 1) { const double hz = measurePitch (downOut.getReadPointer (0), (int) (SR * 1.5), (int) (SR * 2.5)); off = std::min (std::abs (cents (hz, noteHz (43))), std::abs (cents (hz, noteHz (55)))); }
+        }
+        check (std::abs (drift[1]) < std::abs (drift[0]) * 0.6, "seven notes lower, the voice grows by " + juce::String (-drift[0], 1) + " semitones without it and " + juce::String (-drift[1], 1) + " with it");
+        check (weight[1] < weight[0] - 2.5, "the thick spot of the note gets " + juce::String (weight[0] - weight[1], 1) + " dB slimmer");
+        check (off < 12.0, "the note is still right (" + juce::String (off, 1) + " cents off)");
+
+        // The doubles stay thin.
+        auto sideLow = [] (const juce::AudioBuffer<float>& b) { msg::fx::Filter f; f.set (SR, 300.0f, 0.7f); double e = 0.0; for (int i = 0; i < b.getNumSamples(); ++i) { const double y = f.lowpass (0.5f * (b.getSample (0, i) - b.getSample (1, i))); e += y * y; } return 10.0 * std::log10 (e / b.getNumSamples() + 1.0e-12); };
+        double wideLow[2] {};
+        for (int b = 0; b < 2; ++b) { plain(); for (auto* id : { "echo", "space", "chorus", "phaser", "width" }) setParam (proc.apvts, id, 0.0f); setParam (proc.apvts, "amount", 100.0f); setParam (proc.apvts, "doubles", 100.0f); setParam (proc.apvts, "ezboost", b == 1 ? 100.0f : 0.0f); setParam (proc.apvts, "transpose", 0.0f); wideLow[b] = sideLow (run (proc, low, 1)); }
+        check (wideLow[1] < wideLow[0] - 6.0, "the doubles are " + juce::String (wideLow[0] - wideLow[1], 1) + " dB thinner in the low part");
+
+        setParam (proc.apvts, "ezboost", 60.0f); setParam (proc.apvts, "formant", 12.0f); setParam (proc.apvts, "transpose", 12.0f);
+        const auto busy = run (proc, voice, 1); check (allFinite (busy) && busy.getMagnitude (0, busy.getNumSamples()) <= 0.8913f, "with formant and transpose at the top: no broken numbers, no clipping");
+        proc.setCurrentProgram (3); check (std::abs (proc.apvts.getRawParameterValue ("ezboost")->load() - 60.0f) < 0.6f, "a new preset leaves it alone");
+        plain(); setParam (proc.apvts, "transpose", 0.0f);
+    }
+
+    std::cout << "\nTiming with Formant (it must not make you late):" << std::endl;
+    for (int midi : { 45, 57, 69 })
+        for (float st : { -7.0f, 4.0f, 12.0f })
+        {
+            // A voice that starts again and again. The starts have to come out in the same place with and without Formant.
+            auto in = makeVoice (3.0, 0.0f, true, midi); for (int i = 0; i < in.getNumSamples(); ++i) in.setSample (0, i, in.getSample (0, i) * ((i / 9600) % 2 == 0 ? 1.0f : 0.0f));
+            auto edges = [] (const juce::AudioBuffer<float>& b) { std::vector<double> e; double s = 0.0; for (int i = 0; i < b.getNumSamples(); ++i) { s += (std::abs (b.getSample (0, i)) - s) * 0.004; if (i % 24 == 0) e.push_back (s); } return e; };
+            setParam (proc.apvts, "power", 1.0f); setParam (proc.apvts, "scale", 0.0f); setParam (proc.apvts, "amount", 0.0f); setParam (proc.apvts, "cronk", 50.0f); setParam (proc.apvts, "formant", 0.0f); const auto a = edges (run (proc, in, 1)); setParam (proc.apvts, "formant", st); const auto b = edges (run (proc, in, 1));
+            double best = -1.0; int late = 0; for (int l = -80; l < 120; ++l) { double c = 0.0; for (int i = 300; i < (int) a.size() - 200; ++i) c += a[(size_t) i] * b[(size_t) (i + l)]; if (c > best) { best = c; late = l; } }
+            check (std::abs (late) <= 16, "note " + juce::String (midi) + ", formant " + juce::String (st, 0) + ": " + juce::String (late * 0.5, 1) + " ms late");
+        }
+    setParam (proc.apvts, "formant", 0.0f);
+
     std::cout << "\nSpeed:" << std::endl;
     {
         proc.setCurrentProgram (presetIndex (proc, "Robot Max"));
@@ -1627,6 +1689,18 @@ static void testBass (const juce::File& outDir)
     snapshotAll (proc, outDir, "Bass Enhancer", { "Bass", "EQ", "Kick and pump" });
 }
 
+// MSGTests <folder> boost <voice.wav>: the same voice through the autotune, without and with Ezempic boost.
+static void boostDemo (const juce::File& outDir, const juce::File& voiceFile)
+{
+    juce::AudioFormatManager m; m.registerBasicFormats(); std::unique_ptr<juce::AudioFormatReader> r (m.createReaderFor (voiceFile)); if (r == nullptr) { std::cout << "no voice" << std::endl; return; }
+    juce::AudioBuffer<float> in (2, (int) r->lengthInSamples); r->read (&in, 0, in.getNumSamples(), 0, true, true);
+    for (float b : { 0.0f, 100.0f })
+    {
+        VocalProcessor p; p.setCurrentProgram (0); for (auto* id : { "echo", "space" }) setParam (p.apvts, id, 0.0f); setParam (p.apvts, "key", 9.0f); setParam (p.apvts, "scale", 2.0f); setParam (p.apvts, "transpose", -5.0f); setParam (p.apvts, "ezboost", b);
+        writeWav (run (p, in, 2), outDir.getChildFile (b > 0.0f ? "boost on.wav" : "boost off.wav"));
+    }
+}
+
 int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI gui;
@@ -1637,6 +1711,7 @@ int main (int argc, char** argv)
     const juce::String only = argc > 2 ? juce::String (argv[2]) : juce::String();
     const std::pair<const char*, void (*) (const juce::File&)> parts[] = { { "vocal", testVocal }, { "doubler", testDoubler },
                                                                            { "master", testMaster }, { "bass", testBass } };
+    if (only == "boost" && argc > 3) { boostDemo (outDir, juce::File (juce::String (argv[3]))); return 0; }
     int ran = 0;
     for (auto& [name, test] : parts)
         if (only.isEmpty() || only == name) { test (outDir); ++ran; }

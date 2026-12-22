@@ -11,6 +11,7 @@
 #include "msg/Glitch.h"
 #include "msg/MsgDSP.h"
 #include "msg/VoxFx.h"
+#include "fx/Tools.h"
 #include "vocal/VocalParams.h"
 #include "vocal/VocalPresets.h"
 
@@ -76,6 +77,7 @@ private:
     std::atomic<float>* formantParam = nullptr;
     std::atomic<float>* transposeParam = nullptr;
     std::atomic<float>* speedParam = nullptr;
+    std::atomic<float>* boostParam = nullptr;
     std::array<std::atomic<float>*, msg::vocal::kNumHarmonies> harmParams {}, harmMixParams {};
     std::atomic<float>* toneStyleParam = nullptr;
     std::atomic<float>* toneMatchParam = nullptr;
@@ -115,6 +117,9 @@ private:
     hardtune::PitchShifter shifter;
     hardtune::PitchShifter harmonyShifters[msg::vocal::kNumHarmonies];
     hardtune::FormantShifter formantShifter;
+    // Ezempic boost: the same small throat on every note, a slim spot that follows the note, thin doubles.
+    float boost = 0.0f, throat = 0.0f, slimHz = 250.0f;
+    msg::fx::Filter slim, thinDoubles;
     int detectionHop = 144, sinceDetection = 0;
     double currentRatio = 1.0, logRatio = 0.0, lastTargetHz = 0.0;
     int currentNote = -1, pendingNote = -1, pendingCount = 0;
