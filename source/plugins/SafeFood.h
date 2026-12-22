@@ -19,7 +19,7 @@ public:
                 { "portion", "Portion", "More bass on your plate.", 0, 100, 30 },
                 { "crumbs", "Crumbs", "Tiny bits of fizz on top.", 0, 100, 0 },
                 { "same", "Always the same", "Quiet and loud sounds get the same flavour.", 0, 100, 70 },
-                onOff ("match", "Same loudness", "Keeps it as loud as before, so you can hear the real difference.", false),
+                onOff ("match", "Same loudness", "Keeps it as loud as before, so you can hear the real difference.", true),
             },
             {
                 { "The Usual", "Works on everything.", {} },

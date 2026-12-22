@@ -52,7 +52,10 @@ private:
     struct Ding { float p = 0, hz = 440, g = 0, fall = 0.999f, pan = 0, on = 0; };
     void treat (const float* v, float vol)
     {
-        if (vol < 0.002f) return; static const int penta[] = { 0, 1, 2, 4, 5 }; const float c = v[chase] / 100.0f; const int random = (int) (dice ((juce::uint32) hits, 92) * 4.99f), at = dice ((juce::uint32) hits, 93) < c ? step : random; if (++step > 11) step = 5; const bool minor = v[scale] > 0.5f; const int deg = minor ? (at % 5 == 1 ? 2 : at % 5 == 2 ? 3 : at % 5 == 3 ? 4 : at % 5 == 4 ? 6 : 0) : penta[at % 5];
+        if (vol < 0.002f) return;
+        static const int penta[] = { 0, 1, 2, 4, 5 }; const float c = v[chase] / 100.0f; const int random = (int) (dice ((juce::uint32) hits, 92) * 4.99f), at = dice ((juce::uint32) hits, 93) < c ? step : random;
+        if (++step > 11) step = 5;
+        const bool minor = v[scale] > 0.5f; const int deg = minor ? (at % 5 == 1 ? 2 : at % 5 == 2 ? 3 : at % 5 == 3 ? 4 : at % 5 == 4 ? 6 : 0) : penta[at % 5];
         Ding* q = &note[0]; for (auto& w : note) if (w.g < q->g) q = &w; const float hz = noteToHz ((float) (72 + (int) v[key] + scaleStep (minor, deg) + 12 * (at / 5))); *q = { 0, std::min (hz, 7000.0f), 0.16f * vol, std::exp (-1.0f / ((float) sr * 0.16f)), dice ((juce::uint32) hits, 94) * 1.2f - 0.6f, 0 };
     }
     HitFinder finder; std::array<Ding, 6> note; Filter air[2], pick[2]; DcBlock dc[2]; Delay d[2]; Envelope level; int hits = 0, step = 0; float since = 9, push = 0; std::atomic<float> shown { 0.0f };

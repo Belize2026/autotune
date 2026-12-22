@@ -39,7 +39,9 @@ public:
     void process (float* l, float* r, int n, const float* v, const Transport&) override
     {
         const float b = v[buddy] / 100.0f, at = line (v), sl = slope (v), k = v[speed] / 100.0f, up = glideFor (sr, 12.0 * std::pow (0.05, (double) k)), down = glideFor (sr, 500.0 * std::pow (0.09, (double) k)), s = v[smile] / 100.0f, d = v[dirt] / 100.0f, w = v[wide] / 100.0f, wait = v[turns] / 100.0f, back = dbToGain (-at * sl * 0.8f) * 0.8f;
-        for (auto& f : lo) f.set (sr, 95.0f, 0.65f); for (auto& f : hi) f.set (sr, 6500.0f, 0.6f); far.set (sr, 180.0f); const float a = dbToGain (9.0f * s) - 1.0f, z_ = dbToGain (11.0f * s) - 1.0f, drive = 1.0f + 14.0f * d * d, trim = std::pow (drive, -0.6f);
+        for (auto& f : lo) f.set (sr, 95.0f, 0.65f);
+        for (auto& f : hi) f.set (sr, 6500.0f, 0.6f);
+        far.set (sr, 180.0f); const float a = dbToGain (9.0f * s) - 1.0f, z_ = dbToGain (11.0f * s) - 1.0f, drive = 1.0f + 14.0f * d * d, trim = std::pow (drive, -0.6f);
         for (int i = 0; i < n; ++i)
         {
             const float x[2] = { l[i], r[i] }, big = loudest (x[0], x[1]), want = squash (gainToDb (big + 1.0e-6f), at, sl, 5.0f); gr += (want - gr) * (want > gr ? up : down); const float quiet = 1.0f - wait * clamp01 (busy.process (big) * 7.0f), g = dbToGain (-gr) * back * b * quiet; float y[2];

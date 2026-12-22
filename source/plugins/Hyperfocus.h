@@ -45,7 +45,8 @@ public:
             for (int c = 0; c < 2; ++c) { float q = cut[c][0].highpass (x[c]); q = cut[c][1].highpass (q); q = cut[c][2].lowpass (q); q = cut[c][3].lowpass (q); q *= big; y[c] = g < 0.003f ? q : lerp (q, dc[c].process ((std::tanh (q * drive + 0.15f * g) - std::tanh (0.15f * g)) / std::pow (drive, 0.6f)), std::min (1.0f, g * 3.0f)); z[c] = f < 0.002f ? x[c] : lerp (x[c], dull[c].lowpass (x[c]), std::min (1.0f, f * 6.0f)); }
             float ra, rb; rm.process (z[0] * f, z[1] * f, 1.1f, 0.6f, 0.35f, ra, rb); l[i] = softCeiling ((z[0] * (1.0f - 0.5f * f) + 1.2f * ra) * quiet + y[0] * a); r[i] = softCeiling ((z[1] * (1.0f - 0.5f * f) + 1.2f * rb) * quiet + y[1] * a);
         }
-        for (int b = 0; b < kBands; ++b) seen[(size_t) b].store (env[b], std::memory_order_relaxed); shownAt.store (at, std::memory_order_relaxed);
+        for (int b = 0; b < kBands; ++b) seen[(size_t) b].store (env[b], std::memory_order_relaxed);
+        shownAt.store (at, std::memory_order_relaxed);
     }
     std::unique_ptr<juce::Component> createExtra (FxProcessor& p) override { return std::make_unique<View> (*this, p); }
     float lookingAt() const { return shownAt.load(); }

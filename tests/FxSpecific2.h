@@ -257,7 +257,7 @@ static void specific2 (const Entry& e)
     if (k == "SafeFood")
     {
         r.set ("match", 0); r.set ("same", 100); r.set ("portion", 0); auto flavour = [&] (float amp) { const auto o = r.run (sine (3, 330, amp)); return tone (o, 990, 1.5, 2.9) - tone (o, 330, 1.5, 2.9); }; const double a = flavour (0.05f), b = flavour (0.4f); check (std::abs (a - b) < 1.0, "quiet and loud sounds taste the same (" + juce::String (std::abs (a - b), 1) + " dB apart)"); r.set ("same", 0); check (std::abs (flavour (0.05f) - flavour (0.4f)) > 5, "and not when that is off");
-        r.neutral(); auto level = [&] (float f) { r.set ("amount", f); return rms (r.run (song (4)), 1, 4); }; const double lo = level (5), hi = level (90); check (hi > lo + 2, "more Yum is louder (" + juce::String (hi - lo, 1) + " dB)");
+        r.neutral(); r.set ("match", 0); auto level = [&] (float f) { r.set ("amount", f); return rms (r.run (song (4)), 1, 4); }; const double lo = level (5), hi = level (90); check (hi > lo + 2, "more Yum is louder (" + juce::String (hi - lo, 1) + " dB)");
     }
     if (k == "SocialBattery")
     {
@@ -355,7 +355,10 @@ static void specific2 (const Entry& e)
     }
     if (k == "Synesthesia")
     {
-        for (auto* q : { "own", "room", "swirl", "soft" }) r.set (q, 0); r.set ("chord", 0); bool tuned = true, differ = true; juce::String all; std::vector<Buf> cs; for (int c = 0; c < 6; ++c) { r.set ("colour", 100.0f * (float) c / 6.0f); cs.push_back (play (57, 1.8, 2.0)); const double x = cents (cs.back(), 220, 0.4, 1.8); all << juce::String (x, 0) << " "; tuned = tuned && std::abs (x) < 10; for (int q = 0; q < c; ++q) differ = differ && diffDb (cs[(size_t) q], cs.back()) > -12; } check (tuned && differ, "six colours, six sounds, all in tune (" + all + "cents)"); check (diffDb (cs[0], (r.set ("colour", 100), play (57, 1.8, 2.0))) < -60, "the wheel goes all the way round");
+        for (auto* q : { "own", "room", "swirl", "soft" }) r.set (q, 0);
+        r.set ("chord", 0); bool tuned = true, differ = true; juce::String all; std::vector<Buf> cs;
+        for (int c = 0; c < 6; ++c) { r.set ("colour", 100.0f * (float) c / 6.0f); cs.push_back (play (57, 1.8, 2.0)); const double x = cents (cs.back(), 220, 0.4, 1.8); all << juce::String (x, 0) << " "; tuned = tuned && std::abs (x) < 10; for (int q = 0; q < c; ++q) differ = differ && diffDb (cs[(size_t) q], cs.back()) > -12; }
+        check (tuned && differ, "six colours, six sounds, all in tune (" + all + "cents)"); check (diffDb (cs[0], (r.set ("colour", 100), play (57, 1.8, 2.0))) < -60, "the wheel goes all the way round");
         r.set ("colour", 62); r.set ("chord", 1); r.set ("key", 9); r.set ("scale", 1); const auto h = play (57, 1.8, 2.0); check (tone (h, hzOf (60), 0.4, 1.8) > -45 && tone (h, hzOf (64), 0.4, 1.8) > -45 && tone (h, hzOf (61), 0.4, 1.8) < tone (h, hzOf (60), 0.4, 1.8) - 15, "one key plays a chord that fits"); r.set ("stay", 0); check (rms (play (57, 0.5, 2.0), 1.4, 2) < -70, "the colour fades when you let go");
     }
     if (k == "BodyDouble")

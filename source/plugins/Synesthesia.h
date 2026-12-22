@@ -45,7 +45,10 @@ public:
     void allNotesOff() override { waiting.count = 0; for (auto& v : voice) v.held = false; }
     void process (float* l, float* r, int n, const float* v, const Transport&) override
     {
-        for (int k = 0; k < waiting.count; ++k) begin (waiting.on[k].note, waiting.on[k].vel, v); waiting.count = 0; for (int k = 0; k < std::min (offs, 16); ++k) let (late[(size_t) k]); offs = 0;
+        for (int k = 0; k < waiting.count; ++k) begin (waiting.on[k].note, waiting.on[k].vel, v);
+        waiting.count = 0;
+        for (int k = 0; k < std::min (offs, 16); ++k) let (late[(size_t) k]);
+        offs = 0;
         const float dt = 1.0f / (float) sr, in = 1.0f / (float) (sr * (0.003 + 1.4 * std::pow (v[soft_] / 100.0, 2.0))), out = std::exp (-dt / (0.04f + 1.6f * std::pow (v[stay] / 100.0f, 2.0f))), lt = v[light] / 100.0f, sw = v[swirl] / 100.0f, w = v[room] / 100.0f, lean = std::exp2 (bend / 12.0f), move = glideFor (sr, 25.0);
         for (int i = 0; i < n; ++i) { l[i] = r[i] = 0; } const float g0 = v[chord] < 0.5f ? 0.3f : v[chord] < 1.5f ? 0.19f : 0.15f;
         for (auto& z : voice) if (z.on)

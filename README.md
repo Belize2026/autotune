@@ -1,6 +1,6 @@
 # MSG by autism idol
 
-MSG is a pack of 95 plugins that takes you from an empty project to a finished song. Every control has a short description under it, so you never have to guess.
+MSG is a pack of 125 plugins that takes you from an empty project to a finished song. Every control has a short description under it, so you never have to guess.
 
 They all work on Mac (AU and VST3) and Windows (VST3). They also build on Linux.
 
@@ -125,6 +125,65 @@ These three go on an audio track, and you sing or beatbox into them:
 | **Song Map** | Plans your whole song, shows what comes next and makes every drop hit. |
 | **Side By Side** | Switch between your song and songs you love, at the same loudness. |
 | **Ready To Upload** | Checks your finished song and tells you if it is ready for Spotify and YouTube. |
+
+**Our brains** (30 plugins about being neurodivergent)
+
+These are named after things many autistic people and people with ADHD know well. Each one makes a sound out of that feeling.
+
+*Compressors and loudness.* A compressor makes loud parts quieter, so a sound feels close and steady.
+
+| Plugin | What it does |
+| --- | --- |
+| **Weighted Blanket** | Slow, heavy and soft. Calms a voice, bass or pad down. Based on the classic slow light compressors. |
+| **Fidget** | Super fast and exciting. It can press its own buttons in time. Based on the classic fast studio compressors. |
+| **Routine** | Glues a whole song together. It learns how one bar moves and does the same every bar. |
+| **Old Hoodie** | Warm, round and a bit worn, with old tape. |
+| **Big Feelings** | Left holds the feelings in. Right lets them all out. |
+| **Parallel Play** | Your sound stays the same, and a squashed copy plays next to it. Huge drums and vocals. |
+| **Everything At Once** | Quiet things up and loud things down in three parts. The fizzy hyperpop sound. |
+| **Inside Voice** | One knob from a close whisper to a proud shout. |
+| **Startle** | Makes the start of every sound jump out, or makes sudden sounds soft. |
+| **Comfort Zone** | Drag two lines. Your sound stays between them, never too quiet and never too loud. |
+| **Safe Food** | Makes anything fat and tasty, and it is the same every time. |
+| **Social Battery** | Loud parts use up a battery. When it is low the sound gets quiet, dull and wobbly. A rest charges it. |
+
+*Voice*
+
+| Plugin | What it does |
+| --- | --- |
+| **Masking** | Left is the polite, polished voice. Right is what is underneath. The mask can slip by itself, in time. |
+| **Echolalia** | Remembers your last words and says bits of them again, in key and in time. |
+| **Infodump** | Takes what you just said and says it all again, super fast. |
+
+*Effects*
+
+| Plugin | What it does |
+| --- | --- |
+| **Hyperfocus** | Shine a light on one part of the sound. Everything else disappears. |
+| **Too Many Tabs** | Your song is open in up to 8 tabs that all sound different, and it keeps jumping between them. |
+| **Time Blindness** | Time drags and then rushes, but it always lands on the beat. |
+| **Sensory Overload** | Everything gets closer, brighter and louder, then suddenly stops. A build-up for a drop. |
+| **Safe Place** | Takes away sharp and sudden sounds. Can add a soft fan. |
+| **Dopamine** | Every hit gets a reward: sparkle, a small rush and a happy note in your key. |
+| **Happy Flap** | A fast, happy flutter in time with your song. |
+| **3AM Thoughts** | Remembers the last minute. In the quiet, old moments come back slow and far away. |
+| **Zoned Out** | Long notes drift away into a dream. A new sound brings you back at once. |
+| **No Eye Contact** | The sound looks left, right and behind you, but never straight at you. |
+
+*Instruments*
+
+| Plugin | What it does |
+| --- | --- |
+| **Stim Toy** | Eight satisfying toys to click: a switch, bubble wrap, a spinner and more. Your clicks become a beat. |
+| **Special Interest** | Drop in one sound you love. It makes the drums, the bass and the melody out of it. |
+| **Line Them Up** | A row of toys that plays a tune. Big toys are low, small toys are high. You can sort them. |
+| **Synesthesia** | Every colour is a sound and every note paints one. |
+
+*Helper*
+
+| Plugin | What it does |
+| --- | --- |
+| **Body Double** | A friend who sits with you while you make music. It shows one small step at a time and tells you when to rest. |
 
 Master Enhancer used to be called MSG Master. Old projects that use MSG Master open with Master Enhancer.
 
@@ -405,6 +464,16 @@ Good to know:
 
 Pick a sound and click a key. Or set **When** to **Into every 8 bars** and it plays by itself. Risers always finish exactly on the first beat of the new part.
 
+## Calm View
+
+Every MSG plugin has a **Calm** button at the top. Click it when the bright colours are too much.
+
+- The colours get soft.
+- Moving pictures get slow or stop.
+- In the smaller plugins you only see the most important controls. **Show all controls** brings the rest back.
+
+It remembers your choice for every MSG plugin. A window that is already open changes the next time you open it. The sound stays exactly the same. Click **Calm** again to go back.
+
 ## How to use the effects
 
 They all work the same way:
@@ -476,6 +545,26 @@ Good to know:
 
 **Fake Singer, Acid Idol and Break Machine:** Fake Singer needs notes. The other two play by themselves when you press play in your DAW.
 
+**The compressors:** put one on a track, pick a preset and turn the big knob. **Same loudness** keeps the volume the same, so you hear what really changes and not only "louder". The picture shows your sound. The line shows how much the compressor is holding.
+
+**Which compressor?** For a voice try Inside Voice or Weighted Blanket. For drums try Fidget or Parallel Play. For the whole song try Routine. For synths and drops try Everything At Once.
+
+**Comfort Zone:** drag the two lines on the picture. Everything stays between them.
+
+**Masking:** automate the big knob, so the mask comes off when your song gets honest. Or turn up **Slips by itself**.
+
+**Sensory Overload:** put it on the music before a drop. **Protect my ears** is on from the start, so it feels huge without hurting. For your own timing set **It builds for** to **I move it myself** and automate **My own build**.
+
+**Too Many Tabs:** click a tab to pick what it does. Set **Order** to **Back to the first** if people need to follow the song.
+
+**Stim Toy:** press play in your DAW and click the toys. Your clicks stay in the loop and land on the beat. **Clear the loop** starts again.
+
+**Special Interest:** drop in one short sound, press play, and click **New idea** until you love it. Then use **Drag audio**. If the sound is somebody else's recording, you need their permission before you put the song out.
+
+**Line Them Up:** drag a toy up or down to change its size and note. Click it to change what toy it is. **Sort them** plays the sorted order and keeps your own line safe.
+
+**Body Double:** pick what you want to do and click **Start**. Click **Done, next step** when you are ready. You never hear its background sound in the song you save.
+
 ## Good to know
 
 - MSG delays the sound by about 33 ms so the autotune has time to listen. MSG Doubler delays it by about 52 ms. Your DAW fixes this for you automatically.
@@ -534,7 +623,7 @@ There are three test programs.
 - `HardTuneDspTests` checks the autotune engine on its own (pitch detection, snapping to the key, and pitch shifting).
 - `MSGTests` runs every preset of MSG, MSG Doubler, Master Enhancer and Bass Enhancer on a made-up voice, song and 808. It checks for clipping, broken numbers, timing, autotune accuracy, key and scale, transpose, retune speed, the EQ, tone match, every glitch type, glitch automation, chop timing, every More FX effect, the Doubler and its recording, the Auto EQ, the quick setup, every stem tool, sidechain ducking, Link (genre follow, linked Make room and Balance my stems), the ceiling, the loudness meter, every Bass Enhancer control, its note display, kick duck and pump, and saving settings. It also writes WAV files to listen to and pictures of every window and tab.
 
-- `FxTests` does the same for the other 91 plugins. For each one it checks every preset, that every control changes the sound, saving, 44.1 to 192 kHz, and that it does what it says. For Sample Lab it also checks finding the speed and key, splitting, stretching, and copying a melody.
+- `FxTests` does the same for the other 121 plugins. For each one it checks every preset, that every control changes the sound, saving, 44.1 to 192 kHz, and that it does what it says. For Sample Lab it also checks finding the speed and key, splitting, stretching, and copying a melody.
 
 ```sh
 cmake -B build -DCMAKE_BUILD_TYPE=Release -DMSG_BUILD_TESTS=ON
@@ -560,8 +649,8 @@ On Linux without a screen, run the last line with `xvfb-run -a` in front.
 | `source/msg/Theme.h` | The look: colours, knobs, cards, the top bar and the tabs. |
 | `source/vocal/` | The MSG vocal plugin: settings, presets, sound and window. |
 | `source/doubler/` | MSG Doubler: settings, presets, sound, recording and window. |
-| `source/fx/` | The shared base for the 91 smaller plugins: controls, presets, window, filters, delays and pitch tools. |
-| `source/plugins/` | The 91 smaller plugins, one file each. |
+| `source/fx/` | The shared base for the 121 smaller plugins: controls, presets, window, filters, delays and pitch tools. |
+| `source/plugins/` | The 121 smaller plugins, one file each. |
 | `source/lab/` | Sample Lab's stem splitter, melody finder, speed and key finder, and time stretch. |
 | `assets/models/` | The trained models for Sample Lab. `tools/export_models.py` made them. |
 | `assets/words/` | The word list for Lyric Pad (`tools/make_words.py` made it) and how words sound for Robot Popstar (`tools/make_sounds.py`). |
@@ -572,6 +661,6 @@ On Linux without a screen, run the last line with `xvfb-run -a` in front.
 | `source/master/Link.h` | How the Master Enhancers talk to each other. |
 | `tests/DspTests.cpp` | Autotune engine tests. |
 | `tests/MsgTests.cpp` | Full tests for MSG, MSG Doubler, Master Enhancer and Bass Enhancer. |
-| `tests/FxTests.cpp`, `FxSpecific.h`, `FxSpecific2.h` | Tests for the other 91. |
+| `tests/FxTests.cpp`, `FxSpecific.h`, `FxSpecific2.h` | Tests for the other 121. |
 | `tests/Showcase.h`, `Showcase2.h`, `Showcase4.h` | Make three short demo songs using only these plugins (`FxTests renders showcase`, `showcase2` and `showcase4`). |
 | `installer/` | The Mac and Windows installer files. |

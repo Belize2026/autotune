@@ -53,7 +53,8 @@ public:
             {
                 const float in = std::min (1.0f, p.t * 900.0f), e = in * std::exp (-p.t / p.fall) * clamp01 ((p.life - p.t) * 200.0f), rate = (float) (Crate::kRate / sr) * p.rate * (p.kind == 0 ? 1.0f + 5.0f * std::exp (-p.t * 38.0f) : 1.0f); const float a = s->read (0, p.pos), b = s->read (1, p.pos); p.pos += rate; p.t += dt;
                 // A short sound goes round, so a melody can still ring.
-                if (p.round && p.pos > f->ring + f->period * 8) p.pos -= f->period * 8.0; if (p.t >= p.life || p.pos > s->length() - 4) p.on = false;
+                if (p.round && p.pos > f->ring + f->period * 8) p.pos -= f->period * 8.0;
+                if (p.t >= p.life || p.pos > s->length() - 4) p.on = false;
                 if (p.kind < 3) { const float m = 0.5f * (a + b) * e * p.gain; if (p.kind == 0) { p.ph = wrapF (p.ph + (46.0f + 130.0f * std::exp (-p.t * 30.0f)) * dt); d[0] += m; d[3] += 0.75f * std::sin (kTau * p.ph) * std::exp (-p.t * 9.0f) * in * p.gain; } else d[p.kind] += m; } else { y[0] += a * e * p.gain * std::min (1.0f, 1.0f - p.pan); y[1] += b * e * p.gain * std::min (1.0f, 1.0f + p.pan); }
             }
             const float kick = std::tanh (3.0f * drumF[0].lowpass (d[0])) * 0.55f + d[3], snare = std::tanh (2.5f * (drumF[1].highpass (d[1]) + 0.6f * drumF[3].bandpass (d[1]))) * 0.55f, hat = drumF[2].highpass (d[2]) * 1.9f; const float dm = v[drums] / 100.0f;

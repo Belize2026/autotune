@@ -323,6 +323,7 @@ static void general (const Entry& e)
 #include "Showcase2.h"
 #include "Showcase3.h"
 #include "Showcase4.h"
+#include "Showcase5.h"
 
 int main (int argc, char** argv)
 {
@@ -399,6 +400,7 @@ int main (int argc, char** argv)
         }
         return failures;
     }
+    if (only == "showcase5") { showcase5(); return 0; }
     if (only == "showcase4") { showcase4(); return 0; }
     if (only == "showcase3") { showcase3(); return 0; }
     int ran = 0;

@@ -46,7 +46,8 @@ public:
                 const double ago = (double) time - q.at; if (ago < 8 || ago > (double) mem[0].size - 8.0) { q.left = 0; continue; } const float e = clamp01 (std::min ((float) q.left, (float) (q.length - q.left)) / q.edge), w = 0.5f - 0.5f * std::cos (kPi * e), g = q.gain * w; y[0] += g * mem[0].read ((float) ago) * std::min (1.0f, 1.0f - q.pan); y[1] += g * mem[1].read ((float) ago) * std::min (1.0f, 1.0f + q.pan); q.at += q.rate;
                 if (--q.left == 0 && q.rounds > 0) { --q.rounds; q.at = q.start; q.left = q.length; q.gain *= 0.8f; }
             }
-            for (int c = 0; c < 2; ++c) y[c] = lid[c].lowpass (y[c]) * (always ? 1.0f : hush); float p, q; rm.process (y[0], y[1], 2.0f + 4.5f * far__, 0.85f, 0.3f, p, q); const float dry = 1.25f * (1.0f - 0.8f * far__), wet = 2.4f * far__; l[i] = softCeiling (l[i] + a * (y[0] * dry + p * wet)); r[i] = softCeiling (r[i] + a * (y[1] * dry + q * wet));
+            for (int c = 0; c < 2; ++c) y[c] = lid[c].lowpass (y[c]) * (always ? 1.0f : hush);
+            float p, q; rm.process (y[0], y[1], 2.0f + 4.5f * far__, 0.85f, 0.3f, p, q); const float dry = 1.25f * (1.0f - 0.8f * far__), wet = 2.4f * far__; l[i] = softCeiling (l[i] + a * (y[0] * dry + p * wet)); r[i] = softCeiling (r[i] + a * (y[1] * dry + q * wet));
         }
     }
     int thinking() const { int k = 0; for (auto& t : thought) k += t.left > 0; return k; }

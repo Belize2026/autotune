@@ -39,7 +39,10 @@ public:
     void process (float* l, float* r, int n, const float* v, const Transport&) override
     {
         const float at = line (v), sl = slope (v), up = glideFor (sr, 9.0), fast = glideFor (sr, 60.0), k = v[lift] / 100.0f, w = v[warm] / 100.0f, t = v[tuck] / 100.0f, down = glideFor (sr, 220.0 * std::pow (14.0, (double) k) * (0.5 + 0.12 * charge)), fill = glideFor (sr, 2500.0);
-        for (auto& f : side) f.set (sr, 20.0f * std::pow (15.0f, v[bottom] / 100.0f)); for (auto& f : lo) f.set (sr, 130.0f, 0.6f); for (auto& f : hi) f.set (sr, 5500.0f, 0.6f); const float lowUp = dbToGain (4.0f * t) - 1.0f, highDown = dbToGain (-7.0f * t) - 1.0f;
+        for (auto& f : side) f.set (sr, 20.0f * std::pow (15.0f, v[bottom] / 100.0f));
+        for (auto& f : lo) f.set (sr, 130.0f, 0.6f);
+        for (auto& f : hi) f.set (sr, 5500.0f, 0.6f);
+        const float lowUp = dbToGain (4.0f * t) - 1.0f, highDown = dbToGain (-7.0f * t) - 1.0f;
         for (int i = 0; i < n; ++i)
         {
             const float x[2] = { l[i], r[i] }; const float db = gainToDb (key.process (loudest (side[0].highpass (x[0]), side[1].highpass (x[1]))) + 1.0e-6f), want = squash (db, at, sl, 14.0f);

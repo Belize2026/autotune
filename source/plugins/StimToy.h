@@ -84,7 +84,9 @@ private:
             case 6: { const float d = 0.2f * h.len + 0.05f, x = std::min (1.0f, t / d), e = std::sin (kPi * std::pow (x, 0.6f)); end = d; h.f.set (sr, h.up * (280.0f + 900.0f * std::sin (kPi * std::pow (x, 1.4f))), 5.0f); h.g.set (sr, h.up * (700.0f + 1500.0f * x), 6.0f); const float wet = noise.next() * (noise.next01() < 0.25f + 0.3f * x ? 1.6f : 0.25f); o = e * (h.f.bandpass (wet) * 1.5f + h.g.bandpass (wet) * 0.7f * h.snap + h.body * 0.35f * sine (0, h.up * (95.0f + 60.0f * x))); break; }
             default: { if (h.count == 0) { tick (h, 1, 390, 0.035f * h.len); h.g.set (sr, h.up * 1700.0f, 0.8f); } end = 0.28f * h.len + 0.03f; const float c = std::exp (-t * 420.0f); o = h.tone * (0.95f * sine (0, h.up * 172.0f) * (0.45f + h.body) + 0.5f * sine (1, h.up * 415.0f) * h.tone + 0.25f * sine (2, h.up * 905.0f) * h.tone * h.tone) + h.g.bandpass (noise.next()) * c * 2.4f * h.snap; h.tone *= h.decay; break; }
         }
-        if (t > end - 0.004f) o *= clamp01 ((end - t) * 250.0f); if (t >= end) h.on = false; return o * 0.75f;
+        if (t > end - 0.004f) o *= clamp01 ((end - t) * 250.0f);
+        if (t >= end) h.on = false;
+        return o * 0.75f;
     }
     class Desk : public juce::Component, private juce::Timer
     {

@@ -15,7 +15,7 @@ public:
             "Happy Flap", "When something is so good that your hands have to fly. A fast, happy flutter that stays in time with your song.",
             {
                 { "amount", "How happy", "How strong the flutter is.", 0, 100, 65, "%" },
-                choice ("speed", "Speed", "How fast it flaps. Slow, for once, is not better.", { "1/8", "1/8 triplet", "1/16", "1/16 triplet", "1/32", "1/32 triplet" }, 3),
+                choice ("speed", "Speed", "How fast it flaps.", { "1/8", "1/8 triplet", "1/16", "1/16 triplet", "1/32", "1/32 triplet" }, 3),
                 { "side", "Two hands", "It flaps between left and right.", 0, 100, 55 },
                 { "bend", "Wiggle", "The notes wiggle too.", 0, 100, 25 },
                 { "bright", "Wind", "Each flap opens the top a little.", 0, 100, 35 },

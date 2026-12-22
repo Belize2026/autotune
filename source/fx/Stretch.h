@@ -16,7 +16,8 @@ public:
         if (first) { first = false; tap[0] = tap[1] = std::max (least, ago); at = 0; }
         if (at == 0) { tap[0] = tap[1]; tap[1] = match (l, std::max (least, ago), tap[0], least); }
         const float s = 0.5f - 0.5f * std::cos (kPi * (float) at / (float) half); outL = l.read ((float) tap[0]) * (1.0f - s) + l.read ((float) tap[1]) * s; outR = r.read ((float) tap[0]) * (1.0f - s) + r.read ((float) tap[1]) * s;
-        for (auto& t : tap) t = std::max (2.0, t + 1.0 - pitch); if (++at >= half) at = 0;
+        for (auto& t : tap) t = std::max (2.0, t + 1.0 - pitch);
+        if (++at >= half) at = 0;
     }
 private:
     double match (const Delay& d, double goal, double now, double least) const

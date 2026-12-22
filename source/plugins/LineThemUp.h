@@ -62,7 +62,10 @@ public:
                 last = k; const auto o = sorted ((int) v[order]); const int q = modTo (k, kPlaces); shown.store (o[(size_t) q], std::memory_order_relaxed); const int up = byKey && held >= 0 ? held - 60 - (int) v[key] : 0; line_ (at (o[(size_t) q]), up, 1.0f, mess * slot * 0.3f * dice ((juce::uint32) q, 31), mess, v, (juce::uint32) q);
                 if (v[second] > 0.5f) line_ (at (o[(size_t) ((q + 11) % kPlaces)]), up + 12, 0.55f * v[second] / 100.0f, slot * 0.02f + mess * slot * 0.3f * dice ((juce::uint32) q, 32), mess, v, (juce::uint32) q + 40);
             }
-            for (auto& w : wait) if (w.left >= 0 && --w.left < 0) begin (w); float y[2] {}; for (auto& z : voice) if (z.on) { const float s = sound (z) * z.gain; y[0] += s * std::min (1.0f, 1.0f - z.pan); y[1] += s * std::min (1.0f, 1.0f + z.pan); } l[i] = y[0]; r[i] = y[1];
+            for (auto& w : wait) if (w.left >= 0 && --w.left < 0) begin (w);
+            float y[2] {};
+            for (auto& z : voice) if (z.on) { const float s = sound (z) * z.gain; y[0] += s * std::min (1.0f, 1.0f - z.pan); y[1] += s * std::min (1.0f, 1.0f + z.pan); }
+            l[i] = y[0]; r[i] = y[1];
         }
         space.process (l, r, n, 0.5f * v[room] / 100.0f, v[room] / 100.0f, t);
     }
@@ -77,7 +80,8 @@ private:
     struct Voice { bool on = false; int kind = 0; float hz = 440, gain = 1, pan = 0, t = 0, fall = 0.2f, ph[3] {}; Filter f; }; struct Wait { int left = -1; Voice v; };
     void line_ (Toy toy, int up, float gain, float late, float mess, const float* v, juce::uint32 q)
     {
-        if (toy.kind < 0) return; static const int drop[] = { 0, 0, -12, -24 }; const int deg = (kSizes - 1 - toy.size); const bool minor = v[scale] > 0.5f; Voice z; z.on = true; z.kind = toy.kind; z.hz = noteToHz ((float) (60 + (int) v[key] + scaleStep (minor, deg) + up + drop[toy.kind]) + mess * 0.5f * (dice (q, 33) - 0.5f)); z.gain = gain * (1.0f - mess * 0.6f * dice (q, 34)); z.pan = (dice (q, 35) - 0.5f) * 0.6f; z.fall = (0.06f + 0.75f * std::pow (v[ring] / 100.0f, 1.6f)) * (toy.kind == 0 ? 1.0f : 0.7f);
+        if (toy.kind < 0) return;
+        static const int drop[] = { 0, 0, -12, -24 }; const int deg = (kSizes - 1 - toy.size); const bool minor = v[scale] > 0.5f; Voice z; z.on = true; z.kind = toy.kind; z.hz = noteToHz ((float) (60 + (int) v[key] + scaleStep (minor, deg) + up + drop[toy.kind]) + mess * 0.5f * (dice (q, 33) - 0.5f)); z.gain = gain * (1.0f - mess * 0.6f * dice (q, 34)); z.pan = (dice (q, 35) - 0.5f) * 0.6f; z.fall = (0.06f + 0.75f * std::pow (v[ring] / 100.0f, 1.6f)) * (toy.kind == 0 ? 1.0f : 0.7f);
         for (auto& w : wait) if (w.left < 0) { w.left = std::max (0, (int) late); w.v = z; return; }
     }
     void begin (const Wait& w) { auto* z = &voice[0]; for (auto& q : voice) { if (! q.on) { z = &q; break; } if (q.t > z->t) z = &q; } *z = w.v; }

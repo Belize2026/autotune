@@ -51,7 +51,9 @@ public:
     // Seconds that are left. It moves to the next part by itself.
     double look (double now, float workMin, float restMin)
     {
-        if (state == waiting) return workMin * 60.0; const int s = state == paused ? back : state.load(); const double left = (s == resting ? restMin : workMin) * 60.0 - spent (now); if (left > 0 || state == paused) return std::max (0.0, left);
+        if (state == waiting) return workMin * 60.0;
+        const int s = state == paused ? back : state.load(); const double left = (s == resting ? restMin : workMin) * 60.0 - spent (now);
+        if (left > 0 || state == paused) return std::max (0.0, left);
         if (s == working) { restNow (now); ++rounds; return restMin * 60.0; } start (now); return workMin * 60.0;
     }
     void ring (int kind) { bell = kind; bells.fetch_add (1); }
