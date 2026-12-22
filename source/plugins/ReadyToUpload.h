@@ -44,7 +44,7 @@ public:
     static const Info& info()
     {
         static const Info i {
-            "Ready To Upload", "Put this last on your master and play your whole song once. It checks everything and tells you if the song is ready.",
+            "Ready To Upload", "Put this at the end of your master and play your whole song once. It checks everything and tells you if the song is ready.",
             {
                 { "push", "Louder", "Pushes the whole song. Watch the list while you turn it.", 0, 12, 0, "dB" },
                 onOff ("safe", "Safe peaks", "Stops the song from going over -1 dB, so MP3 files do not crackle.", true),

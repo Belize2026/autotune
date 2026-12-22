@@ -413,7 +413,7 @@ They all work the same way:
 2. Turn the big knob to set how much you want.
 3. Click **Surprise me** for a random sound. Keep clicking until you like one.
 
-A good order for a vocal track is Click Fixer, Room Cleaner, Note Surgeon, MSG, Level Buddy, then any effects. A good order for the master track is Master Enhancer, then Mix Buddy, then Side By Side, then Ready To Upload, then Car Test last. You do not need all of them. Start with one and add another only if you need it.
+A good order for a vocal track is Click Fixer, Room Cleaner, Note Surgeon, MSG, Level Buddy, then any effects. A good order for the master track is Master Enhancer, then Mix Buddy, then Ready To Upload, then Side By Side, then Car Test last. You do not need all of them. Start with one and add another only if you need it.
 
 ## How to use the plugins that work a little differently
 
@@ -466,9 +466,9 @@ Good to know:
 
 **Song Map:** put it on the master track. Pick a plan, then move your song parts to fit the map. It starts at bar 1.
 
-**Side By Side:** put it on the master track and drop in a song you like. Your export is always your own song.
+**Side By Side:** put it on the master track, after Ready To Upload, and drop in a song you like. Your export is always your own song.
 
-**Ready To Upload:** put it last on the master track. Press play at the start and let the whole song play once. Teal is good, yellow means look, pink means fix.
+**Ready To Upload:** put it at the end of the master track, before Side By Side and Car Test. Press play at the start and let the whole song play once. Teal is good, yellow means look, pink means fix.
 
 **Hum to Synth, Beatbox Buddy and Pitch Mirror:** use headphones, so the microphone only hears you.
 
