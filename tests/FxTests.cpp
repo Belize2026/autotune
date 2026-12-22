@@ -22,10 +22,10 @@ static void check (bool ok, const juce::String& what)
 
 struct Head : juce::AudioPlayHead
 {
-    double bpm = 120.0, ppq = 0.0;
+    double bpm = 120.0, ppq = 0.0; bool playing = true;
     juce::Optional<PositionInfo> getPosition() const override
     {
-        PositionInfo p; p.setBpm (bpm); p.setPpqPosition (ppq); p.setIsPlaying (true);
+        PositionInfo p; p.setBpm (bpm); p.setPpqPosition (ppq); p.setIsPlaying (playing);
         p.setTimeSignature (juce::AudioPlayHead::TimeSignature { 4, 4 });
         return p;
     }
@@ -300,6 +300,7 @@ static void general (const Entry& e)
 
 #include "FxSpecific.h"
 #include "Showcase.h"
+#include "Showcase2.h"
 
 int main (int argc, char** argv)
 {
@@ -325,6 +326,7 @@ int main (int argc, char** argv)
     // FxTests <folder> stress <song>: only the busy part of the Sample Lab test, for thread checkers.
     if (only == "stress" && argc > 3) { for (auto& e : allPlugins()) if (juce::String (e.key) == "SampleLab") stress (e, juce::File::getCurrentWorkingDirectory().getChildFile (argv[3])); return failures; }
     if (only == "showcase") { showcase(); return 0; }
+    if (only == "showcase2") { showcase2(); return 0; }
     int ran = 0;
     for (auto& e : allPlugins())
     {

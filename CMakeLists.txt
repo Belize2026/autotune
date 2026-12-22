@@ -15,7 +15,7 @@ set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 # ------------------------------------------------------------------
 # JUCE (fetched at configure time, pinned for reproducible builds)
 # ------------------------------------------------------------------
-# Leave out code that a plugin does not use. With 28 plugins this saves a lot of space.
+# Leave out code that a plugin does not use. With this many plugins this saves a lot of space.
 if(APPLE)
     add_link_options("$<$<CONFIG:Release>:-Wl,-dead_strip,-x>")
 elseif(NOT MSVC)
@@ -325,14 +325,22 @@ msg_add_fx(SadPiano         "Sad Piano"         Mgpn synth Piano)
 target_link_libraries(SampleLab PRIVATE MsgLab)
 target_link_libraries(KeyBuddy PRIVATE MsgLab)
 target_link_libraries(LyricPad PRIVATE MsgWords)
+# Plugins that use other people's work carry the licences with them.
+foreach(plugin SampleLab KeyBuddy LyricPad)
+    foreach(kind VST3 AU)
+        if(TARGET ${plugin}_${kind})
+            add_custom_command(TARGET ${plugin}_${kind} POST_BUILD
+                COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_SOURCE_DIR}/licenses"
+                        "$<GENEX_EVAL:$<TARGET_PROPERTY:${plugin}_${kind},JUCE_PLUGIN_ARTEFACT_FILE>>/Contents/Resources/licenses")
+        endif()
+    endforeach()
+endforeach()
 # Sample Lab carries its models inside the plugin, next to the program itself.
 foreach(kind VST3 AU)
     if(TARGET SampleLab_${kind})
         add_custom_command(TARGET SampleLab_${kind} POST_BUILD
             COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_SOURCE_DIR}/assets/models"
-                    "$<GENEX_EVAL:$<TARGET_PROPERTY:SampleLab_${kind},JUCE_PLUGIN_ARTEFACT_FILE>>/Contents/Resources/models"
-            COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_SOURCE_DIR}/licenses"
-                    "$<GENEX_EVAL:$<TARGET_PROPERTY:SampleLab_${kind},JUCE_PLUGIN_ARTEFACT_FILE>>/Contents/Resources/licenses")
+                    "$<GENEX_EVAL:$<TARGET_PROPERTY:SampleLab_${kind},JUCE_PLUGIN_ARTEFACT_FILE>>/Contents/Resources/models")
     endif()
 endforeach()
 

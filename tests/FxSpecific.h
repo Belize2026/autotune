@@ -455,6 +455,8 @@ static void specific (const Entry& e)
         auto& a = dynamic_cast<AcidIdol&> (*r.proc.engine); r.set ("echo", 0); for (auto& s : a.steps) { s.note = -1; s.loud = false; s.slide = false; } a.steps[0].note = 0; a.steps[8].note = 12;
         const auto o = r.run (Buf (2, (int) (2 * SR))); check (rms (o, 0.02, 0.06) > -30.0 && rms (o, 0.3, 0.9) < -50.0 && rms (o, 1.02, 1.06) > -30.0, "plays only the steps you draw");
         check (a.midi (valuesOf (r.proc)).getTrack (0)->getNumEvents() == 5, "Drag MIDI has the same notes");
+        r.head.playing = false; check (rms (r.run (Buf (2, (int) SR)), 0.3) < -70.0, "silent when the DAW is stopped");
+        { juce::MidiBuffer m; m.addEvent (juce::MidiMessage::noteOn (1, 57, 0.9f), 0); check (rms (r.run (Buf (2, (int) SR), 480, SR, m), 0.02, 0.06) > -30.0, "holding a key plays the line when the DAW is stopped"); juce::MidiBuffer e; e.addEvent (juce::MidiMessage::noteOff (1, 57), 0); r.run (Buf (2, 4800), 480, SR, e); } r.head.playing = true;
         r.set ("scale", 3); r.run (Buf (2, 4800)); a.fill (99); bool ok = true; int count = 0; for (auto& s : a.steps) { ok = ok && (s.note == -1 || s.note == 0 || s.note == 12); count += s.note >= 0; } check (ok && count > 6, "New line keeps to the scale");
         juce::ValueTree t ("x"); a.save (t); AcidIdol b; b.load (t); bool same = true; for (size_t q = 0; q < 16; ++q) same = same && a.steps[q].note == b.steps[q].note && a.steps[q].slide == b.steps[q].slide; check (same, "your line is saved");
     }
@@ -624,6 +626,5 @@ static void specific (const Entry& e)
         for (int q = 0; q < 5; ++q) { r.set ("kind", (float) q); float worst = 0; for (int note : { 40, 52, 60, 72, 84 }) worst = std::max (worst, (float) std::abs (cents (play (note, 1.5, 1.8, 0.8f), noteToHz ((float) note), 0.1, 1.2))); check (worst < 6.0f, juce::String (e.info().params[1].choices[(size_t) q]) + " is in tune, " + juce::String (worst, 1) + " cents at most"); }
         r.set ("kind", 0); const auto o = play (60, 0.5, 2.0, 0.8f); check (rms (o, 1.2, 1.9) < -55.0, "notes stop when you let go"); r.set ("hold", 100); check (rms (play (60, 0.5, 2.0, 0.8f), 1.2, 1.9) > rms (o, 1.2, 1.9) + 20.0, "Ring lets them ring"); r.set ("hold", 0); check (rms (play (60, 1.0, 1.0, 1.0f), 0.1, 0.5) > rms (play (60, 1.0, 1.0, 0.3f), 0.1, 0.5) + 6.0, "harder keys are louder");
     }
-//NEXT
 }
 

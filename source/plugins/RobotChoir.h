@@ -95,6 +95,7 @@ public:
                 if (kind == 1) { a = pulseWave (phase[k], 0.5f, inc[k]); b = pulseWave (phase2[k], 0.42f, inc[k]); }
                 else if (kind == 2) { a = std::sin (kTau * phase[k]) + 0.7f * std::sin (kTau * 2.0f * phase[k]) + 0.5f * std::sin (kTau * 3.0f * phase[k]) + 0.4f * std::sin (kTau * 6.0f * phase[k]) + 0.3f * std::sin (kTau * 8.0f * phase[k]); b = a; }
                 else { a = sawWave (phase[k], inc[k]); b = sawWave (phase2[k], inc[k]); }
+                if (k == 4) { a *= 0.5f; b *= 0.5f; }      // the low note stays out of the way of the chord
                 const float p = (k == 0 || k == 4 ? 0.0f : k == 1 ? -0.8f : k == 2 ? 0.8f : 0.4f) * spread;
                 car[0] += lerp (0.5f * (a + b), a, spread) * std::min (1.0f, 1.0f - p) * 0.3f; car[1] += lerp (0.5f * (a + b), b, spread) * std::min (1.0f, 1.0f + p) * 0.3f;
             }

@@ -1,6 +1,6 @@
 # MSG by autism idol
 
-MSG is a pack of 28 plugins that takes you from an empty project to a finished song. Every control has a short description under it, so you never have to guess.
+MSG is a pack of 70 plugins that takes you from an empty project to a finished song. Every control has a short description under it, so you never have to guess.
 
 They all work on Mac (AU and VST3) and Windows (VST3). They also build on Linux.
 
@@ -13,6 +13,17 @@ They all work on Mac (AU and VST3) and Windows (VST3). They also build on Linux.
 | **MSG** | Autotune, EQ, a full vocal chain, effects and glitch. Goes on your vocal track. |
 | **MSG Doubler** | Makes a double of your vocal. |
 | **Room Cleaner** | Removes hiss, hum, room echo and harsh S sounds from a bedroom recording. Put it first. |
+| **Click Fixer** | Removes clicks, mouth sounds and P pops, and rebuilds parts that were recorded too loud. |
+| **Level Buddy** | Moves the volume for you, so every word is just as loud. |
+| **Ouch Remover** | Finds sharp sounds that hurt and softens only those. |
+| **Harmony Squad** | Up to four backing singers made from your voice, always in key. |
+| **Voice Swap** | Turns your voice into somebody else: smaller, bigger, whisper or monster. |
+| **Robot Choir** | A choir of robots sings chords with your words. |
+| **Scream Machine** | Makes talking or light shouting sound like a scream. |
+| **Last Word** | Echoes only the last word of each line. |
+| **Say Ah** | A mouth that makes any sound say vowels. |
+| **Pitch Mirror** | Shows the note you sing and how close you are. Good for practice. |
+| **Lyric Pad** | Write lyrics inside your project. It counts syllables and finds rhymes. |
 
 **Sampling and writing** (these are instruments, so add them to an instrument or MIDI track)
 
@@ -23,6 +34,26 @@ They all work on Mac (AU and VST3) and Windows (VST3). They also build on Linux.
 | **Idol Synth** | A hyperpop synth: big saws, bells, plucks, basses, choir and game sounds. |
 | **Drum Lab** | A drum machine with 12 beats and 6 kits you can change. |
 | **Drop Maker** | Risers, impacts, sirens, sweeps and snare builds. |
+| **Pad Lab** | Drop your own sounds on 16 pads and play them. |
+| **Speed Shop** | Drop in a whole song and save a slowed, sped up or nightcore version. |
+| **Chord Buddy** | One key plays a whole chord that fits your song. |
+| **Break Machine** | Classic breakbeats that cut themselves up, from jungle to breakcore. |
+| **808 Idol** | A huge 808 bass you can play in tune, with slides. |
+| **Acid Idol** | A squelchy acid bass that writes its own line. |
+| **Rave Box** | Donk, hoover, rave piano, organ bass, hard stab and more. |
+| **Scene Guitar** | A loud guitar you play with one finger. |
+| **Fake Singer** | A made up voice that sings small words. |
+| **Toy Box** | Music box, toy piano, kalimba, steel drum and other small instruments. |
+| **Rubber Toys** | Bubbles, bent metal, balloons and slime. |
+| **Game Sounds** | Coins, jumps, lasers and level ups. |
+| **Sad Piano** | Felt, grand, old, rave and electric pianos. |
+
+These two go on an audio track, and you sing or beatbox into them:
+
+| Plugin | What it does |
+| --- | --- |
+| **Hum to Synth** | Hum a tune and a synth plays it. |
+| **Beatbox Buddy** | Beatbox and it plays real drums. |
 
 **Effects**
 
@@ -42,6 +73,16 @@ They all work on Mac (AU and VST3) and Windows (VST3). They also build on Linux.
 | **Echo Idol** | An echo where each repeat can climb up or fall down in pitch. |
 | **Chord Ghost** | Makes drums, noise or talking ring in a chord. |
 | **Dizzy** | Phasers, flangers and sweeps that seem to rise for ever. |
+| **Hot Sauce** | Eight flavours of distortion, with separate heat for low, middle and high. |
+| **Scene Amp** | A guitar amp for real guitars, basses and synths. |
+| **Build Up** | One knob that builds up to a drop. It can also do it by itself. |
+| **Slice Shuffle** | Cuts the sound into 16 slices and plays them in a new order. |
+| **Freeze Frame** | Holds one moment of sound for ever. |
+| **Scratch It** | A DJ scratches your song. You can grab the record. |
+| **Loop Pedal** | Record a loop and add layers on top. |
+| **Alien Radio** | Metallic, broken alien voices and rising sweeps. |
+| **Spin Me** | Moves the sound around your head. Use headphones. |
+| **Where Am I** | Puts the sound in a real place, such as a club bathroom, a car or under water. |
 
 **Mixing and mastering**
 
@@ -53,6 +94,12 @@ They all work on Mac (AU and VST3) and Windows (VST3). They also build on Linux.
 | **Maxxer** | Makes everything loud and shiny, even the quiet details. |
 | **Master Enhancer** | Auto EQ, stem tools, linking and loudness. Goes last on your master track. |
 | **Mix Buddy** | Listens to your song and tells you what to fix in plain words. |
+| **Easy EQ** | An EQ with normal words, such as Boom, Mud and Air. |
+| **Easy Squeeze** | A compressor that is easy to understand. |
+| **Make Room** | The music steps back a little when you sing. |
+| **Vibe Match** | Moves the balance of your song towards a song you like. |
+| **Car Test** | Plays your mix as if it was on a phone, in a car or in a club. |
+| **Key Buddy** | Tells you the key, the speed, and the notes and chords that fit. |
 
 Master Enhancer used to be called MSG Master. Old projects that use MSG Master open with Master Enhancer.
 
@@ -74,7 +121,7 @@ Each installer puts in the whole pack.
 3. Follow the steps. It asks for your password. It installs:
    - the `.component` files (AU, what Logic uses) into `/Library/Audio/Plug-Ins/Components`
    - the `.vst3` files into `/Library/Audio/Plug-Ins/VST3`
-4. Open your DAW. In Logic, find the effects under **Audio FX, Audio Units, AutismIdol**. Find the instruments (Sample Lab, Hook Machine, Idol Synth, Drum Lab and Drop Maker) in the **Instrument** slot of a software instrument track. If they do not show up, go to Logic Pro, Settings, Plug-in Manager, click **Reset & Rescan Selection**, then restart Logic.
+4. Open your DAW. In Logic, find the effects under **Audio FX, Audio Units, AutismIdol**. Find the instruments (Sample Lab, Hook Machine, Idol Synth, 808 Idol and the others in the "Sampling and writing" list) in the **Instrument** slot of a software instrument track. If they do not show up, go to Logic Pro, Settings, Plug-in Manager, click **Reset & Rescan Selection**, then restart Logic.
 
 ### Windows
 
@@ -341,13 +388,35 @@ They all work the same way:
 2. Turn the big knob to set how much you want.
 3. Click **Surprise me** for a random sound. Keep clicking until you like one.
 
-A good order for a vocal track is Room Cleaner, then MSG, then any effects. A good order for the master track is Master Enhancer, then Mix Buddy last.
+A good order for a vocal track is Click Fixer, Room Cleaner, MSG, Level Buddy, then any effects. A good order for the master track is Master Enhancer, then Mix Buddy, then Car Test last. You do not need all of them. Start with one and add another only if you need it.
+
+## How to use the plugins that work a little differently
+
+**Pad Lab:** drop sounds onto the pads, or drop one long sound and click **Cut into 16**. Play the pads from C1 up, or click them.
+
+**Speed Shop:** drop in a song, pick a preset, click **Play** to hear it, then click **Make my version**. When it is ready, drag it into your DAW, or click the same button to save it.
+
+**Make Room:** put one copy on the vocal and one on the music. Pick the preset **I Am The Vocal** on the vocal copy. Turn the big knob on the music copy. Both must use the same team.
+
+**Loop Pedal:** press play in your DAW, click **Record** and play something. When the loop is full it plays by itself. Click **Add layers** to put more on top.
+
+**Build Up:** by itself it builds before every new section. To choose the moment yourself, set **How** to **By hand** and automate the big knob.
+
+**Vibe Match:** put it on the master track. Drop in a finished song you like, then play your own song. If you have no song to drop in, pick a style.
+
+**Car Test:** it changes what you hear, so it turns itself off when you export. Leave **Off when exporting** on.
+
+**Hum to Synth, Beatbox Buddy and Pitch Mirror:** use headphones, so the microphone only hears you.
+
+**Lyric Pad:** put it on any track. Your lyrics are saved inside your DAW project. It does not change the sound.
+
+**Fake Singer, Acid Idol and Break Machine:** Fake Singer needs notes. The other two play by themselves when you press play in your DAW.
 
 ## Good to know
 
 - MSG delays the sound by about 33 ms so the autotune has time to listen. MSG Doubler delays it by about 52 ms. Your DAW fixes this for you automatically.
 - Formant shift can add a tiny wobble in timing. That is normal.
-- Room Cleaner and Nightcore Machine also delay the sound a little. Your DAW fixes that too. Turn them off while you record.
+- Some others, such as Room Cleaner, Ouch Remover and Nightcore Machine, also delay the sound a little. Your DAW fixes that too. Turn them off while you record.
 - The installers are not signed, which is why your computer warns you. They are safe to open.
 
 ## Manual install (no installer)
@@ -401,7 +470,7 @@ There are three test programs.
 - `HardTuneDspTests` checks the autotune engine on its own (pitch detection, snapping to the key, and pitch shifting).
 - `MSGTests` runs every preset of MSG, MSG Doubler, Master Enhancer and Bass Enhancer on a made-up voice, song and 808. It checks for clipping, broken numbers, timing, autotune accuracy, key and scale, transpose, retune speed, the EQ, tone match, every glitch type, glitch automation, chop timing, every More FX effect, the Doubler and its recording, the Auto EQ, the quick setup, every stem tool, sidechain ducking, Link (genre follow, linked Make room and Balance my stems), the ceiling, the loudness meter, every Bass Enhancer control, its note display, kick duck and pump, and saving settings. It also writes WAV files to listen to and pictures of every window and tab.
 
-- `FxTests` does the same for the other 24 plugins. For each one it checks every preset, that every control changes the sound, saving, 44.1 to 192 kHz, and that it does what it says. For Sample Lab it also checks finding the speed and key, splitting, stretching, and copying a melody.
+- `FxTests` does the same for the other 66 plugins. For each one it checks every preset, that every control changes the sound, saving, 44.1 to 192 kHz, and that it does what it says. For Sample Lab it also checks finding the speed and key, splitting, stretching, and copying a melody.
 
 ```sh
 cmake -B build -DCMAKE_BUILD_TYPE=Release -DMSG_BUILD_TESTS=ON
@@ -427,17 +496,18 @@ On Linux without a screen, run the last line with `xvfb-run -a` in front.
 | `source/msg/Theme.h` | The look: colours, knobs, cards, the top bar and the tabs. |
 | `source/vocal/` | The MSG vocal plugin: settings, presets, sound and window. |
 | `source/doubler/` | MSG Doubler: settings, presets, sound, recording and window. |
-| `source/fx/` | The shared base for the 24 smaller plugins: controls, presets, window, filters, delays and pitch tools. |
-| `source/plugins/` | The 24 smaller plugins, one file each. |
+| `source/fx/` | The shared base for the 66 smaller plugins: controls, presets, window, filters, delays and pitch tools. |
+| `source/plugins/` | The 66 smaller plugins, one file each. |
 | `source/lab/` | Sample Lab's stem splitter, melody finder, speed and key finder, and time stretch. |
 | `assets/models/` | The trained models for Sample Lab. `tools/export_models.py` made them. |
-| `licenses/` | Licences for other people's work inside Sample Lab. |
+| `assets/words/` | The word list for Lyric Pad. `tools/make_words.py` made it. |
+| `licenses/` | Licences for other people's work inside Sample Lab, Key Buddy and Lyric Pad. |
 | `source/msg/VoxFx.h` | The More FX effects: vocoder, sub voice, ring mod, megaphone, whisper, flanger and the filter sweep. |
 | `source/master/` | Master Enhancer: genres, track types, stem tools, quick setup, sound and window. |
 | `source/bass/` | Bass Enhancer: settings, presets, bass tools, sound and window. |
 | `source/master/Link.h` | How the Master Enhancers talk to each other. |
 | `tests/DspTests.cpp` | Autotune engine tests. |
 | `tests/MsgTests.cpp` | Full tests for MSG, MSG Doubler, Master Enhancer and Bass Enhancer. |
-| `tests/FxTests.cpp`, `FxSpecific.h` | Tests for the other 24. |
-| `tests/Showcase.h` | Makes a short demo song using only the new plugins (`FxTests renders showcase`). |
+| `tests/FxTests.cpp`, `FxSpecific.h` | Tests for the other 66. |
+| `tests/Showcase.h`, `Showcase2.h` | Make two short demo songs using only these plugins (`FxTests renders showcase` and `showcase2`). |
 | `installer/` | The Mac and Windows installer files. |

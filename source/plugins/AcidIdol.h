@@ -25,7 +25,7 @@ public:
                 { "slide", "Slide", "How slow the sliding steps are.", 5, 200, 60, "ms", {}, 1 },
                 { "dirt", "Dirt", "Acid needs distortion.", 0, 100, 30, "", {}, 1 },
                 { "echo", "Echo", "A bouncing echo in time with your song.", 0, 100, 20, "", {}, 1 },
-                choice ("play", "Play", "When the line plays.", { "With my DAW", "All the time", "While I hold a key", "Only my own notes" }, 0),
+                choice ("play", "Play", "When the line plays. When your DAW is stopped, hold a key to try it.", { "With my DAW", "All the time", "While I hold a key", "Only my own notes" }, 0),
                 choice ("key", "Key", "The key of your song.", keyNames(), 9),
                 choice ("scale", "Scale", "The notes New line picks from.", { "Minor", "Dark", "Major", "Two notes" }, 0),
                 choice ("speed", "Speed", "How fast the steps go.", { "1/8", "1/16", "1/32" }, 1),
@@ -69,16 +69,17 @@ public:
     void process (float* l, float* r, int n, const float* v, const Transport& t) override
     {
         bpm.store (t.bpm, std::memory_order_relaxed); scaleNow = (int) v[scale];
-        const int mode = (int) v[play]; ownNotes = mode == 3; const bool run = mode == 1 || (mode == 0 && t.playing) || (mode == 2 && keyHeld >= 0);
+        // When the DAW is stopped, holding a key plays the line so you can try it.
+        const int mode = (int) v[play]; ownNotes = mode == 3; const bool byKey = mode == 2 || (mode == 0 && ! t.playing), run = mode == 1 || (byKey ? keyHeld >= 0 : mode == 0);
         static const double lens[] = { 0.5, 0.25, 0.125 }; const double len = lens[(int) v[speed]];
         if (! run && ! ownNotes) { last = -1; gate = std::min (gate, 1); shown = -1; }
-        const float base = 24.0f + v[key] + (v[key] < 4.5f ? 12.0f : 0.0f) + (mode == 2 && keyHeld >= 0 ? (float) (((keyHeld - (int) v[key]) % 12 + 12) % 12) : 0.0f);
+        const float base = 24.0f + v[key] + (v[key] < 4.5f ? 12.0f : 0.0f) + (byKey && keyHeld >= 0 ? (float) (((keyHeld - (int) v[key]) % 12 + 12) % 12) : 0.0f);
         const float dt = 1.0f / (float) sr, glide = glideFor (sr, v[slideTime] * 0.4), res = std::pow (v[bite] / 100.0f, 0.7f) * 3.9f, acc = v[accent] / 100.0f;
         for (int i = 0; i < n; ++i)
         {
             if (run)
             {
-                const double pos = (mode == 2 ? heldAt : t.ppq + t.beatsPerSample * i) / len, pair = std::floor (pos * 0.5) * 2.0, in = pos - pair, mid = 1.0 + 0.34 * v[swing] / 100.0; heldAt += t.beatsPerSample;
+                const double pos = (byKey ? heldAt : t.ppq + t.beatsPerSample * i) / len, pair = std::floor (pos * 0.5) * 2.0, in = pos - pair, mid = 1.0 + 0.34 * v[swing] / 100.0; heldAt += t.beatsPerSample;
                 const auto now = (juce::int64) pair + (in >= mid ? 1 : 0);
                 if (now != last) { last = now; next ((int) (((now % kSteps) + kSteps) % kSteps), base, (int) (len / t.beatsPerSample)); }
             }
@@ -97,8 +98,8 @@ public:
             l[i] = r[i] = y;
         }
         hp.set (sr, 110.0f);
-        const float d = v[dirt] / 100.0f, drive = 1.0f + d * d * 26.0f, trim = 0.95f / std::pow (drive, 0.55f), e = v[echo] / 100.0f, gap = (float) std::min (1.5 * sr, 0.75 / t.beatsPerSample);
-        os.process (l, r, n, [=] (float s, int) { return std::tanh (s * drive + 0.1f * d) * trim; });
+        const float d = v[dirt] / 100.0f, rest = std::tanh (0.1f * d), drive = 1.0f + d * d * 26.0f, trim = 0.95f / std::pow (drive, 0.55f), e = v[echo] / 100.0f, gap = (float) std::min (1.5 * sr, 0.75 / t.beatsPerSample);
+        os.process (l, r, n, [=] (float s, int) { return (std::tanh (s * drive + 0.1f * d) - rest) * trim; });
         for (int i = 0; i < n; ++i)
         {
             const float x = dc[0].process (l[i]), a = echoes[0].read (gap), b = echoes[1].read (gap);

@@ -107,7 +107,7 @@ jobs:
           killall -9 AudioComponentRegistrar 2>/dev/null || true
           sleep 5
           bad=0
-          for id in "aumu Mgsl" "aumu Mgis" "aumu Mgdl" "aumu Mgdm" "aumu Mghm" "aufx Mgnc" "aufx Mgdv" "aufx Mgmb" "aufx Mgtw"; do
+          for id in "aumu Mgsl" "aumu Mgis" "aumu Mgdl" "aumu Mgdm" "aumu Mghm" "aufx Mgnc" "aufx Mgdv" "aufx Mgmb" "aufx Mgtw" "aumu Mgpl" "aumu Mg88" "aumu Mgfs" "aumu Mgpn" "aumu Mgsp" "aufx Mghs" "aufx Mgmr" "aufx Mglp" "aufx Mgly"; do
             if auval -v $id Blze > auval.txt 2>&1; then echo "ok $id"; else echo "FAILED $id"; tail -30 auval.txt; bad=1; fi
           done
           exit $bad
@@ -160,6 +160,7 @@ jobs:
             find "$dir" -path "*Sample Lab*" -name "*.msgw" | tee models.txt
             [ "$(( $(wc -l < models.txt) % 5 ))" -eq 0 ] && [ -s models.txt ]
             find "$dir" -path "*Sample Lab*" -name "Spleeter-MIT.txt" | grep -q .
+            find "$dir" -path "*Lyric Pad*" -name "CMUdict-BSD.txt" | grep -q .
             du -sh "$dir"
           done
           if [ "$RUNNER_OS" = "macOS" ]; then for b in stage/VST3/*.vst3 stage/AU/*.component; do codesign --verify --deep --strict "$b"; done; fi
@@ -259,7 +260,7 @@ jobs:
           body: |
             ## What you get
 
-            The whole MSG pack: 28 plugins for vocals, sampling, writing, drums, effects, mixing and mastering.
+            The whole MSG pack: 70 plugins for vocals, sampling, writing, instruments, drums, effects, mixing and mastering.
             The README has a short guide to every one.
 
             ## Installing
