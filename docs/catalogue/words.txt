@@ -1,0 +1,786 @@
+@Note Surgeon
+w: Your vocal is on the table and you are holding the scalpel. It turns every word into a shape you can drag, so you can fix the tune, the timing or the size of one single word.
+1: Put it before MSG. Click *Listen to my track*, play the whole vocal, then stop.
+2: Drag a word up or down to change the note. Drag it sideways to change the timing.
+3: Pick *Hyper Robot* and turn up *Fix* until it sounds expensive.
+t: Click *New tune* and it writes a new melody for your words. Double click a note to undo the surgery.
+@Room Cleaner
+w: Makes a bedroom sound like a studio. It takes out hiss, fans, buzz and the sound of your four walls. It does not wash your clothes. Sorry.
+1: Put it first on your vocal, before autotune and everything else.
+2: Pick *Bedroom Vocal*. Turn *Clean* up until the room goes quiet.
+3: Hear a buzz? Set *Hum* to 50 Hz in the UK and Europe, or 60 Hz in America.
+t: Turn on *Hear removed* to listen to the rubbish. If you can hear your words in there, you cleaned too hard.
+@Click Fixer
+w: First aid for a hurt recording. It takes out clicks, sticky mouth noises and P pops, and it redraws the parts that were recorded too loud.
+1: Put it at the very top of your vocal track.
+2: Pick what went wrong: *Mouth Noises*, *Recorded Too Loud* or *No Pop Shield*.
+3: Turn *Fix clicks* up slowly. Stop when the clicks stop.
+t: Everything is broken? There is a preset called *Rescue Everything*. We have all been there.
+@Level Buddy
+w: A tiny friend with a hand on your volume knob. Quiet words go up, loud words go down, and nobody has to draw automation until 4 in the morning.
+1: Put it on your vocal after the cleaning plugins.
+2: Pick *Singing*, *Rap* or *Talking*.
+3: Turn up *Even out* until every word is easy to hear.
+t: Set *Ignore below* so it leaves your breaths alone. Nobody needs a loud breath.
+@Ouch Remover
+w: It hunts down the sounds that hurt your ears and softens only those. The rest of your sound does not even notice.
+1: Put it on anything sharp: vocals, cymbals or a screaming synth.
+2: Pick *Autotune Fizz* if your robot voice got spicy.
+3: Turn up *Soften* until your shoulders drop.
+t: *Hear the ouch* plays only the bad bits, so you can check it caught the right thing. Turn it off after.
+@Harmony Squad
+w: Up to four backing singers, all of them made of you, and they never sing the wrong note. No snacks needed.
+1: Put it on one lead vocal and set *Key* and *Scale* to match your song.
+2: Pick *Two Friends* for a small group or *Hyperpop Stack* for a big one.
+3: Turn up *Squad* until your friends arrive.
+t: *Loose* makes them come in at slightly different times, like real humans who can not count.
+@Voice Swap
+w: Become somebody else without the paperwork. Tiny cartoon, bored giant, scary movie trailer. Great for skits, ad libs and features with yourself.
+1: Put it on a spoken line or an ad lib.
+2: Pick *Cartoon*, *Giant* or *Demon*.
+3: Use *Pitch* for the note and *Body size* for the size of the person.
+t: Turn up *Whisper* and you are a ghost. Turn up *Growl* and you are the thing the ghost is scared of.
+@Robot Choir
+w: You talk, a choir of robots sings chords with your words. They have practised. You did not have to.
+1: Put it on your voice, or on drums if you are feeling brave.
+2: Set the *Key*, then pick a chord loop in *Chords*.
+3: Turn up *Robot* until you hear more machine than human.
+t: Set *Chords* to *Follow my voice* and the robots stick to whatever you sing.
+@Scream Machine
+w: All of the scream and none of the sore throat. Talk or shout a little and it comes out like a breakdown at a scene show in 2007.
+1: Record short, loud words. Put this on them.
+2: Pick a scream: *Scene Kid*, *Breakdown* or *Squeal*.
+3: Turn up *Rage*. Say sorry to your neighbours.
+t: Bring back some *Real voice* if people can not hear the words. It hits harder when they know what you are angry about.
+@Last Word
+w: It waits for you to finish a line, then throws your last word into space. That trick is on every big song, and here nobody has to draw it in.
+1: Put it on your lead vocal.
+2: Pick *Classic Throw*, then turn up *Throw*.
+3: Too much? Set *How often* to *Every 2nd line*.
+t: Set *Climb* so each echo goes up a few notes. Your last word gets the last word, forever.
+@Ezempic
+w: For voices that take up too much of the sofa. It finds the thick part by itself, slims it, and tucks in the sides. You still sound like you.
+1: Put it on your vocal and press play. It finds the heavy part on its own.
+2: Turn up *Dose* until the voice fits in the song. 60 is a normal dose.
+3: Went too skinny? Turn up *Keep some weight*.
+t: Using it with MSG? Pick *Before The Autotune* here, then turn up *Ezempic boost* in MSG. They work as a team.
+@Say Ah
+w: It gives any sound a mouth. Synths say yeah, basses say wow, and your drums say something we can not print.
+1: Put it on a synth, a bass or a loop.
+2: Pick a word in *It says*.
+3: Turn up *Talk* until it starts a conversation.
+t: *Mouth size* goes from giant to mouse. A mouse that says yeah is a whole song.
+@Pitch Mirror
+w: A mirror for your singing. It shows the note you hit and how close you were. It never judges and it never sighs.
+1: Put on headphones and put this on your vocal track.
+2: Set your *Key*, then just sing.
+3: Turn up *Guide* to hear the right note quietly in your ear.
+t: When the line turns teal, you nailed it. Turn *Guide* back to 0 before you record.
+@Lyric Pad
+w: Write your words inside your project, so they are not lost in 47 phone notes. It counts syllables, finds rhymes and shows the line to sing.
+1: Put it on any track. It does not change your sound.
+2: Type your lyrics. Look at the numbers to see if the lines match.
+3: Pick *Flow Practice* and rap along to the click.
+t: Set *Lyrics start at* to the bar where you come in. The yellow line then follows your song.
+@Hype Crew
+w: You shout once. A whole crew shouts it back. Every person has their own size, timing and place in the room.
+1: Record one loud line. Put this on it.
+2: Pick *Gang Vocals* or *Rave Crowd*.
+3: Turn up *Crew*, then add *People*.
+t: *Messy* is how badly they shout together. Real crews are messy. Turn it up.
+@Voice Crack
+w: The jumpy little flips you hear all over hyperpop. Your voice leaps, yodels and falls down the stairs, on purpose this time.
+1: Put it on a lead vocal.
+2: Pick *Hyper Flip* for fast jumps or *Emo Yodel* for feelings.
+3: Turn up *How often* to pick how many words crack.
+t: Turn up *Keep me too* to hear your normal voice under the jumps. Now there are two of you and only one is okay.
+@Breathe In
+w: A ghost of every word swells up before you sing it, like the song takes a breath first. Spooky and very expensive sounding.
+1: Use it on a finished recording. It needs to peek one second ahead, so not while you record.
+2: Pick *Ghost Intro* and turn up *Ghost*.
+3: Set *Length* for a quick gasp or a long creepy rise.
+t: Put it on a snare and pick *Snare Suck*. Yes, that is the real name.
+@Oops
+w: You sang the best take of your life and forgot to press record. It is fine. This one never stopped listening.
+1: Leave it on your vocal track all the time.
+2: Something good happened? Drag *Last 4 bars* into your song.
+3: Quiet take? *Make it loud* turns it up when you drag it out.
+t: It keeps the last 2 minutes and forgets everything when you close the project. Drag it out first.
+@Hook Machine
+w: It writes hooks. Melody, chords and bass that already get along. You press a button and act like it was you all along.
+1: Add it to an instrument track. Pick *Key*, *Scale* and *Mood*.
+2: Press play and click *New idea* until you love one.
+3: Use *Drag MIDI* to put the notes in your song.
+t: Love the chords but not the tune? *New melody* keeps the chords. *Go back* saves you when you click too fast.
+@Sample Lab
+w: Drop in any song and it comes apart like toy bricks: vocals, drums, bass and the rest. Then you chop it, flip it and play it on your keys.
+1: Add it to an instrument track. Drop a song on the big box, or click *Try a demo*.
+2: Wait for the split. A normal song takes 10 to 40 seconds.
+3: Click a chop, or play from C1 up. *Match speed* and *Match key* make it fit your song.
+t: Click a stem, then *Find melody*. It writes down the tune as notes you can drag out. Check it, because it gets some wrong. Someone else's song? Get permission before you release it.
+@Idol Synth
+w: A synth that grew up on hyperpop. Big shiny saws, phone bells, growls and a toy piano that knows too much.
+1: Add it to an instrument track and play some keys.
+2: Pick *Hyperpop Saws* or *Sugar Lead*.
+3: Turn *Bright* up slowly into your chorus.
+t: Turn on *Arp* and hold one chord. You now have a whole song and one tired finger.
+@Drum Lab
+w: A drum machine with beats ready to go. Press play and it is already hyper. Click the boxes to make it yours.
+1: Add it to an instrument track. Pick a *Beat* and a *Kit*, then press play.
+2: Click boxes to change it. One click is loud, two is soft, three is gone.
+3: *Drag MIDI* or *Drag audio* into your song.
+t: *Change it up* swaps a few hits and keeps the beat. Play keys from C3 up for an 808 in tune.
+@Drop Maker
+w: All the noises that say something big is coming. Risers, booms, sirens and one sound called Pew Pew.
+1: Add it to an instrument track and pick *Big Riser*.
+2: Click a key to hear it. Turn up *Epic*.
+3: Or set *When* to *Into every 8 bars* and it plays by itself.
+t: Risers always end exactly on the first beat of the new part. You do not have to count. Ever.
+@Pad Lab
+w: Sixteen pads that want to be hit. Drop your own sounds on them: a door, a dog, your mum on the phone. Now it is a kit.
+1: Add it to an instrument track. It starts with a kit, so hit something.
+2: Drop your own sounds on the pads.
+3: Got one long sound? Click *Cut into 16* and it fills every pad.
+t: The keys start at C1. Pick *Dusty Crate* to make new sounds feel old and loved.
+@Speed Shop
+w: Your song in slowed and reverb, sped up, or full nightcore. All the versions the internet will make anyway, but you got there first.
+1: Drop in a whole song and pick *Slowed And Reverb*, *Sped Up* or *Nightcore*.
+2: Click *Play* to hear it.
+3: Click *Make my version*. When it is ready, drag it out or save it.
+t: *Keep the pitch* off sounds like a tape. On keeps the notes the same, so nobody turns into a chipmunk.
+@Chord Buddy
+w: One finger, whole chords, no theory. It only gives you chords that fit your key, so you can not pick a wrong one.
+1: Set your *Key* and *Mood*.
+2: Click a pad, or play the white keys.
+3: Follow the yellow pads. They are good next chords.
+t: Hold one chord and change *Rhythm*. It does the bouncing so your hand can rest.
+@Break Machine
+w: Old school drum breaks that chop themselves up. For breakcore, jungle and days when a normal beat is too calm.
+1: Add it to an instrument track and press play.
+2: Pick *Breakcore* or *Jungle 1994*.
+3: Turn up *Chaos*. Keep going. A bit more.
+t: Every break is made here, so there is nothing to clear. *Rising rolls* makes the repeats climb like a laser.
+@808 Idol
+w: One enormous 808 that stays in tune. Overlap two notes and it slides between them like it owns the place.
+1: Play low notes on an instrument track.
+2: Pick *Trap King* or *Hyperpop Blast*.
+3: Turn up *Length*, then add *Dirt* until the room agrees.
+t: *Phone sound* adds higher notes, so people still hear the bass on a tiny speaker.
+@Acid Idol
+w: A squelchy little acid bass that writes its own lines. Turn one knob slowly and you are in a field at sunrise.
+1: Add it to an instrument track and press play.
+2: Pick *Classic Acid* and set your *Key*.
+3: Turn *Squelch* very slowly. That is the whole job.
+t: Record the movement of *Squelch* in your DAW. People have built careers on that one knob.
+@Rave Box
+w: The famous rave sounds, all living in one box. Donk, hoover, piano, organ bass. They do not sleep.
+1: Play some keys on an instrument track.
+2: Pick *Piano Anthem*, *Hoover Time* or *Put A Donk On It*.
+3: Turn up *Bright* until you see lasers.
+t: Set *One key plays* to a chord. One finger is enough for a rave.
+@Scene Guitar
+w: A loud guitar for people who do not play guitar. One key is a whole power chord. Your fringe grows two inches.
+1: Play low keys. Press softly for the short, chuggy sound.
+2: Pick *Scene Kid Chords* or *Breakdown Chug*.
+3: Turn up *Gain* until it hurts in a nice way.
+t: *Two guitars* puts one on each side. That is the trick on every big scene record.
+@Fake Singer
+w: A singer who does not exist and never shows up late. It sings tiny words like oh, na and hey, for instant vocal chops.
+1: Play some notes on an instrument track.
+2: Pick *Pop Chops* or *Tiny Idol*.
+3: Slide *Voice size* from big and deep to tiny and cute.
+t: Turn up *Chop* and it sounds cut from a real song. It is not, so there is nothing to clear.
+@Toy Box
+w: Small sweet toys to put on top of very hard drums. Music box, kalimba, steel drum and a toy piano with one sad battery.
+1: Play some high notes.
+2: Pick *Music Box* or *Fairy Bells*.
+3: Turn up *Shine* to make it sparkle.
+t: Turn up *Low battery* and every note sinks like the toy is dying. Beautiful. Terrible. Use it in the outro.
+@Rubber Toys
+w: Bubbles, bent metal, balloons and slime. Sounds you did not know you needed until you squeezed one.
+1: Play any key. Every key is a different note.
+2: Pick what you are hitting in *Thing*.
+3: Turn up *Squish* to go from hard and dry to soft and wet.
+t: Swap one snare for *Bubble Pop*. It is now a hyperpop song. We do not make the rules.
+@Game Sounds
+w: Coins, jumps, lasers and boss deaths. Sprinkle them over a beat and everyone gets one extra life.
+1: Pick a type in *Sound* and press a key.
+2: Click *New sound* until one makes you grin.
+3: Drag it into your song.
+t: Put *Got A Coin* right after your best line. That is called rewarding the listener.
+@Sad Piano
+w: A close, soft piano for crying in key. Turn one knob the other way and it is ready for a rave.
+1: Play slow chords on an instrument track.
+2: Pick *Crying In My Room*.
+3: Turn up *Sad*. Low is hopeful, high is not okay.
+t: *Close microphone* lets you hear the keys and the felt. It sounds like the piano is sitting next to you.
+@Robot Popstar
+w: You type the words, you play the notes, a robot sings them. It never gets tired and it has no opinions about the chorus.
+1: Type your words in the box.
+2: Play a melody. Every note sings the next piece of a word.
+3: Pick *Chrome Idol* or *Tiny Idol*.
+t: Did it say a word wrong? Spell it how it sounds. *Say my words* lets you check without playing.
+@Flip It
+w: Give it an old loop. It cuts it up and hands you back a new one. Do not like it? Flip it again.
+1: Drop in a loop or a song.
+2: Press play, then click *Flip* until you love it.
+3: *Crazy* goes from polite to unwell.
+t: *Catchy* makes it come back to the same piece, so your brain gets a hook. Not your loop? Get permission before you release it.
+@Anything Keys
+w: Play the piano with a door. Or a cat, or your own voice saying no. Drop in one sound and it is an instrument.
+1: Drop one sound on the picture, or double click to pick one.
+2: Play the keys. It finds the note and puts it in tune.
+3: Drag across the picture to use only the good part.
+t: Pick *Dream Pad* and one short noise becomes a whole sky.
+@Stardust
+w: It grinds any sound into sparkly dust and lets you play the cloud. A voice becomes a choir. A guitar becomes weather.
+1: Drop a sound on the picture, then hold a chord.
+2: Pick *Choir Of Dust* or *Angel Machine*.
+3: Turn up *Thick* to melt the pieces together.
+t: Click a spot on the picture to change *Place*. One tiny breath can be a whole pad.
+@Arp Attack
+w: Hold a chord and it runs up the walls. A fast pattern machine for trance, games and people who like patterns. Hello.
+1: Hold a chord, or pick a ready made one in *Chords*.
+2: Press play and click the boxes to draw the pattern.
+3: Turn *Bright* slowly while it runs. That is the trance trick.
+t: No idea where to start? Set *Chords* to one of the ready made moods, pick *Trance Runner* and just listen.
+@Monster Growl
+w: A bass that talks back. Hold a low key and it says yoi, wub and rawr in time with your song.
+1: Hold one low note.
+2: Pick your *Monster*. There is a laser frog.
+3: Turn up *Talk* and change *Speed* until it makes a face at you.
+t: *Low end* keeps it heavy while the mouth goes silly.
+@Slap Happy
+w: A bass guitar with real sounding strings. Hit the keys harder and it snaps at you.
+1: Play low notes. Soft keys are fingers, hard keys are slaps.
+2: Pick *Indie Fingers* or *Scene Clank*.
+3: Turn up *Snap* for more attitude.
+t: Overlap two notes and it slides. Turn up *Slide* and it slides like it is late for something.
+@Drama Queen
+w: A whole orchestra with one big knob. Left is a whisper. Right is the end of the world, with trumpets.
+1: Hold a chord and choose *Who plays*.
+2: Pick *Sad Intro* or *End Of The World*.
+3: Record yourself turning up *Drama* over the build.
+t: *Tremble* is that nervous film sound where something is behind the door. It is behind the door.
+@Kick Factory
+w: Builds a kick from nothing and tunes it to your song. From soft pop to the kind that moves furniture.
+1: Pick a kick, like *Hyperpop Kick* or *Gabber Hammer*.
+2: Set *Note* to the key of your song. A tuned kick sounds much bigger.
+3: Turn up *Hard*, then drag it into your DAW.
+t: Set *Play* to *Jersey bounce* or *Gallop* and it makes a beat by itself.
+@Hat Trick
+w: It writes hi hats so you do not have to click 400 tiny boxes. Rolls, open hats and slides included.
+1: Press play in your DAW.
+2: Click *New hats* until it bounces.
+3: Turn up *Busy* and *Rolls*, then drag them into your song.
+t: Love the pattern but want one change? Draw it. It leaves your hats alone after that.
+@Hum to Synth
+w: The tune is in your head and your fingers can not play it. Fine. Hum it. A synth plays it for you.
+1: Put on headphones and put this on your mic track.
+2: Hum. Set *Key* and *Notes* so it stays in tune.
+3: Pick *Hum A Lead* or *Hum A Bass Line*.
+t: Drag the notes into your song as MIDI. You just wrote a melody with your nose.
+@Beatbox Buddy
+w: Make mouth noises, get real drums. Say B for a kick, K or Psh for a snare and Ts for a hat. Tapping the table counts too.
+1: Put on headphones and put this on your mic track.
+2: Pick *Mouth To Hyperpop* and beatbox.
+3: Turn up *Listen harder* if it misses hits.
+t: Kicks coming out as snares? Turn up *More kicks*. It is learning your mouth.
+@Back Me Up
+w: Sing with no music at all. It works out what you meant and brings a band. Chords, bass and a beat, right behind you.
+1: Put on headphones. Click *Learn my singing* and press play.
+2: Sing in time with the click, then click *I am done*.
+3: Turn up *Band*. That is your song now.
+t: Do not like a chord? Click it to change it. The band does not take it personally.
+@Pixel Crush
+w: Turns any sound into a game console from before you were born. Crunchy, tiny and weirdly emotional.
+1: Put it on drums, a synth or a vocal chop.
+2: Pick *Handheld* or *8 Bit Hero*.
+3: Turn up *Crush* until it needs new batteries.
+t: *Glitch* makes random moments get stuck, like when you had to blow on the cartridge.
+@Glitter
+w: Throws tiny pitched sparkles around your ears. Your sound stays the same, it just got dressed up.
+1: Put it on vocals, bells or a synth.
+2: Pick *Fairy Dust* or *Magic Girl*.
+3: Turn up *Glitter* until you find it in your hair a week later.
+t: *Backwards* makes some sparkles play in reverse. Very pretty before a chorus.
+@Rave Gate
+w: Takes one long, lazy sound and chops it into a rave. It is always in time with your song.
+1: Put it on a pad, a chord or a long held vocal.
+2: Pick *Classic Trance*, or click the boxes to draw your own.
+3: Turn up *Chop*. At 100% the gaps are totally silent.
+t: Turn up *Side to side* and each box jumps to the other ear. Your headphones will thank you.
+@Time Warp
+w: Time is not real and this proves it. Half speed, backwards, tape stop and stutter, all in time.
+1: Put it on a loop, a vocal or the whole song.
+2: Pick a *Trick*.
+3: Turn up *Warp*. Set *When* to do it all the time, or only at the end of a part.
+t: *End of Bar Stutter* is a free drum fill. Nobody has to know.
+@Pump It
+w: Makes anything breathe with the beat, like it is ducking under a kick. There is no setup and no kick needed.
+1: Put it on pads, synths or the whole track.
+2: Pick *Hyperpop Slam* or *House Pump*.
+3: Turn up *Pump* until your head starts nodding.
+t: *Muffle* makes it dive under water on every beat. That is the *Underwater Rave* preset.
+@Wobble
+w: A filter that can not stop dancing. It makes basses wobble and synths talk nonsense.
+1: Put it on a bass or a synth.
+2: Pick *Classic Wobble* or *Talking Bass*.
+3: Turn up *Wobble*, then change *Speed*.
+t: *Talk* makes it say yoi. That is the whole tip. Yoi.
+@Nightcore Machine
+w: Pitches a song or a stem up into orbit, or down into the basement. The speed stays with your project.
+1: Put it on a stem or on the whole song.
+2: Pick *Nightcore* or *Slowed and Sad*.
+3: Turn *Pitch*. Nightcore is about +3 to +5.
+t: Make your DAW tempo faster too. That is the other half of nightcore.
+@Old Internet
+w: Your sound, downloaded in 2005 on a slow computer while somebody else needed the phone.
+1: Put it on an intro, a breakdown or one lonely line.
+2: Pick *2005 Download*, *Lost Cassette* or *Dial Up*.
+3: Turn up *Old* until you feel nostalgic.
+t: *Damage* is how broken the machine is. Go high for four bars, then cut back to clean. Goosebumps.
+@Big Stack
+w: One sound walks in, eight walk out. A giant wall made from any synth, guitar or voice.
+1: Put it on a synth, a guitar or a backing vocal.
+2: Pick *Super Synth* or *Hyperpop Wall*.
+3: Turn up *Stack*, then *Detune* for more madness.
+t: *Keep bass clean* stops the copies from playing low notes, so your bass stays solid. The wall needs a floor.
+@Hard Kick
+w: Takes a polite kick and sends it to a warehouse at 3 in the morning. Hardstyle, hardcore, donk or techno.
+1: Put it on your kick track only.
+2: Pick *Rave Kick*, *Hardcore* or *Donk*.
+3: Turn up *Hard*.
+t: *Rumble* fills the gap after each kick with dark techno weather.
+@Dream Verb
+w: A huge space with angels living in the ceiling. The shimmer sings in octaves and it gets out of the way of your words.
+1: Put it on vocals, synths or a guitar.
+2: Pick *Dream Pop* or *Vocal Halo*.
+3: Turn up *Dream*. Float.
+t: Turn up *Duck* and the space goes quiet while you sing, then blooms in the gaps.
+@Echo Idol
+w: An echo where every repeat can climb the stairs or fall down them. Always in time.
+1: Put it on a vocal or a lead synth.
+2: Pick *Hyper Echo* or *Stairway Up*.
+3: Turn up *Echo*, then set how many with *Repeats*.
+t: *Repeats* over 95 never stops. You have been warned and also invited.
+@Chord Ghost
+w: Ghost strings that ring in your key. Put it on drums or talking and suddenly there are chords. Nobody played them.
+1: Put it on drums, noise or a talking voice.
+2: Set *Key* and *Chord*.
+3: Turn up *Ghost* until it feels haunted.
+t: Turn on *Chord moves* and the ghost writes you a chord song, one bar at a time.
+@Dizzy
+w: Swirls and sweeps for your ears. Two of them seem to rise or fall forever. They do not. Your brain is being tricked.
+1: Put it on a pad, a guitar or a noise.
+2: Pick *Slow Swirl*, *Jet Plane* or *Endless Rise*.
+3: Turn up *Dizzy*. Sit down first.
+t: *Endless Rise* under a build makes people hold their breath without knowing why.
+@Hot Sauce
+w: Distortion in eight flavours, from a warm hug to deep fried. You choose which part of the sound burns.
+1: Put it on synths, drums, bass or a voice.
+2: Pick a *Flavour*, or start with *Mild*.
+3: Turn up *Heat*. Have some milk ready.
+t: Turn *Lows* down and *Highs* up. The bass stays clean while the top is on fire.
+@Scene Amp
+w: A guitar amp and speaker. Plug in a real guitar, or be brave and shove a synth through it.
+1: Put it on a guitar, a bass, a synth or a scream.
+2: Pick *Breakdown*, *Pop Punk* or *Synth Killer*.
+3: Turn up *Gain*.
+t: *Fake double* turns one guitar into two. *Noise gate* shuts it up when you stop playing.
+@Build Up
+w: One knob that drags your whole song up to the drop. Bass goes, noise grows, everybody screams.
+1: Put it on the group or master you want to lift.
+2: Leave *How* on *By itself* and it builds before every new section.
+3: Want control? Set *How* to *By hand* and automate *Build*.
+t: *Silence* cuts the sound right before the drop. That tiny gap is the best part of the song.
+@Slice Shuffle
+w: Cuts your sound into 16 slices and plays them in the wrong order. The wrong order is better.
+1: Put it on a loop, a vocal or drums.
+2: Pick *Hyperpop Edit*, or click the boxes to draw your own order.
+3: Turn up *Shuffle*. 100 follows the drawing exactly.
+t: *Pitch jumps* makes the moved slices change note too. Instant vocal chops.
+@Freeze Frame
+w: Stops time. It grabs one moment of your sound and holds it forever, like a photo you can hear.
+1: Put it on a vocal or a synth.
+2: Pick *Vocal Pad* and turn up *Frozen*.
+3: Choose when it grabs a new moment with *Grab*.
+t: Turn down *Your sound* and only the ghost is left. Lovely for intros.
+@Scratch It
+w: A DJ lives in here. They scratch your song at the end of a bar and never ask for the guest list.
+1: Put it on a loop, a vocal or a whole song.
+2: Pick *Bar Ender* and press play.
+3: Choose a *Move* and turn up *Scratch*.
+t: Pick *My Hand* and grab the record with your mouse. Wiki wiki.
+@Loop Pedal
+w: Sing on top of yourself, then on top of that. It records in time, so it is fine if you press the button late.
+1: Press play in your DAW and click *Record*. Play or sing something.
+2: When the loop is full it plays by itself.
+3: Click *Add layers* and stack more on top.
+t: *Old layers fade* makes the first ones slowly leave the party.
+@Alien Radio
+w: A message from space, and it is your vocal. It bends sound in a way a normal pitch effect can not.
+1: Put it on a voice, drums or bells.
+2: Pick *First Contact* or *Endless Climb*.
+3: Turn up *Alien*, then slowly move *Distance*.
+t: A tiny *Distance* is a shimmer. A big one is a spaceship with a bad signal.
+@Spin Me
+w: Flies the sound around your head. It is the 8D effect from the internet, except it keeps time.
+1: Put your headphones on. This one needs them.
+2: Pick *8D Song* or *Fast Bee*.
+3: Turn up *Spin* and choose a *Path*.
+t: *Steady bass* keeps the low end still in the middle, so nobody falls over.
+@Where Am I
+w: Moves your sound to a real place. The bathroom, a car, under the pool, or outside the club you could not get into.
+1: Put it on an intro, a vocal or the full song.
+2: Choose a *Place*, or pick *Club Next Door*.
+3: Turn up *There* to go all the way in.
+t: Automate *There* from 100 to 0 at the drop. The door opens and the song falls out.
+@Finger Paint
+w: One dot, two effects, your finger. Move it while the song plays and it remembers the dance.
+1: Pick a *Paint*, like *Water* or *Fire*. The bottom left corner is clean.
+2: Click *Record* and move the dot while your song plays.
+3: Let go. It repeats your movement in time.
+t: *Spring back* sends the dot home when you let go. Good for quick little splashes.
+@Doodle
+w: You draw a line and the sound follows it. Your school notebook finally has a use.
+1: Draw on the pink picture. Up is loud or bright, down is quiet or dark.
+2: Pick what the line changes with *It moves*.
+3: Turn up *Depth*.
+t: Can not draw? Nobody can with a mouse. Pick *Pump* or *Heartbeat* and change it a bit.
+@Split Personality
+w: Cuts your sound into low, middle and top, and each one gets its own personality. The bass behaves. The top does not.
+1: Put it on a synth, drums or a whole loop.
+2: Pick *Clean Bass Crazy Top*.
+3: Turn *Personality* up to push all three at once.
+t: Give the low part nothing and the top everything. It stays strong and still goes wild.
+@Swing Set
+w: Puts bounce into a loop that is already finished and very stiff. Every second hit comes a tiny bit late.
+1: Put it on the loop. Your DAW must be at the same speed as the loop.
+2: Make sure the loop starts on the beat, then pick *Bounce*.
+3: Turn up *Swing*. 66 is a triplet bounce.
+t: Hear a hit twice? Turn up *Catch early hits*.
+@Rainy Day
+w: Puts a quiet little world behind your song. Rain, an old record, a crowd, or a party next door that you did not get invited to.
+1: Put it on any track.
+2: Choose a *Sound*, then a second one in *And also*.
+3: Turn up *How loud* until it feels cosy.
+t: *Hide* makes it go quiet when your music is loud and come back in the gaps. Every sound is made here, so nothing needs clearing.
+@Puppet Strings
+w: Draw a movement, tie it to a knob in another MSG plugin, and the knob moves by itself. You are the puppet master now.
+1: Put it on any track and draw a movement. It holds the pink string.
+2: Open another small MSG plugin. Click the dot under a knob and pick *Pink*.
+3: Drag the dot up or down to choose how far the string pulls.
+t: One string can move as many knobs as you like. Give each modulator its own colour.
+@Copycat
+w: It listens to your sound and copies it with a knob. Sing louder and something else in your song wakes up.
+1: Put it on your voice or your drums.
+2: Pick what it listens to in *It copies*.
+3: Open another small MSG plugin, click a dot under a knob and pick the same colour string.
+t: *Hide When I Sing* turns a knob down while you sing. Put it on your reverb and your words stay clear.
+@Chaos Goblin
+w: A goblin turns your knobs when you are not looking. It is random, but it does the exact same crimes every time you play the song.
+1: Put it on any track and pick a *Goblin mood*.
+2: Tie its *String* colour to a knob in another small MSG plugin.
+3: Turn up *Trouble*.
+t: Change *Which goblin* to get a new goblin with new ideas. Keep the one you trust.
+@One Finger
+w: One knob that moves up to four things at once. Automate this and your whole song changes shape.
+1: Put it on any track. Give each string a colour.
+2: Tie those colours to knobs in your other small MSG plugins.
+3: Move *Finger*. Everything follows.
+t: Set *By itself* to climb over 8 bars. It builds your chorus while you eat crisps.
+@Group Hug
+w: Soft copies of your sound stand close around it. Everybody is a tiny bit out of tune and nobody minds.
+1: Put it on a synth, a guitar or backing vocals.
+2: Pick *Warm Hug* or *Eighties Hug*.
+3: Turn up *Hug*, then invite more *People*.
+t: *Jumpers* makes the copies soft and woolly, like a hug in winter.
+@Jitters
+w: Your sound had too much coffee. It shakes the volume, the note and the brightness, together or one at a time.
+1: Put it on a long note, a pad or a voice.
+2: Pick *A Bit Nervous* or *Too Much Coffee*.
+3: Turn up *Nerves*.
+t: *Nerves come later* keeps the start calm, then the shaking begins. Very relatable.
+@Washing Machine
+w: Your sound goes round and round. Gentle wash first, then hold on for the spin.
+1: Put it on an organ, a guitar, a synth or a voice.
+2: Pick *Gentle Wash* and turn up *Wash*.
+3: Change *Program* to *Spin* for the chorus.
+t: *Heavy load* makes it take longer to speed up. That slow climb is the good bit.
+@Static Shock
+w: Shakes your sound so fast that it turns electric. Sharp, buzzing and very alive.
+1: Put it on a lead, a bass or a vocal chop.
+2: Pick *Woolly Jumper* for a small zap or *Finger In The Socket* for a big one.
+3: Turn up *Shock*.
+t: *Follow my note* keeps the buzz in tune. Use it on one voice or one synth note at a time.
+@Lava Lamp
+w: Slow blobs float through your sound. Something is always moving and nothing is in a hurry.
+1: Put it on a pad, a piano or a guitar.
+2: Pick *Pink Lamp*.
+3: Turn up *Lava* and choose how many *Blobs* you want.
+t: Leave it on a quiet pad for a whole song. You will not notice it until you switch it off.
+@Drum Enhancer
+w: One big knob that makes drums hit like they mean it. Smack at the front, boom at the bottom.
+1: Put it on your drum group or a drum loop.
+2: Pick *Hyperpop Kit* or *Trap Knock*.
+3: Turn up *MSG*.
+t: Match *Boom note* to your 808 or your key. Then the kick and the song are friends.
+@Drum Swap
+w: The loop is perfect except for that one snare. Swap it. The rest of the loop never finds out.
+1: Put it on the drum loop and pick the drum in *Listen for*.
+2: Choose a new one from a *Kit*, or drop in your own.
+3: Turn up *New drum* and turn down *Old drum*.
+t: Extra hits? Turn *Listen harder* down. Missing hits? Turn it up.
+@Wide Eyes
+w: Makes sounds wider, then checks they still work on a phone. Big eyes, sensible shoes.
+1: Put it on synths, backing vocals or your master.
+2: Pick *Wide* or *Hyperpop Wide*.
+3: Turn up *Width*. *Bass in middle* keeps the low end where it belongs.
+t: Turn on *Check in mono*. If your sound vanishes, turn *Width* down a bit. Then switch the check off.
+@Maxxer
+w: Everything loud, all the time, even the quiet bits. It is the shiny squashed sound of hyperpop in one knob.
+1: Put it on a synth, a vocal or your master.
+2: Pick *Shiny* or *Full Hyperpop*.
+3: Turn up *Maxx* a little. A little already does a lot.
+t: Went too far? Pick *Just a Touch*. No shame in it.
+@Mix Buddy
+w: A friend who listens to your song and tells you what to fix in plain words. It never touches your sound.
+1: Put it last on your master track.
+2: Pick your *Genre* and play your song.
+3: Read the tips. Fix one thing at a time.
+t: *Listen to* plays only one part of your mix, so you can find the problem. Set it back after.
+@Easy EQ
+w: An EQ with normal words on it. Boom, Mud, Boxy, Bite. No numbers and no homework.
+1: Put it on anything.
+2: Turn up what you want more of. Turn down what bugs you.
+3: Slide *EQ* to 0 and back to check it really got better.
+t: *Help me find it* plays only one part, so you can hear what Mud really means. Turn it off after.
+@Easy Squeeze
+w: A compressor for people who left the maths lesson early. Loud and quiet move closer together. That is all it is.
+1: Put it on a voice, drums or the whole song.
+2: Pick a *Style*, or start with *Steady Vocal*.
+3: Turn up *Squeeze* and watch the pink bar. A little is plenty.
+t: *Let hits through* keeps the snap. Turn it up if your drums went sleepy.
+@Make Room
+w: The music steps back when you sing and comes back when you stop. Very good manners.
+1: Put one copy on your vocal and pick *I Am The Vocal*.
+2: Put another copy on the music.
+3: Turn up *Make room* on the music copy. They find each other.
+t: Both copies must be on the same *Team*. Got a second pair? Give them their own team.
+@Vibe Match
+w: Drop in a song you love and yours borrows its balance. Same kind of bass, same kind of shine, still your song.
+1: Put it on your master and drop in a finished song.
+2: Play your own song so it can listen.
+3: Turn up *Match*. About half is usually right.
+t: No song to hand? Pick *Hyperpop Balance* or *Scenecore Balance*.
+@Car Test
+w: Hear your song on a phone, in a car, in a club and through a wall. You do not even need a driving licence.
+1: Put it last on your master track.
+2: Pick *Phone Check*, *Drive Around* or *Club Check*.
+3: Listen for what goes missing, then fix it in your mix.
+t: Leave *Off when exporting* on. Nobody wants their song to sound like a kitchen radio for real.
+@Key Buddy
+w: Put it on a beat and it tells you the key, the speed and which notes are safe to sing. It also says what to choose in your autotune.
+1: Put it on the beat and press play.
+2: Wait a moment. Read the big answer.
+3: Copy the key and scale into MSG.
+t: Turn up *Hum* and it hums the key quietly, so you can find your first note. Turn it off before you export.
+@Song Map
+w: You have 8 bars and you love them. This turns them into a song. It shows what comes next and makes the drop hit.
+1: Put it last on your master.
+2: Pick a plan, like *Hyperpop, 2 minutes*.
+3: Move your song parts to fit the map. It starts at bar 1.
+t: *Hole before a drop* adds silence just before it lands. Turn *Drama* to 0 if you only want the map.
+@Side By Side
+w: Your song and a song you love, at the same loudness, one click apart. Honest, but kind.
+1: Put it last on your master and drop in a song or two.
+2: Press play and switch with *I hear*.
+3: Compare one part at a time with *Only the*.
+t: Your export is always your own song. It can not go wrong, we checked.
+@Ready To Upload
+w: The last check before the world hears it. Teal is good, yellow means look, pink means fix.
+1: Put it at the end of your master.
+2: Press play at the start and let the whole song run once.
+3: Read the list. Fix the pink ones.
+t: *Hear it on* plays your song as loud as Spotify or YouTube will. It never changes your export.
+@Weighted Blanket
+w: Slow, heavy and soft. It lies on top of your sound until it stops wriggling. The calmest compressor we have.
+1: Put it on singing, bass or pads.
+2: Pick *Calm Voice* or *Cosy Pads*.
+3: Turn up *Weight* until everything feels held.
+t: *Two blankets* holds much tighter. Some days need two.
+@Fidget
+w: A super fast compressor that can not sit still. It grabs every sound at once and makes it loud and excited.
+1: Put it on drums, rap or a vocal that needs energy.
+2: Pick *Quick Vocal* or *All The Buttons*.
+3: Turn up *Squeeze*.
+t: *Can not sit still* makes it press its own buttons in time with your song. It is fine. It is listening. It listens better like this.
+@Routine
+w: Glues your whole song together and likes it best when every bar is the same. It learns the movement, then sticks to it.
+1: Put it on your drum group or your master.
+2: Pick *Whole Song Glue*.
+3: Turn up *Glue* until the line moves about two or three dB.
+t: Turn up *Same every bar* and it moves the same way every time, even when the music changes. Very comforting.
+@Old Hoodie
+w: The soft one you always wear. A warm old compressor with worn out tape on top. Everything gets rounder and closer.
+1: Put it on a voice, a synth or the whole song.
+2: Pick *Favourite Hoodie*.
+3: Turn up *Hug*, then *Worn in*.
+t: *Loose threads* makes the tape wobble. *Hood Up* is for days when you do not want to talk.
+@Big Feelings
+w: One knob, two ways to feel. Left holds it all in. Right lets it all out, and loud parts get even bigger.
+1: Put it on a voice, drums or a synth.
+2: Turn *Feelings* left for even, right for wild. The middle does nothing.
+3: Pick a *Mood* for the flavour.
+t: *Sensitive ears* makes it hold sharp notes more. Good for sounds that are a bit too much.
+@Parallel Play
+w: Your sound does its own thing. A squashed friend does its own thing next to it. Together they are huge and nobody has to talk.
+1: Put it on drums or vocals.
+2: Pick *New York Friend* or *Vocal Shadow*.
+3: Turn up *Friend*. Your own sound is never touched.
+t: *Take turns* makes the friend wait while you are loud, then fill the gaps.
+@Everything At Once
+w: Every tiny detail at the same time. Quiet things come up, loud things go down. It is the classic hyperpop sparkle, and also a supermarket.
+1: Put it on a synth, a voice or a drop.
+2: Pick *Full Sparkle* or *Vocal Detail*.
+3: Turn up *How much*. Try 20 on a voice and 60 on a synth.
+t: Keep *Protect my ears* turned up. *Way Too Much* is called that for a reason.
+@Inside Voice
+w: One knob from a secret right by your ear to the biggest voice in the room. Both are you.
+1: Put it on your vocal.
+2: Turn *Inside or outside* left for close and soft, right for big and proud.
+3: Turn up *Volume control* so every word stays level.
+t: Automate it. Inside voice for the verse, *Outside Voice* for the chorus.
+@Startle
+w: Decides if sounds jump out at you. Right makes hits leap. Left makes sudden things soft, so nothing makes you jump.
+1: Put it on drums, a synth or a sample.
+2: Turn *Jump* right for snappy, left for gentle.
+3: Use *What comes after* to make sounds shorter or longer.
+t: *Nothing Sudden* is lovely on a sample with one rude snare in it.
+@Comfort Zone
+w: Draw two lines. Your sound stays between them. Nothing is too quiet to hear and nothing is too loud to enjoy.
+1: Put it on a voice, a podcast or a stem.
+2: Drag the two lines on the picture.
+3: Turn up *How strict* to make it follow your rules.
+t: Set *This is silence* so it does not lift up the noise of your room.
+@Safe Food
+w: The one that always tastes the same. Turn one knob and any sound gets fat and tasty, with no surprises.
+1: Put it on absolutely anything.
+2: Pick *The Usual*.
+3: Turn up *Yum*.
+t: Pick your *Texture*. Smooth, mixed, crunchy or extra crispy. The right texture matters and we respect that.
+@Social Battery
+w: Your sound has a battery. Loud parts drain it, and it gets quiet, dull and wobbly. Then it needs a rest. Same.
+1: Put it on a synth, drums or a voice.
+2: Pick *Long Day* or *Party Is Over*.
+3: Turn up *How tired it gets*.
+t: Set *Full again* to every 4 bars, so it wakes up fresh for each new part.
+@Masking
+w: Left is the mask: tidy, polite and polished. Right is what is underneath: loud, strange and free.
+1: Put it on your vocal or a synth.
+2: Choose who is *Underneath*.
+3: Turn *Take off the mask* slowly to the right.
+t: Automate it, so the mask comes off when your song gets honest. Or let *Slips by itself* do it for you.
+@Echolalia
+w: It catches your last words and says them back in new ways. The same sound again and again, because it feels good to say.
+1: Put it on a vocal. Set your *Key* and *Scale*.
+2: Pick *Say It Again* or *Happy Climb*.
+3: Turn up *How much*.
+t: Set *It answers* to *After I stop* and it replies in the gaps, so it never talks over you.
+@Infodump
+w: So much to say and no time to breathe. It takes what you just said and pours it all out again, super fast.
+1: Put it on a rap, some talking or a melody.
+2: Pick *Fun Fact* or *Can Not Stop*.
+3: Turn up *Excited*.
+t: *Thoughts on top* adds more trains of thought, left and right. Every single one is interesting.
+@Hyperfocus
+w: Pick one thing. It gets huge and clear, and the rest of the world disappears. You forgot to eat again.
+1: Put it on a loop or the whole song.
+2: Drag the light to the thing you love.
+3: Turn up *Focus*.
+t: Set *The light* to *Finds the loudest* and it picks a new favourite by itself.
+@Too Many Tabs
+w: Your song is open in many tabs and each one sounds different. One of them is playing music. We will never know which.
+1: Put it on a loop, a synth or drums.
+2: Pick *Five Tabs Open*. Click a tab to change it.
+3: Turn up *How different*.
+t: Set *Order* to *Back to the first* if people still need to follow the song.
+@Time Blindness
+w: Five minutes feels like an hour, then the hour is gone. Time drags, then rushes, but it always lands on the beat.
+1: Put it on drums, a loop or a vocal.
+2: Pick *Is It Late Already* or *Tipsy Drums*.
+3: Turn up *How lost in time*.
+t: Turn up *The kick is on time* and the low sounds stay steady while the rest gets lost.
+@Sensory Overload
+w: Everything gets closer, brighter and louder, all at once. Then it suddenly stops. If you know, you know.
+1: Put it on the music before a drop.
+2: Pick *Before The Drop* and set *It builds for*.
+3: Turn up *Too much*. Keep *Protect my ears* on.
+t: *Then quiet* sets how long the silence lasts. That silence is the point of the whole thing.
+@Safe Place
+w: Makes any sound kind to your ears. Sharp things get soft, sudden things get gentle, and there is a blanket around all of it.
+1: Put it on a harsh sound, or on the whole song.
+2: Pick *Under The Duvet* or *Noise Cancelling*.
+3: Turn up *How safe*.
+t: Use it as a quiet corner while you work. Turn it off before you export, or keep it. It is your song.
+@Dopamine
+w: Every hit gets a tiny reward: a sparkle, a small rush, a happy note in your key. Brain goes ding.
+1: Put it on drums or a synth. Set your *Key*.
+2: Pick *Tiny Treat* or *Notification*.
+3: Turn up *Reward*.
+t: *Chase* makes the notes climb higher every time. *Rare Treat* gives fewer rewards, and somehow they feel better.
+@Happy Flap
+w: For when something is so good that your hands have to fly. A fast, happy flutter that stays in time.
+1: Put it on a synth, a vocal or a long chord.
+2: Pick *Happy Hands* or *Good News*.
+3: Turn up *How happy*.
+t: Set *When* to *Last beat of a bar* for a little burst of joy at the end of each line.
+@3AM Thoughts
+w: It remembers the last minute of your song. When it goes quiet, old moments come back, slow and far away. Why did you say that in 2014?
+1: Put it on a vocal, a piano or a guitar.
+2: Pick *Can Not Sleep*.
+3: Turn up *How loud*, then leave some gaps in the music.
+t: *Stuck on it* repeats the same small moment again and again. You know the one.
+@Zoned Out
+w: Hold a note and the world slowly drifts away. Something new happens and you are back in the room at once. Sorry, what did you say?
+1: Put it on long notes, pads or singing.
+2: Pick *Looking Out The Window*.
+3: Turn up *How far away*. Set how long it takes with *Drift time*.
+t: *Feet on the ground* keeps the bass here while the rest of you is on the ceiling.
+@No Eye Contact
+w: The sound looks left, right and up at the ceiling. Anywhere but straight at you. It is still listening.
+1: Put it on a vocal, a hat or a lead.
+2: Pick *Look At The Floor* or *Shy*.
+3: Turn up *Looks away*.
+t: *A quick look at you* brings it to the middle now and then, only for a moment.
+@Stim Toy
+w: Eight little sounds that feel really good to click. Click them for ten minutes. Now it is a beat. You were working all along.
+1: Add it to an instrument track. Click the toys, or play your keys.
+2: Press play in your DAW. Your clicks stay in the loop and land on the beat.
+3: Turn up *How satisfying*. All the way, honestly.
+t: *Clear the loop* starts again. Pick *ASMR* for quiet and close, or *Bubble Wrap* for the obvious reason.
+@Special Interest
+w: Drop in one sound you love. It makes a whole song out of that one sound, because one thing can be everything.
+1: Add it to an instrument track and drop in one short sound.
+2: Press play and click *New idea* until you love it.
+3: Turn up *How deep you go*, then *Drag audio* into your song.
+t: Try your own voice, a click or a spoon. Somebody else's recording? Get permission before you release it.
+@Line Them Up
+w: Put your toys in a row and they play a tune. Small toys are high, big toys are low. Then sort them, because sorting is the best part.
+1: Add it to an instrument track and hold a key, or press play.
+2: Drag a toy up or down to change its size and its note.
+3: Pick an order in *Sort them*. Your own line is never lost.
+t: *Perfectly straight* turned down makes it a little crooked. We know. You can turn it back up.
+@Synesthesia
+w: Some people hear colours. Now your keyboard does too. Red is rough and warm, blue is deep glass, violet is air.
+1: Add it to an instrument track and hold a chord.
+2: Turn the *Colour* wheel until it looks like your song.
+3: Turn up *Rainbow* and every note gets its own colour.
+t: Pick *Pink Sunset* and draw *Colour* slowly over a whole verse.
+@Body Double
+w: Some things are easier when somebody sits next to you. This one sits with you, shows one small step, and tells you when to rest.
+1: Put it on any track. Pick what you want to do in *What we do*.
+2: Click *Start*.
+3: Finished a step? Click *Done, next step*. No rush.
+t: Set *Work for* to ten minutes if today is hard. Ten minutes counts. You never hear its background sound in the song you save.

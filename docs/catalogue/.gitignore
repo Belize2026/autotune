@@ -1,0 +1,5 @@
+img/
+font/
+book.html
+*.pdf
+__pycache__/

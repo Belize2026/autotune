@@ -365,6 +365,16 @@ int main (int argc, char** argv)
         }
         return 0;
     }
+    // FxTests <folder> catalogue: writes what every plugin says about itself to catalogue.json.
+    if (only == "catalogue")
+    {
+        juce::Array<juce::var> all; for (auto& e : allPlugins())
+        {
+            const auto& i = e.info(); auto* o = new juce::DynamicObject(); juce::Array<juce::var> params, presets; for (auto& p : i.params) { auto* q = new juce::DynamicObject(); q->setProperty ("name", p.name); q->setProperty ("does", p.description); params.add (q); } for (auto& p : i.presets) { auto* q = new juce::DynamicObject(); q->setProperty ("name", p.name); q->setProperty ("does", p.description); presets.add (q); }
+            o->setProperty ("key", e.key); o->setProperty ("name", i.name); o->setProperty ("tagline", i.tagline); o->setProperty ("instrument", i.instrument); o->setProperty ("params", params); o->setProperty ("presets", presets); all.add (o);
+        }
+        outDir.getChildFile ("catalogue.json").replaceWithText (juce::JSON::toString (all)); return 0;
+    }
     // FxTests <folder> stress <song>: only the busy part of the Sample Lab test, for thread checkers.
     if (only == "stress" && argc > 3) { for (auto& e : allPlugins()) if (juce::String (e.key) == "SampleLab") stress (e, juce::File::getCurrentWorkingDirectory().getChildFile (argv[3])); return failures; }
     if (only == "showcase") { showcase(); return 0; }
