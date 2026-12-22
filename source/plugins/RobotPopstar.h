@@ -150,7 +150,8 @@ private:
     // The end of the word that is sounding now.
     void finish (float fast)
     {
-        if (! now.hold) return; now.hold = false; left = 0;
+        if (! now.hold) return;
+        now.hold = false; left = 0;
         if (speech::moves (vowelNow)) { speech::Piece p; p.shape = speech::shapeOf (vowelNow, true); p.voice = 1; p.ms = 75; p.ease = 24; add (p, fast); }
         for (int k = 0; k < ending.offs; ++k) speech::pieces (ending.off[(size_t) k], vowelNow, false, [&] (const speech::Piece& p) { add (p, fast); });
         holding = false; vowelOn = false;

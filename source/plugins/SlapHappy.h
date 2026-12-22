@@ -48,14 +48,16 @@ public:
 
     void process (float* l, float* r, int n, const float* v, const Transport&) override
     {
-        for (int k = 0; k < waiting.count; ++k) pluck (waiting.on[k].note, waiting.on[k].vel, v); waiting.count = 0; const int st = (int) v[style]; const float dt = 1.0f / (float) sr, sn = v[snap] / 100.0f, up = 12.0f * (v[octaves] - 2.0f), go = v[slide] < 1 ? 1.0f : glideFor (sr, v[slide] * 0.4);
+        for (int k = 0; k < waiting.count; ++k) pluck (waiting.on[k].note, waiting.on[k].vel, v);
+        waiting.count = 0; const int st = (int) v[style]; const float dt = 1.0f / (float) sr, sn = v[snap] / 100.0f, up = 12.0f * (v[octaves] - 2.0f), go = v[slide] < 1 ? 1.0f : glideFor (sr, v[slide] * 0.4);
         const float buzzAt = st == 2 ? 0.34f - 0.16f * sn : st == 4 ? 0.24f - 0.12f * sn : 9.0f; static const float seat[] = { 0.21f, 0.12f, 0.17f, 0.24f, 0.10f, 0.30f };
         for (int i = 0; i < n; ++i)
         {
             float y = 0, low = 0;
             for (auto& s : strings)
             {
-                if (s.key < 0) continue; s.note += (s.goal - s.note) * go; const float hz = noteToHz (std::max (16.0f, s.note + bend + up + (st == 3 ? 0.12f * std::sin (kTau * 4.8f * s.age) * clamp01 ((s.age - 0.3f) * 3) : 0.0f))), len = std::max (4.0f, (float) sr / hz - s.lag - 1.0f); float in = 0;
+                if (s.key < 0) continue;
+                s.note += (s.goal - s.note) * go; const float hz = noteToHz (std::max (16.0f, s.note + bend + up + (st == 3 ? 0.12f * std::sin (kTau * 4.8f * s.age) * clamp01 ((s.age - 0.3f) * 3) : 0.0f))), len = std::max (4.0f, (float) sr / hz - s.lag - 1.0f); float in = 0;
                 if (s.pluck > 0) { const float ph = 1.0f - s.pluck; in = (noise.next() * (st == 1 || st == 4 ? 0.8f : 0.45f) + (ph < 0.5f ? 0.9f : -0.9f)); s.pluck -= 1.0f / len; s.soft += (in - s.soft) * s.edge; in = s.soft * s.vel * 0.75f; }
                 float z = s.d.read (len); if (std::abs (z) > buzzAt && s.age < 0.6f) { const float over = std::abs (z) - buzzAt; z = std::copysign (buzzAt + over * 0.35f, z); s.clank += over * (0.7f + 0.8f * sn); }        // the string hits the metal frets
                 s.damp += (z - s.damp) * s.bright; s.d.push (in + s.damp * (s.held ? s.keep : s.keep * 0.965f)); const float pick = z - s.d.read (std::max (3.0f, len * seat[st])) * 0.8f; const float tick = noise.next() * s.clank; s.clank *= 0.90f; y += pick * 0.8f + eq[0].highpass (tick) * 0.35f;
@@ -79,7 +81,9 @@ private:
         auto tune = [&] (String& s) { const float hz = noteToHz (std::max (16.0f, (float) key + 12.0f * (v[octaves] - 2.0f))); s.keep = lerp (std::pow (10.0f, -3.0f / (hz * (st == 5 ? 2.2f : st == 3 ? 5.0f : 6.5f))), std::pow (10.0f, -3.0f / (hz * 0.22f)), std::pow (dull, 0.6f)); const float cut = std::min ((float) sr * 0.4f, (900.0f + 6500.0f * std::pow (v[age_] / 100.0f, 1.3f)) * (st == 5 ? 0.45f : st == 3 ? 0.7f : 1.0f) * (1.0f - 0.65f * dull)); s.bright = 1.0f - std::exp (-kTau * cut / (float) sr); s.lag = (1.0f - s.bright) / s.bright; };
         // Notes that overlap slide on the same string, with a small touch so you hear the new note.
         if (from != nullptr && v[slide] >= 1.0f && std::abs (from->key - key) <= 12) { from->key = key; from->goal = (float) key; from->held = velocity > 0; from->stamp = ++stamp; from->pluck = 1; from->soft = 0; from->edge = 0.15f; from->vel = vel * 0.35f; tune (*from); return; }
-        for (auto& s : strings) if (s.key >= 0) { s.held = false; s.keep = std::min (s.keep, 0.96f); } auto* b = &strings[0]; for (auto& s : strings) { if (s.key < 0) { b = &s; break; } if (s.stamp < b->stamp) b = &s; }
+        for (auto& s : strings) if (s.key >= 0) { s.held = false; s.keep = std::min (s.keep, 0.96f); }
+        auto* b = &strings[0];
+        for (auto& s : strings) { if (s.key < 0) { b = &s; break; } if (s.stamp < b->stamp) b = &s; }
         static const float hard[] = { 0.10f, 0.32f, 0.42f, 0.09f, 0.65f, 0.06f }; auto& s = *b; s.d.reset(); s.key = key; s.stamp = ++stamp; s.held = velocity > 0; s.note = s.goal = (float) key; s.vel = 0.4f + 0.6f * vel; s.pluck = 1; s.soft = s.damp = 0; s.edge = std::min (0.95f, hard[st] * (0.35f + 1.6f * sn) * (0.55f + 0.7f * vel)); s.age = 0; s.env = 1; s.level = 0; s.sub = 0; s.clank = st == 2 || st == 4 ? (0.35f + 0.6f * sn) * vel : st == 1 ? 0.3f * sn : st == 5 ? 0.12f : 0.05f; tune (s);
     }
     std::array<String, kStrings> strings; Oversampled os; Room rm; Noise noise; Waiting waiting; Envelope comp; std::array<Filter, 7> eq; Delay chorus; DcBlock dc; std::array<float, kChunk> subsNow_ {}; float* subsNow = subsNow_.data(); int stamp = 0, lead = -1; float bend = 0, turn = 0, subs = 0;

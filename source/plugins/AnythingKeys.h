@@ -62,7 +62,10 @@ public:
         float place = -1;
         for (auto& x : voices)
         {
-            if (! x.on) continue; const float bright = v[tone] / 100.0f, op = v[open_] / 100.0f; const float cut = 250.0f * std::pow (72.0f, clamp01 (bright * (1.0f - op) + op * std::exp (-x.age * 5.0f))); for (auto& f : x.lp) f.set (sr, cut, 0.7f + op * 0.9f); place = (float) (x.pos[0] / len);
+            if (! x.on) continue;
+            const float bright = v[tone] / 100.0f, op = v[open_] / 100.0f; const float cut = 250.0f * std::pow (72.0f, clamp01 (bright * (1.0f - op) + op * std::exp (-x.age * 5.0f)));
+            for (auto& f : x.lp) f.set (sr, cut, 0.7f + op * 0.9f);
+            place = (float) (x.pos[0] / len);
             for (int i = 0; i < n; ++i)
             {
                 x.pitch += (x.goal - x.pitch) * go; x.age += dt; x.env = std::min (1.0f, x.env + in); if (! x.down) x.gone *= out; const float vib = std::sin (kTau * 5.5f * x.age) * v[vibrato] / 100.0f * 0.6f * clamp01 ((x.age - 0.15f) * 4.0f), st = x.pitch + bend + v[fine] / 100.0f + vib - root; if (i == 0 || go < 1.0f) x.rate = std::exp2 (st / 12.0f) * (float) (Crate::kRate / sr);
@@ -91,7 +94,10 @@ private:
     struct Voice { bool on = false, down = false; int key = 0, stamp = 0; double pos[3] {}; float vel = 1, env = 0, gone = 1, age = 0, pitch = 60, goal = 60, rate = 1; Filter lp[2]; };
     void start (int note, float vel, const float* v)
     {
-        if (playing == nullptr) return; auto* b = &voices[0]; const bool slide = v[glide] >= 1 && last >= 0; for (auto& x : voices) { if (slide && x.on && x.down) { x.down = false; } } for (auto& x : voices) { if (! x.on) { b = &x; break; } if (x.stamp < b->stamp) b = &x; }
+        if (playing == nullptr) return;
+        auto* b = &voices[0]; const bool slide = v[glide] >= 1 && last >= 0;
+        for (auto& x : voices) { if (slide && x.on && x.down) { x.down = false; } }
+        for (auto& x : voices) { if (! x.on) { b = &x; break; } if (x.stamp < b->stamp) b = &x; }
         *b = {}; b->on = true; b->down = vel > 0; b->key = note; b->stamp = ++stamp; b->vel = 0.35f + 0.65f * std::abs (vel); b->goal = (float) note; b->pitch = slide ? (float) last : (float) note; const double a = std::min ((double) playing->length() - 90.0, (double) v[from] / 100.0 * playing->length()); for (auto& p : b->pos) p = std::max (1.0, a); last = note;
     }
     // Looks for two places that sound the same, so a held note has no bump.

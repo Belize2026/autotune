@@ -50,7 +50,8 @@ public:
     void process (float* l, float* r, int n, const float* v, const Transport& t) override
     {
         bpm.store (t.bpm, std::memory_order_relaxed);
-        for (int k = 0; k < waiting.count; ++k) hit (rootOf ((int) v[note], waiting.on[k].note), waiting.on[k].vel); waiting.count = 0;
+        for (int k = 0; k < waiting.count; ++k) hit (rootOf ((int) v[note], waiting.on[k].note), waiting.on[k].vel);
+        waiting.count = 0;
         // start pitch, fall time, tail, drive, how much wave shape, level
         struct K { float top, fall, tail, drive, saw, dirtHold; }; static const K ks[] = { { 6.5f, 0.022f, 0.16f, 1.2f, 0, 0 }, { 7.5f, 0.030f, 0.24f, 5.0f, 0.1f, 0.4f }, { 9.0f, 0.036f, 0.26f, 9.0f, 0.25f, 0.8f }, { 11.0f, 0.060f, 0.22f, 16.0f, 0.1f, 0.7f }, { 8.0f, 0.045f, 0.30f, 14.0f, 0.8f, 0.9f }, { 5.0f, 0.030f, 0.10f, 1.6f, 0, 0 }, { 4.0f, 0.028f, 0.75f, 1.3f, 0, 0.2f } }; const auto& q = ks[(int) v[kind]];
         const float h = v[hard] / 100.0f, drive = 1.0f + (q.drive * 2.4f) * h * h + q.drive * 0.25f * h, tail = q.tail * std::pow (7.0f, v[length] / 100.0f - 0.45f), top = 1.0f + (q.top - 1.0f) * 2.0f * v[start] / 100.0f, fall = q.fall * std::pow (6.0f, 0.45f - v[drop] / 100.0f), dt = 1.0f / (float) sr, sc = v[scream] / 100.0f, clean = v[body] / 100.0f, ck = v[click] / 100.0f;

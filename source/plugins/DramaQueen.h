@@ -54,7 +54,8 @@ public:
         const float in = 1.0f - std::exp (-step / (0.004f + v[attack] * 0.0004f)), out = 1.0f - std::exp (-step / (v[release] * 0.0003f)); const int saws = 2 + (int) std::round (ppl * (float) (kSaws - 2));
         for (auto& x : voices)
         {
-            if (! x.on) continue; const float hz0 = noteToHz ((float) x.key + bend), part = x.deep ? v[low] / 100.0f : 1.0f;
+            if (! x.on) continue;
+            const float hz0 = noteToHz ((float) x.key + bend), part = x.deep ? v[low] / 100.0f : 1.0f;
             if (struck)
             {
                 static const float at[3][8] = { { 1, 2, 3, 4, 5, 6, 7, 8 }, { 1, 1.504f, 1.742f, 2.0f, 2.245f, 2.494f, 2.8f, 3.2f }, { 1, 2, 3, 4, 5, 6, 7, 9 } }, amt[3][8] = { { 1, 0.6f, 0.4f, 0.25f, 0.2f, 0.12f, 0.08f, 0.05f }, { 1, 0.8f, 0.5f, 0.55f, 0.35f, 0.3f, 0.25f, 0.2f }, { 1, 0.45f, 0.2f, 0.12f, 0.06f, 0.05f, 0.03f, 0.02f } }; const int m = kind == 2 ? 0 : kind == 6 ? 1 : 2;

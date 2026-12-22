@@ -52,7 +52,8 @@ public:
         {
             auto& s = steps[(size_t) k]; const int in = k % 16; const float need = in % 4 == 0 ? 0.03f : in % 2 == 0 ? 0.25f : 0.62f; const int same = k >= 16 && in < 12 ? k - 16 : k; const auto q = (juce::uint32) same; const bool on = kind == 2 ? true : dice (seed, q, 1) < 1.0f - need + (busy_ - 0.5f) * 1.1f; s.row = on ? 0 : -1; s.a = false; s.b = in % 4 == 0;
             if (kind == 2) { s.a = in % 4 == 2; s.b = s.a.load(); if (in % 4 == 0 && busy_ < 0.5f) s.row = -1; continue; }
-            if (on && dice (seed, (juce::uint32) k, 2) < rolls_ * (in >= 12 || in == 6 || in == 7 ? 0.55f : 0.14f)) s.row = 1 + (int) (dice (seed, (juce::uint32) k, 3) * 3.99f); if (on && s.row == 0 && in % 4 == 2 && dice (seed, q, 4) < 0.14f) s.a = true;
+            if (on && dice (seed, (juce::uint32) k, 2) < rolls_ * (in >= 12 || in == 6 || in == 7 ? 0.55f : 0.14f)) s.row = 1 + (int) (dice (seed, (juce::uint32) k, 3) * 3.99f);
+            if (on && s.row == 0 && in % 4 == 2 && dice (seed, q, 4) < 0.14f) s.a = true;
         }
     }
     void presetChosen (int k) override { static const float b[6][2] = { { 0.6f, 0.4f }, { 0.95f, 0.75f }, { 0.4f, 0 }, { 0.6f, 0.4f }, { 0.9f, 0.1f }, { 0.6f, 1.0f } }; const int q = juce::jlimit (0, 5, k); write ((juce::uint32) q * 31 + 1, b[q][0], b[q][1], q); }
@@ -65,7 +66,8 @@ public:
     void process (float* l, float* r, int n, const float* v, const Transport& t) override
     {
         bpm.store (t.bpm, std::memory_order_relaxed); if (! drawn && (std::abs (v[busy] / 100.0f - busyNow) > 0.002f || std::abs (v[rolls] / 100.0f - rollsNow) > 0.002f)) write (seedNow, v[busy] / 100.0f, v[rolls] / 100.0f, kindNow); static const double sizes[] = { 0.5, 0.25, 1.0 / 3.0 }; const double size = sizes[(int) v[speed]]; const int mode = (int) v[play]; const bool run = mode == 1 || (mode == 0 && t.playing); if (! run) { last = -1; shown = -1; queued = 0; }
-        for (int k = 0; k < waiting.count; ++k) hit (waiting.on[k].vel, (float) (waiting.on[k].note - 60), waiting.on[k].note % 12 == 10, v); waiting.count = 0;
+        for (int k = 0; k < waiting.count; ++k) hit (waiting.on[k].vel, (float) (waiting.on[k].note - 60), waiting.on[k].note % 12 == 10, v);
+        waiting.count = 0;
         struct H { float base, tone, noise, fall, bell; }; static const H hs[] = { { 540, 0.45f, 0.75f, 0.035f, 0 }, { 420, 0.35f, 0.85f, 0.028f, 0 }, { 330, 0.95f, 0.35f, 0.060f, 0.2f }, { 480, 0.35f, 1.0f, 0.085f, 0 }, { 0, 0.0f, 1.0f, 0.045f, 0 }, { 2100, 0.9f, 0.12f, 0.130f, 1 }, { 180, 1.0f, 0.1f, 0.030f, 0.5f } }; const int kind = (int) v[kit]; const auto& q = hs[kind];
         const float dt = 1.0f / (float) sr, br = v[bright] / 100.0f, closed = q.fall * std::pow (9.0f, v[length] / 100.0f - 0.35f), open = 0.09f + 0.75f * std::pow (v[openLength] / 100.0f, 1.6f); static const float ratio[] = { 1, 1.342f, 1.2312f, 1.6532f, 1.9523f, 2.1523f }; for (auto& f : hp) f.set (sr, (kind == 4 ? 4200.0f : kind == 5 ? 1500.0f : kind == 6 ? 2500.0f : 5600.0f) * (0.6f + 0.8f * br), 0.8f);
         for (int i = 0; i < n; ++i)

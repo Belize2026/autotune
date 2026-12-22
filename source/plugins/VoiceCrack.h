@@ -53,7 +53,8 @@ public:
                 switch (pick) { case 0: want = since < len ? far_ : 0; break; case 1: want = since > 90.0f && since < 90.0f + len ? far_ : 0; break; case 2: want = since < len ? far_ * (1.0f - since / len) : 0; break; case 3: want = since < len && (k & 1) ? far_ : 0; break; default: { static const int st[] = { 0, 4, 7, 12 }; want = since < len ? (float) st[k & 3] * far_ / 12.0f : 0; } }
                 if (since > len + 120.0f) on = false;
             }
-            if (pick == 2 && since < 1.0f && on) now = want; now += (want - now) * go;
+            if (pick == 2 && since < 1.0f && on) now = want;
+            now += (want - now) * go;
             const bool active = std::abs (now) > 0.02f; wet += ((active ? 1.0f : 0.0f) - wet) * 0.02f; const float ratio = std::exp2 (now / 12.0f);
             float o[2]; float* c[2] = { l, r }; step += keep; const bool tick = step >= 1.0f; if (tick) step -= 1.0f;
             for (int q = 0; q < 2; ++q) { const float y = shift[q].process (c[q][i], ratio); if (tick) hold[q] = std::round (y * 24.0f) / 24.0f; o[q] = lerp (y, hold[q], cr * wet) + c[q][i] * under * wet * 0.7f; c[q][i] = lerp (c[q][i], o[q], wet); }

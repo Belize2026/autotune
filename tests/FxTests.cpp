@@ -248,7 +248,8 @@ static void general (const Entry& e)
     if (! info.instrument)
     {
         Buf quiet (2, (int) SR * 2); quiet.clear();
-        check (rms (rig.run (quiet, 512, SR, {}, key == "NoteSurgeon" ? 100.0 : -1.0)) < -60.0, "silence in, silence out");
+        if (key == "RainyDay" || key == "BackMeUp") rig.head.playing = false;      // these play by themselves, but only with the song
+         check (rms (rig.run (quiet, 512, SR, {}, key == "NoteSurgeon" ? 100.0 : -1.0)) < -60.0, "silence in, silence out"); rig.head.playing = true;
         rig.set (info.mix == 1 ? "mix" : info.params[0].id, 0.0f);
         const auto off = rig.run (in);
         const int lat = rig.proc.getLatencySamples();
@@ -287,6 +288,12 @@ static void general (const Entry& e)
     if (key == "ArpAttack") dead.removeString ("Keep going");             // needs a key that is let go, tested below
     if (key == "MonsterGrowl") dead.removeString ("Glide");              // these two need notes that overlap, tested below
     if (key == "SlapHappy") dead.removeString ("Slide");
+    if (key == "FingerPaint") dead.removeString ("Spring back");         // only for the mouse
+    if (key == "RainyDay") dead.removeString ("Plays");                  // tested below
+    if (key == "Oops") for (auto* q : { "Hear it volume", "Make it loud", "Cut the silence" }) dead.removeString (q);      // for the parts you drag, tested below
+    if (key == "SideBySide") for (auto* q : { "Their volume", "I hear", "They start at", "Same loudness" }) dead.removeString (q);      // need a song, tested below
+    if (key == "SongMap") for (auto* q : { "Thin builds", "Rising wind", "Boom", "Fade the end" }) dead.removeString (q);      // later in the song, tested below
+    if (key == "BackMeUp") dead.removeString ("Loop");
     if (key == "FlipIt") dead.removeString ("New every");
     if (key == "RobotPopstar") dead.removeString ("Words start again");      // tested below
     check (dead.isEmpty(), dead.isEmpty() ? "every control changes the sound" : "these controls do nothing: " + dead.joinIntoString (", "));
@@ -311,6 +318,7 @@ static void general (const Entry& e)
 #include "Showcase.h"
 #include "Showcase2.h"
 #include "Showcase3.h"
+#include "Showcase4.h"
 
 int main (int argc, char** argv)
 {
@@ -387,6 +395,7 @@ int main (int argc, char** argv)
         }
         return failures;
     }
+    if (only == "showcase4") { showcase4(); return 0; }
     if (only == "showcase3") { showcase3(); return 0; }
     int ran = 0;
     for (auto& e : allPlugins())

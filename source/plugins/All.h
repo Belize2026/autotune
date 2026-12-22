@@ -81,6 +81,16 @@
 #include "plugins/HatTrick.h"
 #include "plugins/DramaQueen.h"
 #include "plugins/SlapHappy.h"
+#include "plugins/Doodle.h"
+#include "plugins/FingerPaint.h"
+#include "plugins/SplitPersonality.h"
+#include "plugins/SwingSet.h"
+#include "plugins/RainyDay.h"
+#include "plugins/Oops.h"
+#include "plugins/SideBySide.h"
+#include "plugins/ReadyToUpload.h"
+#include "plugins/SongMap.h"
+#include "plugins/BackMeUp.h"
 
 namespace msg::fx
 {
@@ -153,6 +163,16 @@ inline std::vector<Entry> allPlugins()
         entry<HatTrick> ("HatTrick"),
         entry<DramaQueen> ("DramaQueen"),
         entry<SlapHappy> ("SlapHappy"),
+        entry<Doodle> ("Doodle"),
+        entry<FingerPaint> ("FingerPaint"),
+        entry<SplitPersonality> ("SplitPersonality"),
+        entry<SwingSet> ("SwingSet"),
+        entry<RainyDay> ("RainyDay"),
+        entry<Oops> ("Oops"),
+        entry<SideBySide> ("SideBySide"),
+        entry<ReadyToUpload> ("ReadyToUpload"),
+        entry<SongMap> ("SongMap"),
+        entry<BackMeUp> ("BackMeUp"),
     };
 }
 } // namespace msg::fx

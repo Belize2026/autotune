@@ -82,7 +82,9 @@ public:
         const int kind = (int) v[sound]; const float dt = 1.0f / (float) sr, fat = v[detune] / 100.0f, res = 0.7f + 7.0f * std::pow (v[bite] / 100.0f, 1.6f), open = v[bright] / 100.0f, quick = 0.03f * std::pow (22.0f, 1.0f - v[fall] / 100.0f);
         for (auto& x : voices)
         {
-            if (! x.on) continue; const bool bell = kind == 2 || kind == 5; const float env = std::exp (-x.age / quick), cut = 180.0f * std::pow (90.0f, clamp01 (open * (0.45f + 0.75f * env * x.vel) + (bell ? 0.3f : 0.0f))); for (auto& f : x.lp) f.set (sr, cut, bell ? 0.7f : res);
+            if (! x.on) continue;
+            const bool bell = kind == 2 || kind == 5; const float env = std::exp (-x.age / quick), cut = 180.0f * std::pow (90.0f, clamp01 (open * (0.45f + 0.75f * env * x.vel) + (bell ? 0.3f : 0.0f)));
+            for (auto& f : x.lp) f.set (sr, cut, bell ? 0.7f : res);
             const float hz = noteToHz ((float) x.note + bend), inc = std::min (0.45f, hz * dt), ring = bell ? std::exp (-dt * (kind == 2 ? 3.0f : 4.5f) * std::pow (hz / 440.0f, 0.4f)) : 1.0f;
             for (int i = 0; i < n; ++i)
             {

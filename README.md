@@ -1,6 +1,6 @@
 # MSG by autism idol
 
-MSG is a pack of 71 plugins that takes you from an empty project to a finished song. Every control has a short description under it, so you never have to guess.
+MSG is a pack of 95 plugins that takes you from an empty project to a finished song. Every control has a short description under it, so you never have to guess.
 
 They all work on Mac (AU and VST3) and Windows (VST3). They also build on Linux.
 
@@ -25,6 +25,10 @@ They all work on Mac (AU and VST3) and Windows (VST3). They also build on Linux.
 | **Say Ah** | A mouth that makes any sound say vowels. |
 | **Pitch Mirror** | Shows the note you sing and how close you are. Good for practice. |
 | **Lyric Pad** | Write lyrics inside your project. It counts syllables and finds rhymes. |
+| **Hype Crew** | A whole gang shouts your words with you. |
+| **Voice Crack** | Makes your voice crack, flip and yodel at the ends of words. |
+| **Breathe In** | A backwards breath that swells up before each line. |
+| **Oops** | Always recording. Forgot to press record? Drag out the last 2 minutes. |
 
 **Sampling and writing** (these are instruments, so add them to an instrument or MIDI track)
 
@@ -48,13 +52,24 @@ They all work on Mac (AU and VST3) and Windows (VST3). They also build on Linux.
 | **Rubber Toys** | Bubbles, bent metal, balloons and slime. |
 | **Game Sounds** | Coins, jumps, lasers and level ups. |
 | **Sad Piano** | Felt, grand, old, rave and electric pianos. |
+| **Robot Popstar** | Type words, play notes, and a robot sings them. |
+| **Flip It** | Drop in a loop or song. It cuts it up into something new, in time. |
+| **Anything Keys** | Drop in any sound and play it like a piano, always in tune. |
+| **Stardust** | Turns any sound into a soft cloud you can play. |
+| **Arp Attack** | Turns a chord into a fast running pattern that you draw. |
+| **Monster Growl** | A bass that talks. |
+| **Slap Happy** | A bass guitar with real sounding strings. |
+| **Drama Queen** | An orchestra: strings, trumpets, horns, giant drums and harp. |
+| **Kick Factory** | Builds a kick and tunes it to your song, from soft to hardcore. |
+| **Hat Trick** | Writes hi hats with rolls. |
 
-These two go on an audio track, and you sing or beatbox into them:
+These three go on an audio track, and you sing or beatbox into them:
 
 | Plugin | What it does |
 | --- | --- |
 | **Hum to Synth** | Hum a tune and a synth plays it. |
 | **Beatbox Buddy** | Beatbox and it plays real drums. |
+| **Back Me Up** | Sing with no music. It finds chords that fit and plays a band behind you. |
 
 **Effects**
 
@@ -84,12 +99,18 @@ These two go on an audio track, and you sing or beatbox into them:
 | **Alien Radio** | Metallic, broken alien voices and rising sweeps. |
 | **Spin Me** | Moves the sound around your head. Use headphones. |
 | **Where Am I** | Puts the sound in a real place, such as a club bathroom, a car or under water. |
+| **Finger Paint** | Move a dot and two effects follow it. It can repeat your movement in time. |
+| **Doodle** | Draw a line and the sound follows it. |
+| **Split Personality** | A different effect for the low, the middle and the top. |
+| **Swing Set** | Adds bounce to a loop that is already finished. |
+| **Rainy Day** | Rain, old records, wind, a crowd or a party next door behind your song. |
 
 **Mixing and mastering**
 
 | Plugin | What it does |
 | --- | --- |
 | **Drum Enhancer** | One big knob to make drums hit harder. |
+| **Drum Swap** | Changes the kick, snare or hat in a finished loop for a better one. |
 | **Bass Enhancer** | Weight, crunch and phone bass for your 808. |
 | **Wide Eyes** | Makes sounds wider and checks they still work in mono. |
 | **Maxxer** | Makes everything loud and shiny, even the quiet details. |
@@ -101,6 +122,9 @@ These two go on an audio track, and you sing or beatbox into them:
 | **Vibe Match** | Moves the balance of your song towards a song you like. |
 | **Car Test** | Plays your mix as if it was on a phone, in a car or in a club. |
 | **Key Buddy** | Tells you the key, the speed, and the notes and chords that fit. |
+| **Song Map** | Plans your whole song, shows what comes next and makes every drop hit. |
+| **Side By Side** | Switch between your song and songs you love, at the same loudness. |
+| **Ready To Upload** | Checks your finished song and tells you if it is ready for Spotify and YouTube. |
 
 Master Enhancer used to be called MSG Master. Old projects that use MSG Master open with Master Enhancer.
 
@@ -389,7 +413,7 @@ They all work the same way:
 2. Turn the big knob to set how much you want.
 3. Click **Surprise me** for a random sound. Keep clicking until you like one.
 
-A good order for a vocal track is Click Fixer, Room Cleaner, Note Surgeon, MSG, Level Buddy, then any effects. A good order for the master track is Master Enhancer, then Mix Buddy, then Car Test last. You do not need all of them. Start with one and add another only if you need it.
+A good order for a vocal track is Click Fixer, Room Cleaner, Note Surgeon, MSG, Level Buddy, then any effects. A good order for the master track is Master Enhancer, then Mix Buddy, then Side By Side, then Ready To Upload, then Car Test last. You do not need all of them. Start with one and add another only if you need it.
 
 ## How to use the plugins that work a little differently
 
@@ -421,6 +445,30 @@ Good to know:
 **Vibe Match:** put it on the master track. Drop in a finished song you like, then play your own song. If you have no song to drop in, pick a style.
 
 **Car Test:** it changes what you hear, so it turns itself off when you export. Leave **Off when exporting** on.
+
+**Robot Popstar:** type your words in the box and play a melody. Every note sings the next piece of a word. If it says a word wrong, spell it how it sounds. **Say my words** lets you hear them without playing.
+
+**Flip It, Anything Keys and Stardust:** drop a sound on the picture, or double click to pick one. Each has a starting sound, so you can try it first. If the sound is somebody else's recording, you need their permission before you put the song out.
+
+**Drum Swap:** put it on a drum loop. Pick the drum it should listen for, then pick a new one from a kit or drop in your own.
+
+**Arp Attack, Hat Trick and Kick Factory:** they play when you press play in your DAW. Click the boxes to draw your own pattern. When you like it, use **Drag MIDI** or **Drag audio**. Kick Factory plays from your keys until you pick a beat in **Play**.
+
+**Doodle:** draw on the pink picture with your mouse, or click a shape under it. Up is loud or bright, down is quiet or dark.
+
+**Finger Paint:** the bottom left corner is clean. Click **Record**, move the dot while your song plays, then let go. It repeats your movement.
+
+**Swing Set:** your DAW must be at the same speed as the loop, and the loop must start on the beat.
+
+**Oops:** leave it on your vocal track. When you sing something good, drag **Last 4 bars** or **Since play** into your song. It forgets everything when you close the project.
+
+**Back Me Up:** click **Learn my singing**, press play in your DAW and sing in time with the click. Then click **I am done**. Use headphones. Click a chord to change it.
+
+**Song Map:** put it on the master track. Pick a plan, then move your song parts to fit the map. It starts at bar 1.
+
+**Side By Side:** put it on the master track and drop in a song you like. Your export is always your own song.
+
+**Ready To Upload:** put it last on the master track. Press play at the start and let the whole song play once. Teal is good, yellow means look, pink means fix.
 
 **Hum to Synth, Beatbox Buddy and Pitch Mirror:** use headphones, so the microphone only hears you.
 
@@ -486,7 +534,7 @@ There are three test programs.
 - `HardTuneDspTests` checks the autotune engine on its own (pitch detection, snapping to the key, and pitch shifting).
 - `MSGTests` runs every preset of MSG, MSG Doubler, Master Enhancer and Bass Enhancer on a made-up voice, song and 808. It checks for clipping, broken numbers, timing, autotune accuracy, key and scale, transpose, retune speed, the EQ, tone match, every glitch type, glitch automation, chop timing, every More FX effect, the Doubler and its recording, the Auto EQ, the quick setup, every stem tool, sidechain ducking, Link (genre follow, linked Make room and Balance my stems), the ceiling, the loudness meter, every Bass Enhancer control, its note display, kick duck and pump, and saving settings. It also writes WAV files to listen to and pictures of every window and tab.
 
-- `FxTests` does the same for the other 67 plugins. For each one it checks every preset, that every control changes the sound, saving, 44.1 to 192 kHz, and that it does what it says. For Sample Lab it also checks finding the speed and key, splitting, stretching, and copying a melody.
+- `FxTests` does the same for the other 91 plugins. For each one it checks every preset, that every control changes the sound, saving, 44.1 to 192 kHz, and that it does what it says. For Sample Lab it also checks finding the speed and key, splitting, stretching, and copying a melody.
 
 ```sh
 cmake -B build -DCMAKE_BUILD_TYPE=Release -DMSG_BUILD_TESTS=ON
@@ -512,18 +560,18 @@ On Linux without a screen, run the last line with `xvfb-run -a` in front.
 | `source/msg/Theme.h` | The look: colours, knobs, cards, the top bar and the tabs. |
 | `source/vocal/` | The MSG vocal plugin: settings, presets, sound and window. |
 | `source/doubler/` | MSG Doubler: settings, presets, sound, recording and window. |
-| `source/fx/` | The shared base for the 67 smaller plugins: controls, presets, window, filters, delays and pitch tools. |
-| `source/plugins/` | The 67 smaller plugins, one file each. |
+| `source/fx/` | The shared base for the 91 smaller plugins: controls, presets, window, filters, delays and pitch tools. |
+| `source/plugins/` | The 91 smaller plugins, one file each. |
 | `source/lab/` | Sample Lab's stem splitter, melody finder, speed and key finder, and time stretch. |
 | `assets/models/` | The trained models for Sample Lab. `tools/export_models.py` made them. |
-| `assets/words/` | The word list for Lyric Pad. `tools/make_words.py` made it. |
-| `licenses/` | Licences for other people's work inside Sample Lab, Key Buddy and Lyric Pad. |
+| `assets/words/` | The word list for Lyric Pad (`tools/make_words.py` made it) and how words sound for Robot Popstar (`tools/make_sounds.py`). |
+| `licenses/` | Licences for other people's work inside Sample Lab, Key Buddy, Flip It, Lyric Pad and Robot Popstar. |
 | `source/msg/VoxFx.h` | The More FX effects: vocoder, sub voice, ring mod, megaphone, whisper, flanger and the filter sweep. |
 | `source/master/` | Master Enhancer: genres, track types, stem tools, quick setup, sound and window. |
 | `source/bass/` | Bass Enhancer: settings, presets, bass tools, sound and window. |
 | `source/master/Link.h` | How the Master Enhancers talk to each other. |
 | `tests/DspTests.cpp` | Autotune engine tests. |
 | `tests/MsgTests.cpp` | Full tests for MSG, MSG Doubler, Master Enhancer and Bass Enhancer. |
-| `tests/FxTests.cpp`, `FxSpecific.h` | Tests for the other 67. |
-| `tests/Showcase.h`, `Showcase2.h` | Make two short demo songs using only these plugins (`FxTests renders showcase` and `showcase2`). |
+| `tests/FxTests.cpp`, `FxSpecific.h`, `FxSpecific2.h` | Tests for the other 91. |
+| `tests/Showcase.h`, `Showcase2.h`, `Showcase4.h` | Make three short demo songs using only these plugins (`FxTests renders showcase`, `showcase2` and `showcase4`). |
 | `installer/` | The Mac and Windows installer files. |
