@@ -158,6 +158,7 @@ public:
         const auto v = heard();
         pool.addJob ([this, v, singleNotes] { begin(); doListen (v, singleNotes != 0); });
     }
+    void lastLevelsForTest (std::vector<float> v) { lastLevels = std::move (v); }
     bool busy() const { return pool.getNumJobs() > 0; }
     void waitUntilReady() const { while (busy()) juce::Thread::sleep (5); }
     float progress() const { return amount.load(); }

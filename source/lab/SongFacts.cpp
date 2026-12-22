@@ -42,7 +42,7 @@ void newSound (const juce::AudioBuffer<float>& b, std::vector<float>& all, std::
 
 void findKey (const juce::AudioBuffer<float>& b, int& key, bool& minor)
 {
-    constexpr int order = 13, size = 1 << order;
+    static constexpr int order = 13, size = 1 << order;
     juce::dsp::FFT fft (order);
     std::vector<float> work ((size_t) size * 2);
     std::array<double, 12> chroma {};
@@ -156,7 +156,7 @@ SongFacts findFacts (const juce::AudioBuffer<float>& b)
         if (s > best) { best = s; guess = bpm; }
     }
     // Then line a row of clicks up with the whole song to get it exact.
-    constexpr int bins = 96;
+    static constexpr int bins = 96;
     auto fold = [&] (double bpm, double& phase)
     {
         const double lag = perSecond * 60.0 / bpm;
@@ -176,7 +176,7 @@ SongFacts findFacts (const juce::AudioBuffer<float>& b)
     const double middle = guess;
     for (double bpm = middle * 0.985; bpm < middle * 1.015; bpm += 0.02) { double p; const double s = fold (bpm, p); if (s > top) { top = s; guess = bpm; phase = p; } }
     // Most songs use a whole number.
-    { double p; const double whole = std::round (guess); if (std::abs (whole - guess) < 0.35 && fold (whole, p) > top * 0.965) { guess = whole; phase = p; } }
+    { double p; const double whole = std::round (guess); const double near = std::abs (whole - guess); if (near < 0.35 && fold (whole, p) > top * (near < 0.12 ? 0.9 : 0.965)) { guess = whole; phase = p; } }
     out.bpm = std::round (guess * 100.0) / 100.0;
 
     // Which of the four beats starts the bar? Bass drums and new chords give it away.

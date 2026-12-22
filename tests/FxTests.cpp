@@ -5,6 +5,7 @@
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <iostream>
 #include <set>
+#include <thread>
 
 using namespace msg;
 using namespace msg::fx;
@@ -240,6 +241,23 @@ int main (int argc, char** argv)
     outDir = juce::File::getCurrentWorkingDirectory().getChildFile (argc > 1 ? argv[1] : "fx-renders");
     outDir.createDirectory();
     const juce::String only (argc > 2 ? argv[2] : "");
+    // FxTests <folder> try <song>: put a real song through Sample Lab and listen to the results.
+    if (only == "try" && argc > 3)
+    {
+        for (auto& e : allPlugins()) if (juce::String (e.key) == "SampleLab")
+        {
+            Rig r (e, false); auto& lab = dynamic_cast<SampleLab&> (*r.proc.engine);
+            lab.loadFile (juce::File::getCurrentWorkingDirectory().getChildFile (argv[3])); lab.waitUntilReady();
+            const auto s = lab.current(); if (s == nullptr) { std::cout << lab.message() << std::endl; return 1; }
+            std::cout << s->name << ": " << s->facts.bpm << " bpm, " << lab::keyName (s->facts.key, s->facts.minor) << ", first beat " << s->facts.firstBeat << ", " << s->audio.hits.size() << " hits, " << s->audio.length / 44100.0 << " s, split " << s->split << std::endl;
+            for (int k = 0; k < 4; ++k) { auto b = lab.stem (k); std::cout << "  " << lab::kStemNames[k] << " " << db (b.getRMSLevel (0, 0, b.getNumSamples())) << " dB" << std::endl; writeWavFile (b, 44100.0, outDir.getChildFile ("try " + juce::String (lab::kStemNames[k]) + ".wav")); }
+            lab.lastLevelsForTest ({ 1, 0, 0, 1 }); lab.findMelody (1); lab.waitUntilReady(); std::cout << "  " << lab.message() << std::endl;
+            r.set ("play", 2); r.head.bpm = std::round (s->facts.bpm * 1.12); writeWav (r.run (Buf (2, (int) (10 * SR))), "try faster"); snapshots (r);
+        }
+        return 0;
+    }
+    // FxTests <folder> stress <song>: only the busy part of the Sample Lab test, for thread checkers.
+    if (only == "stress" && argc > 3) { for (auto& e : allPlugins()) if (juce::String (e.key) == "SampleLab") stress (e, juce::File::getCurrentWorkingDirectory().getChildFile (argv[3])); return failures; }
     int ran = 0;
     for (auto& e : allPlugins())
     {

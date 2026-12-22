@@ -1,3 +1,17 @@
+static void stress (const Entry& e, const juce::File& file)
+{
+        // Play without stopping while songs load and everything on screen is clicked.
+        Rig busy (e, false); auto& b = dynamic_cast<SampleLab&> (*busy.proc.engine); busy.proc.setPlayConfigDetails (0, 2, SR, 256); busy.proc.prepareToPlay (SR, 256);
+        busy.set ("play", 1); busy.set ("clonevol", 60); std::atomic<bool> stop { false }, good { true };
+        std::thread sound ([&] { double at = 0; int note = 36; while (! stop) { Buf x (2, 256); juce::MidiBuffer m; m.addEvent (juce::MidiMessage::noteOff (1, note), 0); note = 36 + (note - 35) % 40; m.addEvent (juce::MidiMessage::noteOn (1, note, 0.7f), 60); busy.head.ppq = at; at += 256 / SR * 2; busy.proc.processBlock (x, m); if (! finite (x)) good = false; } });
+        for (int k = 0; k < 3; ++k)
+        {
+            if (k == 1) b.loadDemo(); else b.loadFile (file);
+            for (int q = 0; q < 60 || (q < 4000 && b.busy()); ++q) { b.setRegion (q * 9000.0 * (q % 7), 1 << (q % 4)); if (q % 25 == 0) b.findMelody (q & 1); if (q % 11 == 0) b.setSpeed (80 + q % 90); busy.set ("chop", (float) (q % 5)); busy.set ("play", (float) (q % 4)); b.audition = q % 16; juce::Thread::sleep (4); if (b.busy() && q > 200) juce::Thread::sleep (10); }
+        }
+        stop = true; sound.join(); check (good, "nothing breaks while it plays, loads and is clicked at the same time");
+}
+
 // Checks that a control does what its description says. One block per plugin.
 static void specific (const Entry& e)
 {
@@ -311,6 +325,7 @@ static void specific (const Entry& e)
         r.neutral(); r.set ("clonevol", 100); for (const char* z : { "vocals", "drums", "bass", "other" }) r.set (z, 0); r.set ("play", 2); r.head.bpm = 120; const auto cl = r.run (Buf (2, (int) (8 * SR))); writeWav (cl, "Sample Lab clone"); check (rms (cl) > -35.0, "a synth plays the copied melody");
         const auto part = sl.renderRegion (valuesOf (r.proc)); check (std::abs (part.getNumSamples() - 8 * 48000) < 4, "the part you drag out is exactly 4 bars");
         sl.loadFile (outDir.getChildFile ("not there.wav")); sl.waitUntilReady(); check (sl.message().contains ("can not find"), "a missing file is explained");
+        stress (e, file);
         { SampleLab quickClose; quickClose.loadFile (file); } check (true, "closing it while it works is safe");
         Rig empty (e, false); empty.proc.setCurrentProgram (0); check (rms (empty.run (Buf (2, 48000))) < -100.0, "silent with no song"); auto ed = std::unique_ptr<juce::AudioProcessorEditor> (empty.proc.createEditor()); ed->setSize (1100, 740); { auto f = outDir.getChildFile ("window Sample Lab empty.png"); f.deleteFile(); juce::FileOutputStream os (f); juce::PNGImageFormat().writeImageToStream (ed->createComponentSnapshot (ed->getLocalBounds()), os); }
     }
