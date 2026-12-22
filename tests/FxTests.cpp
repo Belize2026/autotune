@@ -143,7 +143,7 @@ static Buf mouth (double sec, double rate = SR)
 }
 static bool singsOnly (const juce::String& key)
 {
-    static const juce::StringArray k { "HarmonySquad", "VoiceSwap", "ScreamMachine", "LevelBuddy", "LastWord", "ClickFixer", "PitchMirror", "HumSynth" };
+    static const juce::StringArray k { "HarmonySquad", "VoiceSwap", "ScreamMachine", "LevelBuddy", "LastWord", "ClickFixer", "PitchMirror", "HumSynth", "NoteSurgeon" };
     return k.contains (key);
 }
 static Buf wavOf (const juce::String& key, double sec, double rate = SR) 
@@ -161,6 +161,7 @@ struct Rig
     {
         proc.setPlayHead (&head);
         if (auto* shop = dynamic_cast<SpeedShop*> (proc.engine.get()); shop != nullptr && demo) { auto x = std::make_shared<SpeedShop::Song>(); x->audio = song (12.0, SpeedShop::kRate); x->name = "test"; x->picture.assign (600, 0.5f); shop->setSong (x); }
+        if (auto* s = dynamic_cast<NoteSurgeon*> (proc.engine.get()); s != nullptr && demo) s->learnBuffer (voice (12.0), SR);
         // Sample Lab needs something to play.
         if (auto* lab = dynamic_cast<SampleLab*> (proc.engine.get()); lab != nullptr && demo) { lab->loadDemo(); lab->findMelody (1); lab->waitUntilReady(); }
     }
@@ -191,7 +192,7 @@ static void snapshots (Rig& rig)
     if (auto* pad = dynamic_cast<LyricPad*> (rig.proc.engine.get())) pad->setText ("I found you on a tiny screen\nyou left me on read\nnow I hear your ringtone in my head\n\nglitter on the keyboard\ntears on the screen\nprettiest robot you have ever seen");
     if (auto* key = dynamic_cast<KeyBuddy*> (rig.proc.engine.get())) { rig.run (song (9.0)); key->think(); }
     std::unique_ptr<juce::AudioProcessorEditor> ed (rig.proc.createEditor());
-    ed->setSize (1100, 740);
+    ed->setSize (rig.proc.info.width, 740);
     Tabs* tabs = nullptr;
     std::function<void (juce::Component&)> find = [&] (juce::Component& c)
     {
@@ -247,7 +248,7 @@ static void general (const Entry& e)
     if (! info.instrument)
     {
         Buf quiet (2, (int) SR * 2); quiet.clear();
-        check (rms (rig.run (quiet)) < -60.0, "silence in, silence out");
+        check (rms (rig.run (quiet, 512, SR, {}, key == "NoteSurgeon" ? 100.0 : -1.0)) < -60.0, "silence in, silence out");
         rig.set (info.mix == 1 ? "mix" : info.params[0].id, 0.0f);
         const auto off = rig.run (in);
         const int lat = rig.proc.getLatencySamples();
@@ -279,6 +280,7 @@ static void general (const Entry& e)
     if (key == "PitchMirror") dead.removeString ("Strict");      // this one only changes the picture
     if (key == "VibeMatch") { dead.removeString ("Width"); dead.removeString ("Biggest change"); }      // tested below
     if (key == "LyricPad") { dead.removeString ("One line lasts"); dead.removeString ("Lyrics start at"); }
+    if (key == "NoteSurgeon") dead.removeString ("Slide");      // this singer never slides, tested below
     if (key == "CarTest") dead.removeString ("Off when exporting");      // tested below
     if (key == "AcidIdol") dead.removeString ("Scale");      // only for the New line button, tested below
     check (dead.isEmpty(), dead.isEmpty() ? "every control changes the sound" : "these controls do nothing: " + dead.joinIntoString (", "));
@@ -301,6 +303,7 @@ static void general (const Entry& e)
 #include "FxSpecific.h"
 #include "Showcase.h"
 #include "Showcase2.h"
+#include "Showcase3.h"
 
 int main (int argc, char** argv)
 {
@@ -327,6 +330,22 @@ int main (int argc, char** argv)
     if (only == "stress" && argc > 3) { for (auto& e : allPlugins()) if (juce::String (e.key) == "SampleLab") stress (e, juce::File::getCurrentWorkingDirectory().getChildFile (argv[3])); return failures; }
     if (only == "showcase") { showcase(); return 0; }
     if (only == "showcase2") { showcase2(); return 0; }
+    if (only.startsWith ("notes="))       // prints the pitch and the notes Note Surgeon finds in a sound file
+    {
+        juce::AudioBuffer<float> b; if (! readSound (juce::File (only.substring (6)), b, SR, 400.0)) return 1;
+        notes::Take t; t.rate = SR; for (int c = 0; c < 2; ++c) t.audio[c].assign (b.getReadPointer (c), b.getReadPointer (c) + b.getNumSamples());
+        notes::study (t); for (float p : t.pitch) std::cout << p << "\n";
+        std::cout << "notes\n"; for (auto& n : notes::findNotes (t)) std::cout << n.s0 << " " << n.s1 << " " << n.found << "\n";
+        for (int k = 0; k < 4; ++k) for (auto& e : allPlugins()) if (juce::String (e.key) == "NoteSurgeon")        // and sings it back in four ways
+        {
+            Rig r (e, false); auto& s = dynamic_cast<NoteSurgeon&> (*r.proc.engine); s.learnBuffer (b, SR); r.proc.setCurrentProgram (k == 1 ? 2 : 1); if (k == 0) r.set ("shift", 5);
+            if (k == 2) r.set ("shift", -12);
+            if (k == 3) r.set ("size", 5);
+            const char* names[] = { "up 5", "robot", "down 12", "tiny" }; writeWav (r.run (b), juce::String ("real ") + names[k]);
+        }
+        return 0;
+    }
+    if (only == "showcase3") { showcase3(); return 0; }
     int ran = 0;
     for (auto& e : allPlugins())
     {

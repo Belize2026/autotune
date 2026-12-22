@@ -408,18 +408,18 @@ public:
         setLookAndFeel (&look);
         addAndMakeVisible (content);
         setResizable (true, true);
-        setResizeLimits (ContentType::baseW * 6 / 10, ContentType::baseH * 6 / 10,
-                         ContentType::baseW * 3 / 2, ContentType::baseH * 3 / 2);
+        setResizeLimits (content.baseW * 6 / 10, content.baseH * 6 / 10,
+                         content.baseW * 3 / 2, content.baseH * 3 / 2);
         if (auto* c = getConstrainer())
-            c->setFixedAspectRatio ((double) ContentType::baseW / ContentType::baseH);
-        setSize (ContentType::baseW * 9 / 10, ContentType::baseH * 9 / 10);
+            c->setFixedAspectRatio ((double) content.baseW / content.baseH);
+        setSize (content.baseW * 9 / 10, content.baseH * 9 / 10);
     }
     ~ScaledEditor() override { setLookAndFeel (nullptr); }
 
     void resized() override
     {
-        content.setTransform (juce::AffineTransform::scale ((float) getWidth() / (float) ContentType::baseW));
-        content.setBounds (0, 0, ContentType::baseW, ContentType::baseH);
+        content.setTransform (juce::AffineTransform::scale ((float) getWidth() / (float) content.baseW));
+        content.setBounds (0, 0, content.baseW, content.baseH);
     }
     void paint (juce::Graphics& g) override { g.fillAll (colours::ink); }
 

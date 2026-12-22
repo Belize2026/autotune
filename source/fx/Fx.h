@@ -47,12 +47,14 @@ struct Info
     int extraHeight = 0;         // room for the engine's own picture or editor above the controls
     int extraTab = 0;            // the tab that shows it
     bool surprise = true;        // shows the "Surprise me" button
+    int width = 1100;            // how wide the window is
 };
 
 struct Transport
 {
     double bpm = 120.0, ppq = 0.0, beatsPerSample = 0.0;   // ppq counts beats
     bool playing = false;
+    double seconds = 0.0;        // where the song is, in seconds from its start
 };
 
 class FxProcessor;
@@ -75,6 +77,7 @@ public:
     virtual void save (juce::ValueTree&) {}
     virtual void load (const juce::ValueTree&) {}
     virtual void presetChosen (int /*index*/) {}
+    virtual bool belongsToSong (const juce::String& /*id*/) const { return false; }     // presets leave these controls alone
     virtual void surprise (juce::Random&) {}
     // The picture in the left panel. Return false to show the normal wave.
     virtual bool draw (juce::Graphics&, juce::Rectangle<float>) { return false; }

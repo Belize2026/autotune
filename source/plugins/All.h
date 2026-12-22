@@ -66,6 +66,7 @@
 #include "plugins/SpeedShop.h"
 #include "plugins/LyricPad.h"
 #include "plugins/SadPiano.h"
+#include "plugins/NoteSurgeon.h"
 
 namespace msg::fx
 {
@@ -123,6 +124,7 @@ inline std::vector<Entry> allPlugins()
         entry<SpeedShop> ("SpeedShop"),
         entry<LyricPad> ("LyricPad"),
         entry<SadPiano> ("SadPiano"),
+        entry<NoteSurgeon> ("NoteSurgeon"),
     };
 }
 } // namespace msg::fx

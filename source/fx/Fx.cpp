@@ -85,7 +85,7 @@ void FxProcessor::setCurrentProgram (int index)
     index = juce::jlimit (0, (int) info.presets.size() - 1, index);
     currentProgram = index;
     for (auto* p : getParameters())
-        if (auto* rp = dynamic_cast<juce::RangedAudioParameter*> (p)) rp->setValueNotifyingHost (rp->getDefaultValue());
+        if (auto* rp = dynamic_cast<juce::RangedAudioParameter*> (p); rp != nullptr && ! engine->belongsToSong (rp->getParameterID())) rp->setValueNotifyingHost (rp->getDefaultValue());
     for (auto& [id, value] : info.presets[(size_t) index].settings)
     {
         auto* p = apvts.getParameter (id);
@@ -176,6 +176,9 @@ void FxProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuff
         {
             if (auto b = pos->getBpm()) if (*b > 20.0 && *b < 400.0) t.bpm = *b;
             if (auto p = pos->getPpqPosition()) { t.ppq = *p; t.playing = pos->getIsPlaying(); }
+            if (auto k = pos->getTimeInSamples()) t.seconds = (double) *k / getSampleRate();
+            else if (auto q = pos->getTimeInSeconds()) t.seconds = *q;
+            else t.seconds = t.ppq * 60.0 / t.bpm;
         }
     t.beatsPerSample = t.bpm / (60.0 * getSampleRate());
     if (! t.playing) t.ppq = freePpq;
@@ -221,6 +224,7 @@ void FxProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuff
         }
         engine->process (L + start, R + start, len, smooth.data(), t);
         t.ppq += t.beatsPerSample * len;
+        t.seconds += len / getSampleRate();
 
         for (int i = 0; i < len; ++i)
         {
@@ -256,10 +260,11 @@ namespace
 class FxContent : public juce::Component, private juce::Timer
 {
 public:
-    static constexpr int baseW = 1100, baseH = 740;
+    static constexpr int baseH = 740;
+    const int baseW;
 
     explicit FxContent (FxProcessor& p)
-        : proc (p), top (p, juce::ImageCache::getFromMemory (BinaryData::logo_png, BinaryData::logo_pngSize), p.info.name),
+        : baseW (p.info.width), proc (p), top (p, juce::ImageCache::getFromMemory (BinaryData::logo_png, BinaryData::logo_pngSize), p.info.name),
           tabs (names (p.info)), keys (p.keyboard, juce::MidiKeyboardComponent::horizontalKeyboard)
     {
         addAndMakeVisible (top);

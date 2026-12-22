@@ -1,6 +1,6 @@
 # MSG by autism idol
 
-MSG is a pack of 70 plugins that takes you from an empty project to a finished song. Every control has a short description under it, so you never have to guess.
+MSG is a pack of 71 plugins that takes you from an empty project to a finished song. Every control has a short description under it, so you never have to guess.
 
 They all work on Mac (AU and VST3) and Windows (VST3). They also build on Linux.
 
@@ -12,6 +12,7 @@ They all work on Mac (AU and VST3) and Windows (VST3). They also build on Linux.
 | --- | --- |
 | **MSG** | Autotune, EQ, a full vocal chain, effects and glitch. Goes on your vocal track. |
 | **MSG Doubler** | Makes a double of your vocal. |
+| **Note Surgeon** | Turns your vocal into notes you can drag. Change the tune, the timing and the voice of every single word. |
 | **Room Cleaner** | Removes hiss, hum, room echo and harsh S sounds from a bedroom recording. Put it first. |
 | **Click Fixer** | Removes clicks, mouth sounds and P pops, and rebuilds parts that were recorded too loud. |
 | **Level Buddy** | Moves the volume for you, so every word is just as loud. |
@@ -388,11 +389,26 @@ They all work the same way:
 2. Turn the big knob to set how much you want.
 3. Click **Surprise me** for a random sound. Keep clicking until you like one.
 
-A good order for a vocal track is Click Fixer, Room Cleaner, MSG, Level Buddy, then any effects. A good order for the master track is Master Enhancer, then Mix Buddy, then Car Test last. You do not need all of them. Start with one and add another only if you need it.
+A good order for a vocal track is Click Fixer, Room Cleaner, Note Surgeon, MSG, Level Buddy, then any effects. A good order for the master track is Master Enhancer, then Mix Buddy, then Car Test last. You do not need all of them. Start with one and add another only if you need it.
 
 ## How to use the plugins that work a little differently
 
 **Pad Lab:** drop sounds onto the pads, or drop one long sound and click **Cut into 16**. Play the pads from C1 up, or click them.
+
+**Note Surgeon:** put it on your vocal track, before MSG and before any reverb or echo. Click **Listen to my track**, press play in your DAW, and press stop when the vocal is done. Your words turn into shapes you can drag.
+
+1. **Move** changes the tune (up and down) or the timing (sideways). **Length**, **Bend**, **Wobble**, **Drift**, **Voice size**, **Loudness** and **Cut** do what they say.
+2. Hold Shift to pick more than one note, or drag a box around a few. A double click puts a note back to how you sang it.
+3. **New tune** writes a new melody for your words. **Stutter** chops a note up.
+4. The **Settings for all notes** tab has Robot, Tight timing and Backing singers.
+5. The mouse wheel scrolls. Ctrl or Cmd with the wheel zooms.
+
+Good to know:
+
+- It works on one voice at a time. It can not split chords or two singers.
+- If your song has more than one vocal track, put one on each.
+- If you move the vocal to another place in your DAW, or record it again, click **Listen to my track** again.
+- Your recording is saved on this computer, not inside the project file. If you open the project on another computer, it keeps your edits and asks to hear the vocal again.
 
 **Speed Shop:** drop in a song, pick a preset, click **Play** to hear it, then click **Make my version**. When it is ready, drag it into your DAW, or click the same button to save it.
 
@@ -470,7 +486,7 @@ There are three test programs.
 - `HardTuneDspTests` checks the autotune engine on its own (pitch detection, snapping to the key, and pitch shifting).
 - `MSGTests` runs every preset of MSG, MSG Doubler, Master Enhancer and Bass Enhancer on a made-up voice, song and 808. It checks for clipping, broken numbers, timing, autotune accuracy, key and scale, transpose, retune speed, the EQ, tone match, every glitch type, glitch automation, chop timing, every More FX effect, the Doubler and its recording, the Auto EQ, the quick setup, every stem tool, sidechain ducking, Link (genre follow, linked Make room and Balance my stems), the ceiling, the loudness meter, every Bass Enhancer control, its note display, kick duck and pump, and saving settings. It also writes WAV files to listen to and pictures of every window and tab.
 
-- `FxTests` does the same for the other 66 plugins. For each one it checks every preset, that every control changes the sound, saving, 44.1 to 192 kHz, and that it does what it says. For Sample Lab it also checks finding the speed and key, splitting, stretching, and copying a melody.
+- `FxTests` does the same for the other 67 plugins. For each one it checks every preset, that every control changes the sound, saving, 44.1 to 192 kHz, and that it does what it says. For Sample Lab it also checks finding the speed and key, splitting, stretching, and copying a melody.
 
 ```sh
 cmake -B build -DCMAKE_BUILD_TYPE=Release -DMSG_BUILD_TESTS=ON
@@ -496,8 +512,8 @@ On Linux without a screen, run the last line with `xvfb-run -a` in front.
 | `source/msg/Theme.h` | The look: colours, knobs, cards, the top bar and the tabs. |
 | `source/vocal/` | The MSG vocal plugin: settings, presets, sound and window. |
 | `source/doubler/` | MSG Doubler: settings, presets, sound, recording and window. |
-| `source/fx/` | The shared base for the 66 smaller plugins: controls, presets, window, filters, delays and pitch tools. |
-| `source/plugins/` | The 66 smaller plugins, one file each. |
+| `source/fx/` | The shared base for the 67 smaller plugins: controls, presets, window, filters, delays and pitch tools. |
+| `source/plugins/` | The 67 smaller plugins, one file each. |
 | `source/lab/` | Sample Lab's stem splitter, melody finder, speed and key finder, and time stretch. |
 | `assets/models/` | The trained models for Sample Lab. `tools/export_models.py` made them. |
 | `assets/words/` | The word list for Lyric Pad. `tools/make_words.py` made it. |
@@ -508,6 +524,6 @@ On Linux without a screen, run the last line with `xvfb-run -a` in front.
 | `source/master/Link.h` | How the Master Enhancers talk to each other. |
 | `tests/DspTests.cpp` | Autotune engine tests. |
 | `tests/MsgTests.cpp` | Full tests for MSG, MSG Doubler, Master Enhancer and Bass Enhancer. |
-| `tests/FxTests.cpp`, `FxSpecific.h` | Tests for the other 66. |
+| `tests/FxTests.cpp`, `FxSpecific.h` | Tests for the other 67. |
 | `tests/Showcase.h`, `Showcase2.h` | Make two short demo songs using only these plugins (`FxTests renders showcase` and `showcase2`). |
 | `installer/` | The Mac and Windows installer files. |
