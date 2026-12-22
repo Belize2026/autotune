@@ -5,16 +5,35 @@
 // Shared look for MSG, MSG Doubler and the Master Enhancer: pink, teal and yellow cards with ink outlines.
 namespace msg
 {
+// Not constant, because Calm View swaps them all. Only the screen uses them.
 namespace colours
 {
-    const juce::Colour pink   { 0xffff3d9a };
-    const juce::Colour teal   { 0xff45cdb9 };
-    const juce::Colour tealLt { 0xffa9ece1 };
-    const juce::Colour yellow { 0xfffff13b };
-    const juce::Colour ink    { 0xff1c0a19 };
-    const juce::Colour paper  { 0xffffffff };
-    const juce::Colour soft   { 0xffffe6f2 };
-    const juce::Colour mute   { 0xff5f4a59 };
+    inline juce::Colour pink   { 0xffff3d9a };
+    inline juce::Colour teal   { 0xff45cdb9 };
+    inline juce::Colour tealLt { 0xffa9ece1 };
+    inline juce::Colour yellow { 0xfffff13b };
+    inline juce::Colour ink    { 0xff1c0a19 };
+    inline juce::Colour paper  { 0xffffffff };
+    inline juce::Colour soft   { 0xffffe6f2 };
+    inline juce::Colour mute   { 0xff5f4a59 };
+}
+
+// Calm View: softer colours, less movement and fewer controls. One switch for every MSG plugin on this computer.
+namespace calm
+{
+    inline bool now = false;
+    inline bool on() { return now; }
+    inline juce::File file() { return juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory).getChildFile ("AutismIdol").getChildFile ("calm view.txt"); }
+    inline void apply (bool wanted)
+    {
+        now = wanted; struct Pair { juce::Colour& c; juce::uint32 loud, quiet; };
+        const Pair all[] = { { colours::pink, 0xffff3d9a, 0xff8f78a3 }, { colours::teal, 0xff45cdb9, 0xff7fa8a1 }, { colours::tealLt, 0xffa9ece1, 0xffdde7e3 }, { colours::yellow, 0xfffff13b, 0xffeee5cf },
+                             { colours::ink, 0xff1c0a19, 0xff35333e }, { colours::paper, 0xffffffff, 0xfff7f5f0 }, { colours::soft, 0xffffe6f2, 0xffe9e5ec }, { colours::mute, 0xff5f4a59, 0xff5b5964 } };
+        for (auto& p : all) p.c = juce::Colour (wanted ? p.quiet : p.loud);
+    }
+    inline void load() { apply (file().loadFileAsString().trim() == "on"); }
+    inline void save() { file().getParentDirectory().createDirectory(); file().replaceWithText (now ? "on" : "off"); }
+    inline juce::Array<juce::Component*>& windows() { static juce::Array<juce::Component*> w; return w; }
 }
 
 inline juce::Font font (float size, bool bold = false)
@@ -37,7 +56,8 @@ inline void drawCard (juce::Graphics& g, juce::Rectangle<float> r, juce::Colour 
 class Look : public juce::LookAndFeel_V4
 {
 public:
-    Look()
+    Look() { refresh(); }
+    void refresh()
     {
         setColour (juce::ComboBox::backgroundColourId, colours::paper);
         setColour (juce::ComboBox::textColourId, colours::ink);
@@ -300,6 +320,9 @@ public:
         addAndMakeVisible (presets);
         addAndMakeVisible (prev);
         addAndMakeVisible (next);
+        calmButton.setTooltip ("Calm View: softer colours, less movement and fewer controls. It works in every MSG plugin.");
+        calmButton.onClick = [] { calm::apply (! calm::on()); calm::save(); for (auto* w : calm::windows()) { if (auto* look = dynamic_cast<Look*> (&w->getLookAndFeel())) look->refresh(); w->sendLookAndFeelChange(); w->repaint(); } };
+        addAndMakeVisible (calmButton);
     }
 
     void refresh()
@@ -312,8 +335,11 @@ public:
         const int w = getWidth();
         next.setBounds (w - 20 - 44, 17, 44, 42);
         prev.setBounds (w - 20 - 44 - 8 - 44, 17, 44, 42);
-        presets.setBounds (prev.getX() - 8 - 330, 17, 330, 42);
+        presets.setBounds (prev.getX() - 8 - 300, 17, 300, 42);
+        calmButton.setBounds (presets.getX() - 8 - 84, 17, 84, 42);
     }
+
+    void lookAndFeelChanged() override { calmButton.setToggleState (calm::on(), juce::dontSendNotification); }
 
     void paint (juce::Graphics& g) override
     {
@@ -327,12 +353,13 @@ public:
         if (logo.isValid())
         {
             const float h = 58.0f, w = h * (float) logo.getWidth() / (float) logo.getHeight();
+            g.setOpacity (calm::on() ? 0.55f : 1.0f);
             g.drawImage (logo, juce::Rectangle<float> (x, 8.0f, w, h), juce::RectanglePlacement::centred);
             x += w + 14.0f;
         }
         g.setColour (colours::paper);
         g.setFont (font (38.0f, true));
-        g.drawText (product, (int) x, 10, 420, 52, juce::Justification::left);
+        g.drawFittedText (product, (int) x, 10, calmButton.getX() - 10 - (int) x, 52, juce::Justification::left, 1, 0.7f);
     }
 
     std::function<void()> onPresetChosen;
@@ -351,7 +378,7 @@ private:
     juce::Image logo;
     juce::String product;
     juce::ComboBox presets;
-    juce::TextButton prev { "<" }, next { ">" };
+    juce::TextButton prev { "<" }, next { ">" }, calmButton { "Calm" };
 };
 
 //==============================================================================
@@ -407,6 +434,8 @@ public:
     {
         setLookAndFeel (&look);
         addAndMakeVisible (content);
+        calm::windows().add (this);
+        sendLookAndFeelChange();
         setResizable (true, true);
         setResizeLimits (content.baseW * 6 / 10, content.baseH * 6 / 10,
                          content.baseW * 3 / 2, content.baseH * 3 / 2);
@@ -414,7 +443,7 @@ public:
             c->setFixedAspectRatio ((double) content.baseW / content.baseH);
         setSize (content.baseW * 9 / 10, content.baseH * 9 / 10);
     }
-    ~ScaledEditor() override { setLookAndFeel (nullptr); }
+    ~ScaledEditor() override { calm::windows().removeFirstMatchingValue (this); setLookAndFeel (nullptr); }
 
     void resized() override
     {
@@ -426,6 +455,7 @@ public:
     ContentType& getContent() { return content; }
 
 private:
+    struct Start { Start() { calm::load(); } } start;     // first, so everything is made in the right colours
     Look look;
     ContentType content;
 };

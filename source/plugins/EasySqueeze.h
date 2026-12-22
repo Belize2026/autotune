@@ -1,6 +1,5 @@
 #pragma once
-#include "fx/Parts.h"
-#include "msg/Theme.h"
+#include "fx/Squash.h"
 
 namespace msg::fx
 {
@@ -35,7 +34,7 @@ public:
         return i;
     }
 
-    void prepare (double rate) override { gr = 0.0f; slow = 0.0f; for (int c = 0; c < 2; ++c) { side[c].reset(); dc[c].reset(); } in.setup (rate, 60.0f, 500.0f); out.setup (rate, 60.0f, 500.0f); in.reset(); out.reset(); make = 1.0f; level = 0.0f; }
+    void prepare (double rate) override { gr = 0.0f; slow = 0.0f; for (int c = 0; c < 2; ++c) { side[c].reset(); dc[c].reset(); } fair.prepare (rate); level = 0.0f; }
 
     void process (float* l, float* r, int n, const float* v, const Transport&) override
     {
@@ -46,7 +45,7 @@ public:
             const float x[2] = { l[i], r[i] }, key = std::max (std::abs (side[0].highpass (x[0])), std::abs (side[1].highpass (x[1]))); const float db = gainToDb (key + 1.0e-6f), over = db - line; float want = over <= -s.knee * 0.5f ? 0.0f : over >= s.knee * 0.5f ? over * slope : slope * (over + s.knee * 0.5f) * (over + s.knee * 0.5f) / (2.0f * s.knee);
             gr += (want - gr) * (want > gr ? up : down); slow += (gr - slow) * 0.00004f; const float g = dbToGain (-gr); shown.store (gr, std::memory_order_relaxed);
             float y[2]; for (int c = 0; c < 2; ++c) { const float d = 1.0f + warm * (0.4f + 0.12f * gr); y[c] = x[c] * g; if (warm > 0.003f && a > 0.003f) y[c] = lerp (y[c], dc[c].process (std::tanh (y[c] * d + 0.08f * warm) / d), std::min (1.0f, a * 10.0f) * warm); }
-            const float p = in.process (0.5f * (x[0] * x[0] + x[1] * x[1])), q = out.process (0.5f * (y[0] * y[0] + y[1] * y[1])), to = a < 0.003f ? 1.0f : v[makeup] > 0.5f ? juce::jlimit (0.7f, 8.0f, std::sqrt ((p + 1.0e-7f) / (q + 1.0e-7f))) : 1.0f; make += (to - make) * 0.0003f;
+            const float make = fair.process (0.5f * (x[0] * x[0] + x[1] * x[1]), 0.5f * (y[0] * y[0] + y[1] * y[1]), a > 0.003f && v[makeup] > 0.5f);
             float* io[2] = { l + i, r + i }; for (int c = 0; c < 2; ++c) { float z = y[c] * make; z = z * (1.0f - 0.4f * back) + x[c] * back * 0.6f; *io[c] = std::abs (z) < 0.98f || a < 0.003f ? z : softCeiling (z); }
         }
     }
@@ -56,6 +55,6 @@ public:
         auto b = r.withSizeKeepingCentre (r.getWidth(), 30.0f); g.setColour (colours::paper); g.fillRoundedRectangle (b, 8.0f); g.setColour (colours::pink); g.fillRoundedRectangle (b.withWidth (b.getWidth() * clamp01 (a / 20.0f)), 8.0f); g.setColour (colours::ink); g.drawRoundedRectangle (b, 8.0f, 2.0f); return true;
     }
 private:
-    Filter side[2]; DcBlock dc[2]; Envelope in, out; float gr = 0.0f, slow = 0.0f, make = 1.0f, level = 0.0f; std::atomic<float> shown { 0.0f };
+    Filter side[2]; DcBlock dc[2]; Fair fair; float gr = 0.0f, slow = 0.0f, level = 0.0f; std::atomic<float> shown { 0.0f };
 };
 } // namespace msg::fx

@@ -16,7 +16,10 @@ static void specific2 (const Entry& e)
     auto dropped = [&] (Crate& c, const juce::File& f) { const auto before = c.folder().findChildFiles (juce::File::findFiles, false, "*.flac"); const bool ok = c.loadFile (f); for (auto& q : c.folder().findChildFiles (juce::File::findFiles, false, "*.flac")) if (! before.contains (q)) mine.add (q); return ok; };
     auto quietBut = [&] (std::initializer_list<const char*> off) { for (auto* q : off) r.set (q, 0); };
     auto still = [] (double sec) { Buf b (2, (int) (sec * SR)); b.clear(); return b; };
-    juce::ignoreUnused (still, play, cents, hzOf, same, noteFile, dropped, quietBut);
+    // A note that is quiet for two seconds, then loud for two. gap() says how far apart they are after the plugin.
+    auto steps = [] (double hz = 330) { auto b = sine (4, hz, 0.5f); for (int c = 0; c < 2; ++c) b.applyGain (c, 0, (int) (2 * SR), 0.1f); return b; };
+    auto gap = [&] (double hz = 330) { const auto o = r.run (steps (hz)); return rms (o, 3.3, 3.9) - rms (o, 1.3, 1.9); };
+    juce::ignoreUnused (steps, gap, still, play, cents, hzOf, same, noteFile, dropped, quietBut);
 
     if (k == "RobotPopstar")
     {
@@ -188,6 +191,77 @@ static void specific2 (const Entry& e)
         const auto g1 = learn ({ 69, 72, 76, 72, 65, 69, 72, 69, 67, 72, 76, 72, 67, 71, 74, 71 }); check (g1.ok && names (g1) == "Am F C G", "it finds Am F C G: " + names (g1)); const auto g2 = learn ({ 62, 66, 69, 74, 64, 69, 73, 69, 66, 71, 74, 71, 67, 71, 74, 62 }); check (g2.ok && names (g2) == "D A Bm G", "it finds D A Bm G: " + names (g2)); b.forget = true; b.learning = true; r.run (still (4)); b.learning = false; check (! b.think (4).ok, "with no singing it says so");
         r.set ("key", 9); r.set ("scale", 1); r.set ("beatlike", 5); r.set ("basslike", 3); r.set ("chordslike", 3); r.set ("room", 0); r.set ("bright", 100); static const int fits[4][3] = { { 57, 60, 64 }, { 57, 60, 65 }, { 60, 64, 67 }, { 59, 62, 67 } }; auto o = r.run (still (8)); bool ok = true; for (int q = 0; q < 4; ++q) for (int h = 0; h < 3; ++h) ok = ok && tone (o, hzOf (fits[q][h]), q * 2 + 0.4, q * 2 + 1.9) > -34; check (ok, "it plays Am F C G when you did not sing yet"); r.set ("loop", 0); o = r.run (still (8)); check (tone (o, hzOf (65), 6.4, 7.9) > -34 && tone (o, hzOf (67), 6.4, 7.9) < -45, "a loop of 2 bars starts again after 2 bars"); r.set ("loop", 1);
         r.set ("chordslike", 4); check (rms (r.run (still (4))) < -80, "Nothing is nothing"); r.set ("beatlike", 2); o = r.run (still (4)); for (int q = 1; q < 8; ++q) ok = ok && rms (o, q * 0.5, q * 0.5 + 0.05) > -22; check (ok, "Rave has a kick on every beat"); r.head.playing = false; check (rms (r.run (still (2)), 0.5) < -70, "the band stops when your DAW stops"); r.head.playing = true; b.degrees[2] = 4; BackMeUp other; check (same (b, other) && other.degrees[2] == 4, "your chords are saved"); { bool sweet = true; for (int q = 0; q < 12; ++q) for (int d = 0; d < 7; ++d) for (bool m : { false, true }) sweet = sweet && ! BackMeUp::chordName (q, m, d).contains ("dim"); check (sweet, "no broken chords in any key"); } check (b.midi (valuesOf (r.proc)).getTrack (0)->getNumEvents() == 33, "Drag MIDI has the chords and the bass");
+    }
+    if (k == "WeightedBlanket")
+    {
+        for (auto* q : { "warm", "tuck", "match", "bottom" }) r.set (q, 0);
+        r.set ("weight", 0); const double free = gap(); r.set ("weight", 70); const double one = gap(); r.set ("kind", 1); const double two = gap(); check (std::abs (free - 20) < 0.3 && one < 15 && two < one - 2, "it holds loud parts down (" + juce::String (free, 1) + ", " + juce::String (one, 1) + ", " + juce::String (two, 1) + " dB apart)");
+        // After a loud part it lets go in two steps: some at once, the rest slowly.
+        auto in = steps(); for (int c = 0; c < 2; ++c) { in.applyGain (c, 0, (int) (2 * SR), 10.0f); in.applyGain (c, (int) (2 * SR), (int) (2 * SR), 0.1f); } auto back = [&] (float lift) { r.set ("lift", lift); const auto o = r.run (in); return rms (o, 3.7, 3.99) - rms (o, 2.2, 2.35); }; const double a = back (0), b = back (100); check (b > a + 0.5 || rms (r.run (in), 3.7, 3.99) < -27, "a heavy blanket lifts slowly (" + juce::String (a, 1) + " and " + juce::String (b, 1) + " dB)");
+    }
+    if (k == "Fidget")
+    {
+        r.set ("match", 0); r.set ("dirt", 0); r.set ("amount", 70); double before = 99; bool ok = true; juce::String all; for (int q = 0; q < 4; ++q) { r.set ("buttons", (float) q); const double g = gap(); ok = ok && g < before - 0.2; before = g; all << juce::String (g, 1) << " "; } check (ok, "bigger buttons hold tighter: " + all);
+        r.set ("attack", 0); r.set ("buttons", 3); auto in = steps(); const auto o = r.run (in); check (o.getMagnitude ((int) (2 * SR), 2400) < 2.0f * o.getMagnitude ((int) (3 * SR), 2400), "it grabs a sudden sound at once");
+        const auto hold = r.run (in); r.set ("busy", 100); const auto move = r.run (in); double lo = 99, hi = -99; for (double q = 2.05; q < 3.9; q += 0.25) { const double x = rms (move, q, q + 0.2) - rms (hold, q, q + 0.2); lo = std::min (lo, x); hi = std::max (hi, x); } check (hi - lo > 3, "it presses its own buttons in time (" + juce::String (hi - lo, 1) + " dB)");
+    }
+    if (k == "Routine")
+    {
+        r.set ("match", 0); r.set ("bottom", 0); r.set ("amount", 80); r.set ("same", 0); auto in = sine (12, 220, 0.06f); for (int q = 0; q < 24; ++q) for (int c = 0; c < 2; ++c) in.applyGain (c, (int) (q * 0.5 * SR), (int) (0.08 * SR), 9.0f);
+        auto calm_ = in; for (int c = 0; c < 2; ++c) for (int q = 16; q < 24; ++q) calm_.applyGain (c, (int) (q * 0.5 * SR), (int) (0.08 * SR), 1.0f / 9.0f); auto dip = [&] (const Buf& o) { return rms (o, 10.4, 10.48) - rms (o, 10.09, 10.14); };
+        const double live = dip (r.run (calm_)); r.set ("same", 100); const double routine = dip (r.run (calm_)); check (live < 0.5 && routine > 3, "it still moves in the same way when the drums stop (" + juce::String (live, 1) + " and " + juce::String (routine, 1) + " dB)");
+        // Calm View.
+        const bool was = calm::on(); std::unique_ptr<juce::AudioProcessorEditor> ed (r.proc.createEditor()); ed->setSize (1100, 740); auto shot = [&] { const auto im = ed->createComponentSnapshot (ed->getLocalBounds()); double colour = 0; for (int y = 0; y < im.getHeight(); y += 4) for (int x = 0; x < im.getWidth(); x += 4) { const auto c = im.getPixelAt (x, y); colour += std::max ({ c.getRed(), c.getGreen(), c.getBlue() }) - std::min ({ c.getRed(), c.getGreen(), c.getBlue() }); } return std::make_pair (im, colour); };
+        std::function<int (juce::Component&)> knobs = [&] (juce::Component& c) { int n = 0; for (auto* q : c.getChildren()) if (q->isVisible()) n += dynamic_cast<KnobCell*> (q) != nullptr || dynamic_cast<ChoiceCell*> (q) != nullptr || dynamic_cast<ToggleCell*> (q) != nullptr ? 1 : knobs (*q); return n; };
+        auto look = [&] (bool on) { calm::apply (on); for (auto* w : calm::windows()) { dynamic_cast<Look&> (w->getLookAndFeel()).refresh(); w->sendLookAndFeelChange(); } }; look (false); const auto loud = shot(); const int many = knobs (*ed); look (true); const auto soft = shot(); const int few = knobs (*ed);
+        check (soft.second < 0.5 * loud.second && many == 8 && few == 4, "Calm View has softer colours and " + juce::String (few) + " controls instead of " + juce::String (many)); { auto f = outDir.getChildFile ("calm Routine.png"); f.deleteFile(); juce::FileOutputStream s (f); juce::PNGImageFormat().writeImageToStream (soft.first, s); } look (was);
+    }
+    if (k == "OldHoodie")
+    {
+        for (auto* q : { "worn", "loose", "cosy", "match" }) r.set (q, 0);
+        r.set ("amount", 0); const auto in = sine (4, 440, 0.3f), plain = r.run (in); check (diffDb (in, plain, r.proc.getLatencySamples()) < -90, "with everything down it changes nothing"); r.set ("amount", 70); check (gap() < 14, "it hugs loud parts (" + juce::String (gap(), 1) + " dB apart)"); r.set ("amount", 0); r.set ("worn", 60); const auto o = r.run (in); check (tone (o, 880, 1, 3) > -60 && tone (o, 1320, 1, 3) > -50, "worn tape adds warm extra tones"); r.set ("worn", 0); r.set ("loose", 100); check (tone (r.run (in), 440, 0.5, 3.5) < tone (in, 440, 0.5, 3.5) - 1.0, "loose threads wobble the note");
+    }
+    if (k == "BigFeelings")
+    {
+        for (auto* q : { "much", "match", "bottom", "edge" }) r.set (q, 0);
+        auto in = sine (6, 330, 0.3f); for (int q = 0; q < 12; ++q) if (q & 1) for (int c = 0; c < 2; ++c) in.applyGain (c, (int) (q * 0.5 * SR), (int) (0.5 * SR), 0.3f); auto apart = [&] (float f) { r.set ("feel", f); const auto o = r.run (in); return rms (o, 5.2, 5.45) - rms (o, 5.7, 5.95); };
+        const double none = apart (0), held = apart (-80), free = apart (80); check (std::abs (none - 10.5) < 0.2 && held < 5 && free > 15, "left holds in, right lets out (" + juce::String (held, 1) + ", " + juce::String (none, 1) + ", " + juce::String (free, 1) + " dB)");
+        r.set ("feel", 0); r.set ("much", 100); const auto flat = sine (3, 330, 0.3f); r.set ("colour", 1); const auto w = r.run (flat); r.set ("colour", 2); const auto a = r.run (flat); check (tone (w, 660, 1, 2.9) > tone (a, 660, 1, 2.9) + 15 && tone (a, 990, 1, 2.9) > -40, "Warm and Angry have their own tones");
+    }
+    if (k == "ParallelPlay")
+    {
+        const auto in = song (4); r.set ("buddy", 0); check (diffDb (in, r.run (in)) < -120, "with no friend your sound is not touched"); r.neutral(); r.set ("buddy", 80); r.set ("smile", 0); r.set ("dirt", 0); check (gap() < 15, "the friend fills in the quiet parts (" + juce::String (gap(), 1) + " dB apart)"); auto side = [&] (float w) { r.set ("wide", w); auto o = r.run (in); double d = 0, m = 0; for (int i = 0; i < o.getNumSamples(); ++i) { const double x = o.getSample (0, i) - o.getSample (1, i), y = o.getSample (0, i) + o.getSample (1, i); d += x * x; m += y * y; } return 10 * std::log10 (d / m); }; const double a = side (0), b = side (100); check (b > a + 2, "Sits apart makes it wider (" + juce::String (b - a, 1) + " dB)");
+    }
+    if (k == "EverythingAtOnce")
+    {
+        r.set ("guard", 0); r.set ("depth", 0); const double free = gap(); r.set ("depth", 100); r.set ("lift", 100); r.set ("hold", 100); const double g = gap(); check (std::abs (free - 20) < 0.5 && g < 8, "quiet and loud become close (" + juce::String (free, 1) + " to " + juce::String (g, 1) + " dB)");
+        r.set ("depth", 0); auto flat = [&] (double hz) { const auto in = sine (1.5, hz, 0.2f); return rms (r.run (in), 0.5, 1.4) - rms (in, 0.5, 1.4); }; double worst = 0; for (double hz : { 60, 110, 300, 1000, 2500, 5000, 9000 }) worst = std::max (worst, std::abs (flat (hz))); check (worst < 0.2, "the three parts fit back together (" + juce::String (worst, 2) + " dB)"); r.set ("depth", 80); auto fizz = [&] (float q) { r.set ("guard", q); return tone (r.run (sine (2, 9000, 0.3f)), 9000, 1, 1.9); }; const double raw = fizz (0), safe = fizz (100); check (safe < raw - 4, "Protect my ears softens the top (" + juce::String (raw - safe, 1) + " dB)");
+    }
+    if (k == "InsideVoice")
+    {
+        for (auto* q : { "ess", "close", "air", "match", "quiet", "place" }) r.set (q, 0);
+        r.set ("control", 80); check (gap() < 14, "every word gets closer in level (" + juce::String (gap(), 1) + " dB apart)"); r.set ("quiet", 100); auto in = sine (4, 330, 0.3f); for (int c = 0; c < 2; ++c) in.applyGain (c, (int) (2 * SR), (int) (2 * SR), 0.01f); const auto o = r.run (in); check (rms (o, 3, 3.9) < rms (in, 3, 3.9) - 20 && rms (o, 0.5, 1.9) > -34, "the room between words goes quiet (" + juce::String (rms (o, 3, 3.9), 1) + ", " + juce::String (rms (in, 3, 3.9), 1) + ", " + juce::String (rms (o, 0.5, 1.9), 1) + " dB)"); r.set ("quiet", 0);
+        const auto s = sine (2, 8000, 0.25f); const double a = rms (r.run (s), 1, 1.9); r.set ("ess", 100); check (rms (r.run (s), 1, 1.9) < a - 6, "S sounds get soft"); r.set ("ess", 0); r.set ("control", 0); auto bright = [&] (float p) { r.set ("place", p); return rms (r.run (sine (2, 2700, 0.1f)), 1, 1.9) - rms (r.run (sine (2, 200, 0.1f)), 1, 1.9); }; const double bo = bright (100), bi = bright (-100); check (bo > bi + 6, "outside is brighter than inside (" + juce::String (bo - bi, 1) + " dB)");
+    }
+    if (k == "Startle")
+    {
+        auto in = still (4); for (int q = 0; q < 8; ++q) for (int i = 0; i < 20000; ++i) for (int c = 0; c < 2; ++c) in.setSample (c, q * 24000 + 100 + i, 0.25f * (float) (std::sin (0.08 * i) * std::exp (-i / 5000.0) * std::min (1.0, i / 40.0))); r.set ("guard", 0);
+        auto head = [&] (const Buf& o) { return rms (o, 2.002, 2.012) - rms (in, 2.002, 2.012); }; auto tail = [&] (const Buf& o) { return rms (o, 2.2, 2.35) - rms (in, 2.2, 2.35); }; r.set ("jump", 0); check (diffDb (in, r.run (in)) < -100, "in the middle it changes nothing"); r.set ("jump", 90); const auto u = r.run (in); r.set ("jump", -90); const auto d = r.run (in); check (head (u) > 4 && head (d) < -4 && std::abs (tail (u)) < 1.5, "the start jumps or goes soft (" + juce::String (head (u), 1) + " and " + juce::String (head (d), 1) + " dB)");
+        r.set ("jump", 0); r.set ("body", 100); const double lng = tail (r.run (in)); r.set ("body", -100); const double sht = tail (r.run (in)); check (lng > 4 && sht < -4, "the tail gets longer or shorter (" + juce::String (lng, 1) + " and " + juce::String (sht, 1) + " dB)");
+    }
+    if (k == "ComfortZone")
+    {
+        r.set ("strict", 100); r.set ("bottom", 0); r.set ("speed", 80); r.set ("quietest", -20); r.set ("loudest", -12); auto at = [&] (float amp) { const auto o = r.run (sine (3, 330, amp)); return db (o.getMagnitude ((int) (2.5 * SR), 9600)); }; const double q = at (0.02f), m = at (0.16f), l = at (0.9f), z = at (0.0005f); check (std::abs (q + 20) < 2.0 && std::abs (m + 15.9) < 1.0 && std::abs (l + 12) < 2.0, "sounds stay between the lines (" + juce::String (q, 1) + ", " + juce::String (m, 1) + ", " + juce::String (l, 1) + " dB)"); check (std::abs (z + 66) < 1.0, "silence is left alone"); r.set ("quietest", -5); r.set ("loudest", -40); check (finite (r.run (song (1))), "crossed lines are safe");
+    }
+    if (k == "SafeFood")
+    {
+        r.set ("match", 0); r.set ("same", 100); r.set ("portion", 0); auto flavour = [&] (float amp) { const auto o = r.run (sine (3, 330, amp)); return tone (o, 990, 1.5, 2.9) - tone (o, 330, 1.5, 2.9); }; const double a = flavour (0.05f), b = flavour (0.4f); check (std::abs (a - b) < 1.0, "quiet and loud sounds taste the same (" + juce::String (std::abs (a - b), 1) + " dB apart)"); r.set ("same", 0); check (std::abs (flavour (0.05f) - flavour (0.4f)) > 5, "and not when that is off");
+        r.neutral(); auto level = [&] (float f) { r.set ("amount", f); return rms (r.run (song (4)), 1, 4); }; const double lo = level (5), hi = level (90); check (hi > lo + 2, "more Yum is louder (" + juce::String (hi - lo, 1) + " dB)");
+    }
+    if (k == "SocialBattery")
+    {
+        auto& b = dynamic_cast<SocialBattery&> (*r.proc.engine); const auto in = sine (8, 3000, 0.4f); r.set ("wobble", 0); r.set ("dull", 0); r.set ("runs", 70); auto o = r.run (in); check (rms (o, 7, 7.9) < rms (o, 0.1, 0.4) - 8 && b.left() < 0.2f, "loud sounds use up the battery (" + juce::String (rms (o, 7, 7.9) - rms (o, 0.1, 0.4), 1) + " dB)"); auto rest = in; for (int c = 0; c < 2; ++c) rest.applyGain (c, (int) (4 * SR), (int) (3 * SR), 0.0f); r.set ("charge", 90); o = r.run (rest); check (rms (o, 7.02, 7.3) > rms (o, 3.7, 3.95) + 6, "a rest charges it");
+        r.set ("charge", 0); r.set ("every", 2); o = r.run (in); check (rms (o, 4.1, 4.3) > rms (o, 3.7, 3.95) + 5, "it is full again every 2 bars"); r.set ("every", 0); r.set ("empty", 1); r.set ("amount", 100); r.set ("runs", 90); check (rms (r.run (in), 5, 7) < -50, "it shuts down when it is empty");
     }
 //NEXT
     for (auto& f : mine) f.deleteFile();

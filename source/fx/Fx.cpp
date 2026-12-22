@@ -283,7 +283,10 @@ public:
 
         surprise.onClick = [this] { proc.surpriseMe(); shownProgram = -1; };
         surprise.setTooltip ("Changes the knobs at random. Click until you like it.");
-        if (proc.info.surprise) addAndMakeVisible (surprise);
+        addChildComponent (surprise); surprise.setVisible (proc.info.surprise);
+        more.setTooltip ("Calm View hides the extra controls. They still work.");
+        more.onClick = [this] { showAll = ! showAll; arrange(); };
+        addChildComponent (more);
 
         for (size_t t = 0; t < proc.info.tabs.size(); ++t) addChildComponent (pages.add (new juce::Component()));
         for (size_t i = 1; i < proc.info.params.size(); ++i) addCell (proc.info.params[i], proc.info.params[i].tab);
@@ -311,7 +314,8 @@ public:
     {
         top.setBounds (0, 0, baseW, 76);
         bigKnob.setBounds (330 / 2 - 90, 90, 180, 180);
-        surprise.setBounds (16, baseH - 56, 296, 42);
+        surprise.setBounds (16, baseH - 56, 296, 42); more.setBounds (surprise.getBounds());
+        const bool fewer = calm::on() && ! showAll;
         auto right = juce::Rectangle<int> (350, 92, baseW - 350 - 14, baseH - 92 - 12);
         if (proc.info.tabs.size() > 1) { tabs.setBounds (right.removeFromTop (46).withTrimmedRight (4)); right.removeFromTop (14); }
         if (proc.info.instrument)
@@ -330,12 +334,13 @@ public:
                 area.removeFromTop (10);
             }
             juce::Array<juce::Component*> items;
-            for (auto& c : cells) if (c.tab == t) items.add (c.component.get());
+            for (auto& c : cells) if (c.tab == t) { const bool shown = ! fewer || items.size() < kFew; c.component->setVisible (shown); if (shown) items.add (c.component.get()); }
             if (items.isEmpty()) continue;
             // Pick a grid that leaves enough room for the descriptions.
             const int count = items.size();
             const int cols = count <= 4 ? (count <= 2 ? 2 : count) : count <= 6 || count == 9 ? 3 : 4;
             const int rows = (count + cols - 1) / cols;
+            if (fewer) area.setHeight (std::min (area.getHeight(), rows * 260));      // no very tall cards
             layoutGrid (items, area, cols, rows);
             const float ch = (float) items[0]->getHeight(), size = ch < 150.0f ? 12.5f : ch < 190.0f ? 13.5f : 14.5f;
             for (auto* i : items)
@@ -377,14 +382,14 @@ public:
         drawCard (g, card, colours::yellow);
         const auto inside = card.reduced (14.0f, 12.0f).withTrimmedRight (4.0f).withTrimmedBottom (4.0f);
         juce::Graphics::ScopedSaveState save (g);
-        if (! proc.engine->draw (g, inside)) drawWave (g, inside);
+        if (! proc.engine->draw (g, inside)) { if (calm::on()) drawLevel (g, inside); else drawWave (g, inside); }
     }
 
 private:
     struct Cell { int tab; std::unique_ptr<juce::Component> component; };
 
     static juce::StringArray names (const Info& i) { juce::StringArray s; for (auto* t : i.tabs) s.add (t); return s; }
-    juce::Rectangle<float> pictureArea() const { return { 16.0f, 512.0f, 300.0f, proc.info.surprise ? 162.0f : 216.0f }; }
+    juce::Rectangle<float> pictureArea() const { return { 16.0f, 512.0f, 300.0f, proc.info.surprise || more.isVisible() ? 162.0f : 216.0f }; }
 
     void addCell (const Param& p, int tab)
     {
@@ -414,11 +419,29 @@ private:
         g.fillPath (wave);
     }
 
+    // Calm View has one slow bar instead of the wave.
+    void drawLevel (juce::Graphics& g, juce::Rectangle<float> r)
+    {
+        g.setColour (colours::ink); g.setFont (font (14.0f, true)); g.drawText ("How loud it is", r.removeFromTop (20.0f), juce::Justification::left);
+        const auto b = r.withSizeKeepingCentre (r.getWidth(), 26.0f); g.setColour (colours::paper); g.fillRoundedRectangle (b, 10.0f);
+        g.setColour (colours::teal); g.fillRoundedRectangle (b.withWidth (std::max (20.0f, b.getWidth() * juce::jlimit (0.0f, 1.0f, slow))), 10.0f); g.setColour (colours::ink); g.drawRoundedRectangle (b, 10.0f, 2.0f);
+    }
+
+    void lookAndFeelChanged() override { showAll = false; arrange(); }
+    void arrange()
+    {
+        bool hides = false; for (int t = 0; t < pages.size(); ++t) { int n = 0; for (auto& c : cells) n += c.tab == t ? 1 : 0; hides = hides || n > kFew; }
+        more.setVisible (calm::on() && hides); surprise.setVisible (proc.info.surprise && ! more.isVisible()); more.setButtonText (showAll ? "Show fewer controls" : "Show all controls"); resized(); repaint();
+    }
+
     void showPage (int index) { for (int i = 0; i < pages.size(); ++i) pages[i]->setVisible (i == index); }
 
     void timerCallback() override
     {
         if (proc.getCurrentProgram() != shownProgram) { shownProgram = proc.getCurrentProgram(); top.refresh(); repaint(); }
+        float peak = 0.0f; const int end = proc.scopePos.load (std::memory_order_relaxed);
+        for (int i = 1; i <= 40; ++i) peak = std::max (peak, std::abs (proc.scope[(size_t) ((end - i + FxProcessor::kScope) % FxProcessor::kScope)].load (std::memory_order_relaxed)));
+        slow += (peak - slow) * 0.06f;
         repaint (pictureArea().toNearestInt());
     }
 
@@ -428,7 +451,10 @@ private:
     juce::MidiKeyboardComponent keys;
     juce::Slider bigKnob;
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> bigAttachment;
-    juce::TextButton surprise { "Surprise me" };
+    juce::TextButton surprise { "Surprise me" }, more { "Show all controls" };
+    static constexpr int kFew = 4;
+    bool showAll = false;
+    float slow = 0.0f;
     juce::OwnedArray<juce::Component> pages;
     std::vector<Cell> cells;
     std::unique_ptr<juce::Component> extra;

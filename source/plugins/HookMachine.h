@@ -363,7 +363,7 @@ private:
             int lo = 127, hi = 0;
             for (int i = 0; i < song.count; ++i) if (uses ((int) v[parts], song.notes[(size_t) i].part)) { lo = std::min (lo, song.notes[(size_t) i].pitch); hi = std::max (hi, song.notes[(size_t) i].pitch); }
             const float h = inner.getHeight() / (float) std::max (12, hi - lo + 1), pos = engine.shown.load();
-            static const juce::Colour cols[] = { colours::pink, colours::teal, colours::yellow };
+            const juce::Colour cols[] = { colours::pink, colours::teal, colours::yellow };
             for (int i = 0; i < song.count; ++i)
             {
                 const auto& n = song.notes[(size_t) i];

@@ -91,6 +91,18 @@
 #include "plugins/ReadyToUpload.h"
 #include "plugins/SongMap.h"
 #include "plugins/BackMeUp.h"
+#include "plugins/WeightedBlanket.h"
+#include "plugins/Fidget.h"
+#include "plugins/Routine.h"
+#include "plugins/OldHoodie.h"
+#include "plugins/BigFeelings.h"
+#include "plugins/ParallelPlay.h"
+#include "plugins/EverythingAtOnce.h"
+#include "plugins/InsideVoice.h"
+#include "plugins/Startle.h"
+#include "plugins/ComfortZone.h"
+#include "plugins/SafeFood.h"
+#include "plugins/SocialBattery.h"
 
 namespace msg::fx
 {
@@ -173,6 +185,18 @@ inline std::vector<Entry> allPlugins()
         entry<ReadyToUpload> ("ReadyToUpload"),
         entry<SongMap> ("SongMap"),
         entry<BackMeUp> ("BackMeUp"),
+        entry<WeightedBlanket> ("WeightedBlanket"),
+        entry<Fidget> ("Fidget"),
+        entry<Routine> ("Routine"),
+        entry<OldHoodie> ("OldHoodie"),
+        entry<BigFeelings> ("BigFeelings"),
+        entry<ParallelPlay> ("ParallelPlay"),
+        entry<EverythingAtOnce> ("EverythingAtOnce"),
+        entry<InsideVoice> ("InsideVoice"),
+        entry<Startle> ("Startle"),
+        entry<ComfortZone> ("ComfortZone"),
+        entry<SafeFood> ("SafeFood"),
+        entry<SocialBattery> ("SocialBattery"),
     };
 }
 } // namespace msg::fx

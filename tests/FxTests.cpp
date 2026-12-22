@@ -143,7 +143,7 @@ static Buf mouth (double sec, double rate = SR)
 }
 static bool singsOnly (const juce::String& key)
 {
-    static const juce::StringArray k { "HarmonySquad", "VoiceSwap", "ScreamMachine", "LevelBuddy", "LastWord", "ClickFixer", "PitchMirror", "HumSynth", "NoteSurgeon", "HypeCrew", "VoiceCrack", "BreatheIn" };
+    static const juce::StringArray k { "HarmonySquad", "VoiceSwap", "ScreamMachine", "LevelBuddy", "LastWord", "ClickFixer", "PitchMirror", "HumSynth", "NoteSurgeon", "HypeCrew", "VoiceCrack", "BreatheIn", "InsideVoice", "EverythingAtOnce", "Masking", "Echolalia", "Infodump", "ThreeAmThoughts" };
     return k.contains (key);
 }
 static Buf wavOf (const juce::String& key, double sec, double rate = SR) 
@@ -294,6 +294,7 @@ static void general (const Entry& e)
     if (key == "SideBySide") for (auto* q : { "Their volume", "I hear", "They start at", "Same loudness" }) dead.removeString (q);      // need a song, tested below
     if (key == "SongMap") for (auto* q : { "Thin builds", "Rising wind", "Boom", "Fade the end" }) dead.removeString (q);      // later in the song, tested below
     if (key == "BackMeUp") dead.removeString ("Loop");
+    if (key == "ComfortZone") dead.removeString ("This is silence");      // the test song is never that quiet, tested below
     if (key == "FlipIt") dead.removeString ("New every");
     if (key == "RobotPopstar") dead.removeString ("Words start again");      // tested below
     check (dead.isEmpty(), dead.isEmpty() ? "every control changes the sound" : "these controls do nothing: " + dead.joinIntoString (", "));

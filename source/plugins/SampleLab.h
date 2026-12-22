@@ -641,7 +641,7 @@ private:
             else
             {
                 const float lev[4] = { level ("vocals"), level ("drums"), level ("bass"), level ("other") };
-                static const juce::Colour cols[] = { colours::pink, colours::ink, colours::teal, juce::Colour (0xffe0a800) };
+                const juce::Colour cols[] = { colours::pink, colours::ink, colours::teal, juce::Colour (0xffe0a800) };
                 auto loud = [&] (double from, double to, int k) { const auto& p = s->picture[(size_t) k]; float m = 0.0f; for (auto i = (size_t) std::max (0.0, from / 512.0); i <= (size_t) std::max (0.0, to / 512.0) && i < p.size(); ++i) m = std::max (m, p[i]); return m; };
                 auto wave = [&] (juce::Rectangle<float> a, double from, double to)
                 {
