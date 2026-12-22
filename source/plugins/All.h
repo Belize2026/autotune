@@ -116,6 +116,11 @@
 #include "plugins/ThreeAmThoughts.h"
 #include "plugins/ZonedOut.h"
 #include "plugins/NoEyeContact.h"
+#include "plugins/StimToy.h"
+#include "plugins/SpecialInterest.h"
+#include "plugins/LineThemUp.h"
+#include "plugins/Synesthesia.h"
+#include "plugins/BodyDouble.h"
 
 namespace msg::fx
 {
@@ -223,6 +228,11 @@ inline std::vector<Entry> allPlugins()
         entry<ThreeAmThoughts> ("ThreeAmThoughts"),
         entry<ZonedOut> ("ZonedOut"),
         entry<NoEyeContact> ("NoEyeContact"),
+        entry<StimToy> ("StimToy"),
+        entry<SpecialInterest> ("SpecialInterest"),
+        entry<LineThemUp> ("LineThemUp"),
+        entry<Synesthesia> ("Synesthesia"),
+        entry<BodyDouble> ("BodyDouble"),
     };
 }
 } // namespace msg::fx

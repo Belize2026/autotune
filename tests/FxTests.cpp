@@ -294,6 +294,9 @@ static void general (const Entry& e)
     if (key == "SideBySide") for (auto* q : { "Their volume", "I hear", "They start at", "Same loudness" }) dead.removeString (q);      // need a song, tested below
     if (key == "SongMap") for (auto* q : { "Thin builds", "Rising wind", "Boom", "Fade the end" }) dead.removeString (q);      // later in the song, tested below
     if (key == "BackMeUp") dead.removeString ("Loop");
+    if (key == "StimToy") for (auto* q : { "Keep my clicks", "In time" }) dead.removeString (q);      // tested below
+    if (key == "SpecialInterest" || key == "LineThemUp") dead.removeString ("Play");      // tested below
+    if (key == "BodyDouble") dead.clear();      // it only makes sound after Start, tested below
     if (key == "ComfortZone") dead.removeString ("This is silence");      // the test song is never that quiet, tested below
     if (key == "FlipIt") dead.removeString ("New every");
     if (key == "RobotPopstar") dead.removeString ("Words start again");      // tested below

@@ -14,7 +14,7 @@ public:
             "No Eye Contact", "The sound looks to the left, to the right, up at the ceiling. Anywhere but straight at you. It moves with every word.",
             {
                 { "amount", "Looks away", "How far to the side it goes.", 0, 100, 70, "%" },
-                choice ("move", "Looks somewhere new", "When it moves.", { "On every word or hit", "Every 1/2 beat", "Every beat", "Every bar", "Slowly, all the time" }, 0),
+                choice ("move", "Moves", "When it looks somewhere new.", { "On every word or hit", "Every 1/2 beat", "Every beat", "Every bar", "Slowly, all the time" }, 0),
                 { "quick", "How quickly", "Left is a slow look. Right is a fast glance.", 0, 100, 65 },
                 { "middle", "A quick look at you", "Sometimes it looks at you, but only for a moment.", 0, 100, 20 },
                 { "behind", "Looks past you", "Sometimes it sounds like it is behind you.", 0, 100, 30 },
