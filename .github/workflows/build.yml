@@ -145,6 +145,26 @@ jobs:
           done < build/plugins.txt
           (cd stage && zip -qr "$GITHUB_WORKSPACE/dist/MSG-Plugins-VST3-Linux.zip" .)
 
+      # Every plugin must be in the package, and Sample Lab must have its models and licences.
+      - name: Check the packages
+        shell: bash
+        run: |
+          want=$(wc -l < build/plugins.txt)
+          for dir in stage dist-stage/VST3; do
+            [ -d "$dir" ] || continue
+            for kind in vst3 component; do
+              have=$(find "$dir" -name "*.$kind" -type d -prune | wc -l)
+              echo "$dir has $have $kind of $want"
+              if [ "$have" -ne 0 ] && [ "$have" -ne "$want" ]; then exit 1; fi
+            done
+            find "$dir" -path "*Sample Lab*" -name "*.msgw" | tee models.txt
+            [ "$(( $(wc -l < models.txt) % 5 ))" -eq 0 ] && [ -s models.txt ]
+            find "$dir" -path "*Sample Lab*" -name "Spleeter-MIT.txt" | grep -q .
+            du -sh "$dir"
+          done
+          if [ "$RUNNER_OS" = "macOS" ]; then for b in stage/VST3/*.vst3 stage/AU/*.component; do codesign --verify --deep --strict "$b"; done; fi
+          ls -la dist
+
       - uses: actions/upload-artifact@v4
         with:
           name: MSG-${{ matrix.name }}

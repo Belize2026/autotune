@@ -439,4 +439,5 @@ On Linux without a screen, run the last line with `xvfb-run -a` in front.
 | `tests/DspTests.cpp` | Autotune engine tests. |
 | `tests/MsgTests.cpp` | Full tests for MSG, MSG Doubler, Master Enhancer and Bass Enhancer. |
 | `tests/FxTests.cpp`, `FxSpecific.h` | Tests for the other 24. |
+| `tests/Showcase.h` | Makes a short demo song using only the new plugins (`FxTests renders showcase`). |
 | `installer/` | The Mac and Windows installer files. |

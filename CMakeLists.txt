@@ -15,6 +15,14 @@ set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 # ------------------------------------------------------------------
 # JUCE (fetched at configure time, pinned for reproducible builds)
 # ------------------------------------------------------------------
+# Leave out code that a plugin does not use. With 28 plugins this saves a lot of space.
+if(APPLE)
+    add_link_options("$<$<CONFIG:Release>:-Wl,-dead_strip,-x>")
+elseif(NOT MSVC)
+    add_compile_options("$<$<CONFIG:Release>:-ffunction-sections;-fdata-sections>")
+    add_link_options("$<$<CONFIG:Release>:-Wl,--gc-sections;-s>")
+endif()
+
 include(FetchContent)
 FetchContent_Declare(
     JUCE
@@ -29,8 +37,9 @@ FetchContent_MakeAvailable(JUCE)
 option(MSG_COPY_PLUGIN "Copy built plugins into the system plugin folders" ON)
 option(MSG_BUILD_TESTS "Build the MSG plugin test programs" OFF)
 
-# The logo, shared by all the plugins. Replace assets/logo.png and rebuild to swap it.
-juce_add_binary_data(MsgAssets SOURCES assets/logo.png)
+# The logo, shared by all the plugins. To swap it, replace assets/logo.png and make a copy
+# 900 pixels wide at assets/small/logo.png. The small one goes inside the plugins.
+juce_add_binary_data(MsgAssets SOURCES assets/small/logo.png)
 
 # Eigen: fast maths for Sample Lab. Headers only, nothing to build.
 FetchContent_Declare(
