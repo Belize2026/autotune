@@ -234,6 +234,7 @@ static void general (const Entry& e)
 }
 
 #include "FxSpecific.h"
+#include "Showcase.h"
 
 int main (int argc, char** argv)
 {
@@ -258,6 +259,7 @@ int main (int argc, char** argv)
     }
     // FxTests <folder> stress <song>: only the busy part of the Sample Lab test, for thread checkers.
     if (only == "stress" && argc > 3) { for (auto& e : allPlugins()) if (juce::String (e.key) == "SampleLab") stress (e, juce::File::getCurrentWorkingDirectory().getChildFile (argv[3])); return failures; }
+    if (only == "showcase") { showcase(); return 0; }
     int ran = 0;
     for (auto& e : allPlugins())
     {
