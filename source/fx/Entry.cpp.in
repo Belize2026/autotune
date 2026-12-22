@@ -1,0 +1,7 @@
+// Made by CMake from source/fx/Entry.cpp.in.
+#include "plugins/@FX_CLASS@.h"
+
+juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter()
+{
+    return new msg::fx::FxProcessor (msg::fx::@FX_CLASS@::info(), std::make_unique<msg::fx::@FX_CLASS@>());
+}

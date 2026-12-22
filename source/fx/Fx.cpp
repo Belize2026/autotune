@@ -1,0 +1,435 @@
+#include "fx/Fx.h"
+#include "msg/State.h"
+#include "msg/Theme.h"
+#include "BinaryData.h"
+
+namespace msg::fx
+{
+namespace
+{
+const Param kMix { "mix", "Mix", "How much of the effect you hear. 100% is only the effect.", 0.0f, 100.0f, 100.0f, "%" };
+const Param kOut { "output", "Output", "Final volume.", -24.0f, 12.0f, 0.0f, "dB" };
+
+bool isSwitch (const Param& p) { return p.choices.size() == 2 && juce::String (p.choices[0]) == "Off"; }
+} // namespace
+
+juce::String showValue (const Param& p, float v)
+{
+    if (! p.choices.empty()) return p.choices[(size_t) juce::jlimit (0, (int) p.choices.size() - 1, juce::roundToInt (v))];
+    const juce::String unit (p.unit);
+    if (unit == "dB") return (v > 0.05f ? "+" : "") + juce::String (v, 1) + " dB";
+    if (unit == "Hz") return v >= 1000.0f ? juce::String (v / 1000.0f, 1) + " kHz" : juce::String (juce::roundToInt (v)) + " Hz";
+    if (unit == "ms") return v >= 1000.0f ? juce::String (v / 1000.0f, 1) + " s" : juce::String (juce::roundToInt (v)) + " ms";
+    const juce::String sign (p.minValue < 0.0f && juce::roundToInt (v) > 0 ? "+" : "");
+    return sign + juce::String (juce::roundToInt (v)) + (unit == "%" ? "%" : unit == "st" ? " st" : "");
+}
+
+juce::AudioProcessorValueTreeState::ParameterLayout FxProcessor::createLayout (const Info& info)
+{
+    juce::AudioProcessorValueTreeState::ParameterLayout layout;
+    auto add = [&] (const Param& p)
+    {
+        const juce::ParameterID id { p.id, 1 };
+        if (isSwitch (p)) { layout.add (std::make_unique<juce::AudioParameterBool> (id, p.name, p.defaultValue > 0.5f)); return; }
+        if (! p.choices.empty())
+        {
+            juce::StringArray names;
+            for (auto* c : p.choices) names.add (c);
+            layout.add (std::make_unique<juce::AudioParameterChoice> (id, p.name, names, (int) p.defaultValue));
+            return;
+        }
+        const juce::String unit (p.unit);
+        juce::NormalisableRange<float> range (p.minValue, p.maxValue, unit == "st" ? 1.0f : 0.1f);
+        if (unit == "Hz" || unit == "ms") range.setSkewForCentre (std::sqrt (std::max (1.0f, p.minValue) * p.maxValue));
+        layout.add (std::make_unique<juce::AudioParameterFloat> (id, p.name, range, p.defaultValue,
+                        juce::AudioParameterFloatAttributes().withLabel (unit).withStringFromValueFunction ([p] (float v, int) { return showValue (p, v); })));
+    };
+    for (auto& p : info.params) add (p);
+    if (info.mix == 1) add (kMix);
+    add (kOut);
+    return layout;
+}
+
+FxProcessor::FxProcessor (const Info& i, std::unique_ptr<Engine> e)
+    : AudioProcessor (i.instrument ? BusesProperties().withOutput ("Output", juce::AudioChannelSet::stereo(), true)
+                                   : BusesProperties().withInput ("Input", juce::AudioChannelSet::stereo(), true)
+                                                      .withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
+      info (i), engine (std::move (e)), apvts (*this, nullptr, "MSGFx", createLayout (i))
+{
+    for (auto& p : info.params)
+    {
+        raw.push_back (apvts.getRawParameterValue (p.id));
+        stepped.push_back (! p.choices.empty() || juce::String (p.unit) == "st");
+        smooth.push_back (p.defaultValue);
+    }
+    if (info.mix > 0) mixParam = apvts.getRawParameterValue (info.mix == 2 ? info.params[0].id : kMix.id);
+    outParam = apvts.getRawParameterValue (kOut.id);
+    setCurrentProgram (0);
+}
+
+int FxProcessor::indexOf (const juce::String& id) const
+{
+    for (size_t i = 0; i < info.params.size(); ++i) if (id == info.params[i].id) return (int) i;
+    return -1;
+}
+
+bool FxProcessor::isBusesLayoutSupported (const BusesLayout& l) const
+{
+    if (l.getMainOutputChannelSet() != juce::AudioChannelSet::stereo()) return false;
+    const auto in = l.getMainInputChannelSet();
+    return info.instrument ? in.isDisabled() : (in == juce::AudioChannelSet::stereo() || in == juce::AudioChannelSet::mono());
+}
+
+void FxProcessor::setCurrentProgram (int index)
+{
+    index = juce::jlimit (0, (int) info.presets.size() - 1, index);
+    currentProgram = index;
+    for (auto* p : getParameters())
+        if (auto* rp = dynamic_cast<juce::RangedAudioParameter*> (p)) rp->setValueNotifyingHost (rp->getDefaultValue());
+    for (auto& [id, value] : info.presets[(size_t) index].settings)
+    {
+        auto* p = apvts.getParameter (id);
+        jassert (p != nullptr);
+        if (p != nullptr) p->setValueNotifyingHost (p->convertTo0to1 (value));
+    }
+    engine->presetChosen (index);
+}
+
+const juce::String FxProcessor::getProgramName (int index)
+{
+    if (index < 0 || index >= (int) info.presets.size()) return {};
+    return info.presets[(size_t) index].name;
+}
+
+void FxProcessor::surpriseMe()
+{
+    auto& rng = juce::Random::getSystemRandom();
+    // Start from a random preset and push it about, so the result is usually usable.
+    setCurrentProgram (rng.nextInt ((int) info.presets.size()));
+    for (size_t i = 0; i < info.params.size(); ++i)
+    {
+        auto* p = apvts.getParameter (info.params[i].id);
+        if (i == 0) continue;
+        if (stepped[i]) { if (rng.nextFloat() < 0.35f) p->setValueNotifyingHost (p->convertTo0to1 (p->convertFrom0to1 (rng.nextFloat()))); }
+        else p->setValueNotifyingHost (juce::jlimit (0.0f, 1.0f, p->getValue() + (rng.nextFloat() - 0.5f) * 0.7f));
+    }
+    engine->surprise (rng);
+}
+
+void FxProcessor::getStateInformation (juce::MemoryBlock& dest)
+{
+    auto state = apvts.copyState();
+    state.setProperty ("program", currentProgram, nullptr);
+    juce::ValueTree extra ("Extra");
+    engine->save (extra);
+    state.removeChild (state.getChildWithName ("Extra"), nullptr);
+    state.appendChild (extra, nullptr);
+    if (auto xml = state.createXml()) copyXmlToBinary (*xml, dest);
+}
+
+void FxProcessor::setStateInformation (const void* data, int size)
+{
+    if (auto xml = getXmlFromBinary (data, size))
+        if (xml->hasTagName (apvts.state.getType()))
+        {
+            auto state = juce::ValueTree::fromXml (*xml);
+            currentProgram = juce::jlimit (0, (int) info.presets.size() - 1, (int) state.getProperty ("program", 0));
+            const auto extra = state.getChildWithName ("Extra").createCopy();
+            state.removeChild (state.getChildWithName ("Extra"), nullptr);
+            apvts.replaceState (state);
+            msg::snapParametersToState (apvts);
+            if (extra.isValid()) engine->load (extra);
+        }
+}
+
+//==============================================================================
+void FxProcessor::prepareToPlay (double sampleRate, int)
+{
+    engine->sr = sampleRate;
+    engine->prepare (sampleRate);
+    const int lat = engine->latency();
+    for (auto& d : dry) d.assign ((size_t) (lat + Engine::kChunk + 1), 0.0f);
+    dryPos = 0;
+    smoothing = 1.0f - std::exp (-(float) Engine::kChunk / (float) (sampleRate * 0.015));
+    primed = false;
+    freePpq = 0.0;
+    setLatencySamples (lat);
+}
+
+void FxProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
+{
+    juce::ScopedNoDenormals noDenormals;
+    const int n = buffer.getNumSamples();
+    if (buffer.getNumChannels() < 2) return;
+    if (info.instrument)
+    {
+        buffer.clear();
+        keyboard.processNextMidiBuffer (midi, 0, n, true);
+    }
+    else if (getMainBusNumInputChannels() < 2) buffer.copyFrom (1, 0, buffer, 0, 0, n);
+    if (n == 0) return;
+
+    Transport t;
+    if (auto* ph = getPlayHead())
+        if (auto pos = ph->getPosition())
+        {
+            if (auto b = pos->getBpm()) if (*b > 20.0 && *b < 400.0) t.bpm = *b;
+            if (auto p = pos->getPpqPosition()) { t.ppq = *p; t.playing = pos->getIsPlaying(); }
+        }
+    t.beatsPerSample = t.bpm / (60.0 * getSampleRate());
+    if (! t.playing) t.ppq = freePpq;
+    freePpq = t.ppq + t.beatsPerSample * n;
+
+    auto notes = midi.cbegin();
+    float* L = buffer.getWritePointer (0);
+    float* R = buffer.getWritePointer (1);
+    const int dryLen = (int) dry[0].size(), lat = engine->latency();
+    for (int start = 0; start < n;)
+    {
+        int len = std::min (Engine::kChunk, n - start);
+        if (info.instrument)
+            for (; notes != midi.cend(); ++notes)
+            {
+                const auto m = (*notes);
+                if (m.samplePosition > start) { len = std::min (len, m.samplePosition - start); break; }
+                const auto msg = m.getMessage();
+                if (msg.isNoteOn()) engine->noteOn (msg.getNoteNumber(), msg.getFloatVelocity());
+                else if (msg.isNoteOff()) engine->noteOff (msg.getNoteNumber());
+                else if (msg.isPitchWheel()) engine->pitchBend ((float) (msg.getPitchWheelValue() - 8192) / 8192.0f * 2.0f);
+                else if (msg.isAllNotesOff() || msg.isAllSoundOff()) engine->allNotesOff();
+            }
+
+        const float s = primed ? smoothing : 1.0f;
+        for (size_t i = 0; i < raw.size(); ++i)
+        {
+            const float target = raw[i]->load (std::memory_order_relaxed);
+            smooth[i] = stepped[i] ? target : std::abs (target - smooth[i]) < 1.0e-4f ? target : smooth[i] + (target - smooth[i]) * s;
+        }
+        const float mixFrom = mixNow, outFrom = outNow;
+        const float mixTo = mixParam != nullptr ? mixParam->load() / 100.0f : 1.0f, outTo = dbToGain (outParam->load());
+        mixNow = primed ? mixNow + (mixTo - mixNow) * s : mixTo;
+        outNow = primed ? outNow + (outTo - outNow) * s : outTo;
+        const float mix0 = primed ? mixFrom : mixNow, out0 = primed ? outFrom : outNow;
+        primed = true;
+
+        for (int i = 0; i < len; ++i)
+        {
+            dry[0][(size_t) dryPos] = L[start + i];
+            dry[1][(size_t) dryPos] = R[start + i];
+            dryPos = (dryPos + 1) % dryLen;
+        }
+        engine->process (L + start, R + start, len, smooth.data(), t);
+        t.ppq += t.beatsPerSample * len;
+
+        for (int i = 0; i < len; ++i)
+        {
+            const float f = (float) (i + 1) / (float) len;
+            const float mix = mix0 + (mixNow - mix0) * f, out = out0 + (outNow - out0) * f;
+            const auto d = (size_t) ((dryPos - len + i - lat + dryLen * 2) % dryLen);
+            float l = L[start + i], r = R[start + i];
+            if (mixParam != nullptr) { l = dry[0][d] + (l - dry[0][d]) * mix; r = dry[1][d] + (r - dry[1][d]) * mix; }
+            l *= out; r *= out;
+            // Never send broken numbers or a dangerous level to your ears.
+            if (! std::isfinite (l) || ! std::isfinite (r)) { l = r = 0.0f; }
+            if (info.instrument) { l = juce::jlimit (-1.0f, 1.0f, l); r = juce::jlimit (-1.0f, 1.0f, r); }
+            else { l = juce::jlimit (-4.0f, 4.0f, l); r = juce::jlimit (-4.0f, 4.0f, r); }
+            L[start + i] = l; R[start + i] = r;
+            const float v = 0.5f * (l + r);
+            if (std::abs (v) > std::abs (scopePeak)) scopePeak = v;
+            if (++scopeCount >= 48)
+            {
+                const int p = scopePos.load (std::memory_order_relaxed);
+                scope[(size_t) p].store (scopePeak, std::memory_order_relaxed);
+                scopePos.store ((p + 1) % kScope, std::memory_order_relaxed);
+                scopeCount = 0; scopePeak = 0.0f;
+            }
+        }
+        start += len;
+    }
+    if (info.instrument) midi.clear();
+}
+
+//==============================================================================
+namespace
+{
+class FxContent : public juce::Component, private juce::Timer
+{
+public:
+    static constexpr int baseW = 1100, baseH = 740;
+
+    explicit FxContent (FxProcessor& p)
+        : proc (p), top (p, juce::ImageCache::getFromMemory (BinaryData::logo_png, BinaryData::logo_pngSize), p.info.name),
+          tabs (names (p.info)), keys (p.keyboard, juce::MidiKeyboardComponent::horizontalKeyboard)
+    {
+        addAndMakeVisible (top);
+        top.onPresetChosen = [this] { repaint(); };
+        if (proc.info.tabs.size() > 1) addAndMakeVisible (tabs);
+        tabs.onChange = [this] (int i) { showPage (i); };
+
+        const auto& big = proc.info.params[0];
+        bigKnob.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
+        bigKnob.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
+        bigKnob.setTooltip (big.description);
+        bigKnob.onValueChange = [this] { repaint (0, 76, 330, 260); };
+        addAndMakeVisible (bigKnob);
+        bigAttachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (proc.apvts, big.id, bigKnob);
+        bigKnob.setDoubleClickReturnValue (true, big.defaultValue);
+
+        surprise.onClick = [this] { proc.surpriseMe(); shownProgram = -1; };
+        surprise.setTooltip ("Changes the knobs at random. Click until you like it.");
+        if (proc.info.surprise) addAndMakeVisible (surprise);
+
+        for (size_t t = 0; t < proc.info.tabs.size(); ++t) addChildComponent (pages.add (new juce::Component()));
+        for (size_t i = 1; i < proc.info.params.size(); ++i) addCell (proc.info.params[i], proc.info.params[i].tab);
+        const int last = (int) proc.info.tabs.size() - 1;
+        if (proc.info.mix == 1) addCell (kMix, last);
+        addCell (kOut, last);
+
+        extra = proc.engine->createExtra (proc);
+        if (extra != nullptr) pages[proc.info.extraTab]->addAndMakeVisible (*extra);
+        if (proc.info.instrument)
+        {
+            keys.setAvailableRange (24, 96);
+            keys.setLowestVisibleKey (36);
+            keys.setColour (juce::MidiKeyboardComponent::keyDownOverlayColourId, colours::pink);
+            keys.setColour (juce::MidiKeyboardComponent::mouseOverKeyOverlayColourId, colours::yellow);
+            addAndMakeVisible (keys);
+        }
+        showPage (0);
+        setSize (baseW, baseH);
+        timerCallback();
+        startTimerHz (25);
+    }
+
+    void resized() override
+    {
+        top.setBounds (0, 0, baseW, 76);
+        bigKnob.setBounds (330 / 2 - 90, 90, 180, 180);
+        surprise.setBounds (16, baseH - 56, 296, 42);
+        auto right = juce::Rectangle<int> (350, 92, baseW - 350 - 14, baseH - 92 - 12);
+        if (proc.info.tabs.size() > 1) { tabs.setBounds (right.removeFromTop (46).withTrimmedRight (4)); right.removeFromTop (14); }
+        if (proc.info.instrument)
+        {
+            keys.setBounds (right.removeFromBottom (78).withTrimmedRight (4));
+            keys.setKeyWidth ((float) keys.getWidth() / 43.0f);
+            right.removeFromBottom (10);
+        }
+        for (int t = 0; t < pages.size(); ++t)
+        {
+            pages[t]->setBounds (right);
+            auto area = right.withZeroOrigin();
+            if (extra != nullptr && t == proc.info.extraTab)
+            {
+                extra->setBounds (area.removeFromTop (proc.info.extraHeight));
+                area.removeFromTop (10);
+            }
+            juce::Array<juce::Component*> items;
+            for (auto& c : cells) if (c.tab == t) items.add (c.component.get());
+            if (items.isEmpty()) continue;
+            // Pick a grid that leaves enough room for the descriptions.
+            const int count = items.size();
+            const int cols = count <= 4 ? (count <= 2 ? 2 : count) : count <= 6 || count == 9 ? 3 : 4;
+            const int rows = (count + cols - 1) / cols;
+            layoutGrid (items, area, cols, rows);
+            const float ch = (float) items[0]->getHeight(), size = ch < 150.0f ? 12.5f : ch < 190.0f ? 13.5f : 14.5f;
+            for (auto* i : items)
+            {
+                if (auto* k = dynamic_cast<KnobCell*> (i)) k->setDescriptionSize (size);
+                if (auto* k = dynamic_cast<ChoiceCell*> (i)) k->setDescriptionSize (size);
+                if (auto* k = dynamic_cast<ToggleCell*> (i)) k->setDescriptionSize (size);
+            }
+        }
+    }
+
+    void paint (juce::Graphics& g) override
+    {
+        g.fillAll (colours::paper);
+        g.setColour (colours::tealLt);
+        g.fillRect (0, 76, 330, baseH - 76);
+        g.setColour (colours::ink);
+        g.fillRect (328, 76, 3, baseH - 76);
+
+        const auto& big = proc.info.params[0];
+        g.setFont (font (32.0f, true));
+        g.drawText (showValue (big, (float) bigKnob.getValue()), 0, 264, 330, 38, juce::Justification::centred);
+        g.setFont (font (15.0f, true));
+        g.drawText (big.name, 0, 300, 330, 20, juce::Justification::centred);
+
+        const auto& pr = proc.info.presets[(size_t) juce::jlimit (0, proc.getNumPrograms() - 1, proc.getCurrentProgram())];
+        drawCard (g, { 16.0f, 330.0f, 300.0f, 172.0f });
+        g.setColour (colours::ink);
+        g.setFont (font (14.0f));
+        g.drawFittedText (proc.info.tagline, 30, 340, 270, 70, juce::Justification::topLeft, 4, 1.0f);
+        g.setColour (colours::pink.darker (0.4f));
+        g.setFont (font (16.0f, true));
+        g.drawText (pr.name, 30, 416, 270, 20, juce::Justification::left);
+        g.setColour (colours::mute);
+        g.setFont (font (13.5f));
+        g.drawFittedText (pr.description, 30, 438, 270, 52, juce::Justification::topLeft, 3, 1.0f);
+
+        const auto card = pictureArea();
+        drawCard (g, card, colours::yellow);
+        const auto inside = card.reduced (14.0f, 12.0f).withTrimmedRight (4.0f).withTrimmedBottom (4.0f);
+        juce::Graphics::ScopedSaveState save (g);
+        if (! proc.engine->draw (g, inside)) drawWave (g, inside);
+    }
+
+private:
+    struct Cell { int tab; std::unique_ptr<juce::Component> component; };
+
+    static juce::StringArray names (const Info& i) { juce::StringArray s; for (auto* t : i.tabs) s.add (t); return s; }
+    juce::Rectangle<float> pictureArea() const { return { 16.0f, 512.0f, 300.0f, proc.info.surprise ? 162.0f : 216.0f }; }
+
+    void addCell (const Param& p, int tab)
+    {
+        std::unique_ptr<juce::Component> c;
+        if (isSwitch (p)) c = std::make_unique<ToggleCell> (proc.apvts, p.id, p.name, p.description, "On", "Off");
+        else if (! p.choices.empty()) c = std::make_unique<ChoiceCell> (proc.apvts, p.id, p.name, p.description);
+        else c = std::make_unique<KnobCell> (proc.apvts, p.id, p.name, p.description, p.defaultValue);
+        pages[tab]->addAndMakeVisible (*c);
+        cells.push_back ({ tab, std::move (c) });
+    }
+
+    void drawWave (juce::Graphics& g, juce::Rectangle<float> r)
+    {
+        g.setColour (colours::ink);
+        g.setFont (font (14.0f, true));
+        g.drawText ("What is coming out", r.removeFromTop (20.0f), juce::Justification::left);
+        const int points = 270, end = proc.scopePos.load (std::memory_order_relaxed);
+        juce::Path wave;
+        for (int i = 0; i < points; ++i)
+        {
+            const float v = proc.scope[(size_t) ((end - points * 3 + i * 3 + FxProcessor::kScope * 2) % FxProcessor::kScope)].load (std::memory_order_relaxed);
+            const float x = r.getX() + r.getWidth() * (float) i / (float) (points - 1);
+            const float h = std::max (1.0f, std::min (1.0f, std::abs (v)) * r.getHeight() * 0.48f);
+            wave.addRectangle (x, r.getCentreY() - h, r.getWidth() / (float) points + 0.3f, h * 2.0f);
+        }
+        g.setColour (colours::pink);
+        g.fillPath (wave);
+    }
+
+    void showPage (int index) { for (int i = 0; i < pages.size(); ++i) pages[i]->setVisible (i == index); }
+
+    void timerCallback() override
+    {
+        if (proc.getCurrentProgram() != shownProgram) { shownProgram = proc.getCurrentProgram(); top.refresh(); repaint(); }
+        repaint (pictureArea().toNearestInt());
+    }
+
+    FxProcessor& proc;
+    TopBar top;
+    Tabs tabs;
+    juce::MidiKeyboardComponent keys;
+    juce::Slider bigKnob;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> bigAttachment;
+    juce::TextButton surprise { "Surprise me" };
+    juce::OwnedArray<juce::Component> pages;
+    std::vector<Cell> cells;
+    std::unique_ptr<juce::Component> extra;
+    int shownProgram = -1;
+    juce::TooltipWindow tooltips { this, 600 };
+};
+} // namespace
+
+juce::AudioProcessorEditor* FxProcessor::createEditor() { return new ScaledEditor<FxContent> (*this, *this); }
+} // namespace msg::fx

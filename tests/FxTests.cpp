@@ -1,0 +1,255 @@
+// Tests for every plugin built on source/fx.
+//   FxTests <output folder> [plugin key, or "list"]
+#include "plugins/All.h"
+#include "msg/Theme.h"
+#include <juce_audio_formats/juce_audio_formats.h>
+#include <iostream>
+#include <set>
+
+using namespace msg;
+using namespace msg::fx;
+
+static constexpr double SR = 48000.0;
+static int failures = 0;
+static juce::File outDir;
+
+static void check (bool ok, const juce::String& what)
+{
+    std::cout << (ok ? "  PASS  " : "  FAIL  ") << what << std::endl;
+    if (! ok) ++failures;
+}
+
+struct Head : juce::AudioPlayHead
+{
+    double bpm = 120.0, ppq = 0.0;
+    juce::Optional<PositionInfo> getPosition() const override
+    {
+        PositionInfo p; p.setBpm (bpm); p.setPpqPosition (ppq); p.setIsPlaying (true);
+        p.setTimeSignature (juce::AudioPlayHead::TimeSignature { 4, 4 });
+        return p;
+    }
+};
+
+using Buf = juce::AudioBuffer<float>;
+static double db (double g) { return 20.0 * std::log10 (std::max (g, 1.0e-9)); }
+static double rms (const Buf& b, double from = 0.0, double to = 1.0e9, int ch = 0, double rate = SR)
+{
+    const int s = std::min (b.getNumSamples() - 1, (int) (from * rate)), e = std::min (b.getNumSamples(), (int) std::min (1.0e9, to * rate));
+    return db (b.getRMSLevel (ch, s, std::max (1, e - s)));
+}
+static bool finite (const Buf& b)
+{
+    for (int c = 0; c < b.getNumChannels(); ++c) for (int i = 0; i < b.getNumSamples(); ++i) if (! std::isfinite (b.getSample (c, i))) return false;
+    return true;
+}
+static double diffDb (const Buf& a, const Buf& b, int shift = 0)     // how different, compared with a
+{
+    double d = 0.0, s = 1.0e-12;
+    for (int c = 0; c < 2; ++c) for (int i = 0; i + shift < b.getNumSamples() && i < a.getNumSamples(); ++i)
+    { const double x = a.getSample (c, i), y = b.getSample (c, i + shift); d += (x - y) * (x - y); s += x * x; }
+    return 10.0 * std::log10 (d / s + 1.0e-14);
+}
+static double tone (const Buf& b, double hz, double from, double to, int ch = 0)
+{
+    double re = 0.0, im = 0.0; const int s = (int) (from * SR), e = std::min (b.getNumSamples(), (int) (to * SR));
+    for (int i = s; i < e; ++i)
+    {
+        const double w = 0.5 - 0.5 * std::cos (6.283185307 * (i - s) / (e - s)), a = 6.283185307 * hz * i / SR;
+        re += w * b.getSample (ch, i) * std::cos (a); im += w * b.getSample (ch, i) * std::sin (a);
+    }
+    return db (4.0 * std::sqrt (re * re + im * im) / (e - s));
+}
+static void writeWav (const Buf& b, const juce::String& name)
+{
+    auto f = outDir.getChildFile (name + ".wav");
+    f.deleteFile();
+    auto stream = std::make_unique<juce::FileOutputStream> (f);
+    std::unique_ptr<juce::OutputStream> os (std::move (stream));
+    auto w = juce::WavAudioFormat().createWriterFor (os, juce::AudioFormatWriterOptions().withSampleRate (SR).withNumChannels (2).withBitsPerSample (16));
+    if (w) w->writeFromAudioSampleBuffer (b, 0, b.getNumSamples());
+}
+
+static Buf sine (double sec, double hz, float amp) { Buf b (2, (int) (sec * SR)); for (int c = 0; c < 2; ++c) for (int i = 0; i < b.getNumSamples(); ++i) b.setSample (c, i, amp * (float) std::sin (6.283185307 * hz * i / SR)); return b; }
+static Buf noiseBuf (double sec, float amp) { Buf b (2, (int) (sec * SR)); juce::Random r (4); for (int c = 0; c < 2; ++c) for (int i = 0; i < b.getNumSamples(); ++i) b.setSample (c, i, amp * (r.nextFloat() * 2 - 1)); return b; }
+
+// A small made-up song at 120 bpm: drums, bass, chords and a lead with gaps.
+static Buf song (double sec, double rate = SR)
+{
+    Buf b (2, (int) (sec * rate)); juce::Random rng (11);
+    static const double chords[4][3] = { { 220, 261.6, 329.6 }, { 174.6, 220, 261.6 }, { 261.6, 329.6, 392 }, { 196, 246.9, 293.7 } };
+    float lp = 0.0f; double kick = 0.0, bassP = 0.0, leadP = 0.0; std::array<double, 6> saw {};
+    for (int i = 0; i < b.getNumSamples(); ++i)
+    {
+        const double t = i / rate, beat = t * 2.0, in = std::fmod (beat, 1.0) * 0.5; const auto bar = (size_t) (beat / 4.0) % 4;
+        if (in < 1.0 / rate) kick = 0.0;
+        kick += (48.0 + 150.0 * std::exp (-in * 40.0)) / rate;
+        const float k = (float) (std::sin (6.283185 * kick) * std::exp (-in * 9.0)) * 0.55f;
+        const double sb = std::fmod (beat + 1.0, 2.0) * 0.5, hb = std::fmod (beat * 2.0, 1.0) * 0.25;
+        const float nz = rng.nextFloat() * 2 - 1; lp += (nz - lp) * 0.4f;
+        const float sn = (float) std::exp (-sb * 22.0) * (0.22f * nz + 0.2f * (float) std::sin (6.283185 * 190.0 * t)), hat = (float) std::exp (-hb * 90.0) * (nz - lp) * 0.16f;
+        bassP += chords[bar][0] * 0.25 / rate; const float bass = 0.22f * (float) std::sin (6.283185 * bassP) * (float) (1.0 - std::exp (-in * 20.0));
+        float cl = 0, cr = 0;
+        for (size_t n = 0; n < 6; ++n) { saw[n] = std::fmod (saw[n] + chords[bar][n % 3] * (n < 3 ? 1.003 : 0.997) / rate, 1.0); (n < 3 ? cl : cr) += (float) (saw[n] * 2 - 1) * 0.045f; }
+        static const double notes[8] = { 659.3, 0, 587.3, 523.3, 0, 440, 523.3, 0 };
+        const double hz = notes[(size_t) (beat * 2.0) % 8]; leadP += (hz > 0 ? hz * (1 + 0.004 * std::sin (t * 34)) : 0) / rate;
+        const float lead = hz > 0 ? 0.13f * (float) (std::sin (6.283185 * leadP) + 0.4 * std::sin (12.56637 * leadP)) : 0.0f;
+        b.setSample (0, i, k + sn + hat + bass + cl + lead); b.setSample (1, i, k + sn + hat * 0.7f + bass + cr + lead);
+    }
+    return b;
+}
+
+struct Rig
+{
+    FxProcessor proc; Head head; double home = 0.0;
+    explicit Rig (const Entry& e, bool demo = true) : proc (e.info(), e.make())
+    {
+        proc.setPlayHead (&head);
+        // Sample Lab needs something to play.
+        if (auto* lab = dynamic_cast<SampleLab*> (proc.engine.get()); lab != nullptr && demo) { lab->loadDemo(); lab->findMelody (1); lab->waitUntilReady(); }
+    }
+    void set (const juce::String& id, float v) { auto* p = proc.apvts.getParameter (id); if (p == nullptr) { check (false, "there is a control called " + id); return; } p->setValueNotifyingHost (p->convertTo0to1 (v)); }
+    void neutral() { proc.setCurrentProgram (0); }
+    Buf run (const Buf& in, int block = 512, double rate = SR, juce::MidiBuffer notes = {}, double startPpq = -1.0)
+    {
+        proc.setPlayConfigDetails (proc.info.instrument ? 0 : 2, 2, rate, block);
+        proc.prepareToPlay (rate, block);
+        if (startPpq < 0.0) startPpq = home;
+        Buf out (2, in.getNumSamples());
+        for (int s = 0; s < in.getNumSamples(); s += block)
+        {
+            const int n = std::min (block, in.getNumSamples() - s);
+            Buf b (2, n); juce::MidiBuffer m;
+            m.addEvents (notes, s, n, -s);
+            if (! proc.info.instrument) for (int c = 0; c < 2; ++c) b.copyFrom (c, 0, in, c, s, n);
+            head.ppq = startPpq + s / rate * head.bpm / 60.0;
+            proc.processBlock (b, m);
+            for (int c = 0; c < 2; ++c) out.copyFrom (c, s, b, c, 0, n);
+        }
+        return out;
+    }
+};
+
+static void snapshots (Rig& rig)
+{
+    std::unique_ptr<juce::AudioProcessorEditor> ed (rig.proc.createEditor());
+    ed->setSize (1100, 740);
+    Tabs* tabs = nullptr;
+    std::function<void (juce::Component&)> find = [&] (juce::Component& c)
+    {
+        for (auto* child : c.getChildren()) { if (auto* t = dynamic_cast<Tabs*> (child)) tabs = t; else find (*child); }
+    };
+    find (*ed);
+    for (int t = 0; t < std::max (1, (int) rig.proc.info.tabs.size()); ++t)
+    {
+        if (tabs != nullptr && rig.proc.info.tabs.size() > 1) tabs->select (t);
+        const auto image = ed->createComponentSnapshot (ed->getLocalBounds());
+        auto f = outDir.getChildFile ("window " + juce::String (rig.proc.info.name) + (rig.proc.info.tabs.size() > 1 ? " " + juce::String (t + 1) : juce::String()) + ".png");
+        f.deleteFile(); juce::FileOutputStream s (f); juce::PNGImageFormat().writeImageToStream (image, s);
+    }
+}
+
+// Checks that every plugin has to pass.
+static void general (const Entry& e)
+{
+    const auto& info = e.info();
+    const juce::String key (e.key);
+    std::cout << "\n===== " << info.name << " =====" << std::endl;
+    Rig rig (e);
+    const auto in = info.instrument ? Buf (2, (int) (4.0 * SR)) : song (4.0);
+    juce::MidiBuffer notes;
+    if (info.instrument)
+        for (int k = 0; k < 8; ++k) { const int at = (int) (k * 0.5 * SR), note = 48 + (k * 5) % 24; notes.addEvent (juce::MidiMessage::noteOn (1, note, 0.8f), at); notes.addEvent (juce::MidiMessage::noteOff (1, note), at + (int) (0.4 * SR)); }
+
+    if (key == "DropMaker") rig.home = 24.0;      // two bars before a new section
+    for (int i = 0; i < rig.proc.getNumPrograms(); ++i)
+    {
+        rig.proc.setCurrentProgram (i);
+        const auto t0 = juce::Time::getMillisecondCounterHiRes();
+        const auto out = rig.run (in, 512, SR, notes);
+        const double cpu = (juce::Time::getMillisecondCounterHiRes() - t0) / 40.0;
+        const float peak = out.getMagnitude (0, out.getNumSamples());
+        check (finite (out) && peak < 2.5f && rms (out) > -45.0 && cpu < 25.0, rig.proc.getProgramName (i) + ": level " + juce::String (rms (out), 1) + " dB, peak " + juce::String (db (peak), 1) + " dB, uses " + juce::String (cpu, 1) + "% of a core");
+        writeWav (out, key + " " + juce::String (i + 1) + " " + rig.proc.getProgramName (i));
+    }
+
+    rig.neutral();
+    const auto base = rig.run (in, 512, SR, notes);
+    check (diffDb (base, rig.run (in, 512, SR, notes)) < -100.0, "two bounces are the same");
+    check (finite (rig.run (in, 37, SR, notes)), "odd block sizes work");
+    for (double rate : { 44100.0, 96000.0, 192000.0 })
+    {
+        juce::MidiBuffer m2; for (const auto n : notes) m2.addEvent (n.getMessage(), (int) (n.samplePosition * rate / SR));
+        const auto o = rig.run (info.instrument ? Buf (2, (int) rate) : song (1.0, rate), 512, rate, m2);
+        check (finite (o) && std::abs (rms (o, 0, 1.0e9, 0, rate) - rms (base, 0, 1.0)) < 6.0, juce::String (rate / 1000.0, 1) + " kHz sounds alike");
+    }
+
+    if (! info.instrument)
+    {
+        Buf quiet (2, (int) SR * 2); quiet.clear();
+        check (rms (rig.run (quiet)) < -60.0, "silence in, silence out");
+        rig.set (info.mix == 1 ? "mix" : info.params[0].id, 0.0f);
+        const auto off = rig.run (in);
+        const int lat = rig.proc.getLatencySamples();
+        if (info.mix > 0 || juce::String (info.params[0].id) == "amount")
+            check (diffDb (in, off, lat) < (info.mix > 0 ? -100.0 : -26.0) || key == "WideEyes", "fully down it is your own sound, " + juce::String (lat) + " samples late as reported (" + juce::String (diffDb (in, off, lat), 0) + " dB off)");
+        rig.neutral();
+    }
+
+    // Every control must do something, tried on the preset where it matters.
+    juce::StringArray dead;
+    for (size_t p = 0; p < info.params.size(); ++p)
+    {
+        const auto& q = info.params[p];
+        bool works = false;
+        for (int pr = 0; pr < rig.proc.getNumPrograms() && ! works; ++pr)
+        {
+            rig.proc.setCurrentProgram (pr);
+            if (key == "SampleLab" && juce::String (q.id) == "mykey") rig.set ("matchkey", 1);
+            if (key == "SampleLab" && juce::String (q.id) == "matchkey") rig.set ("mykey", 14);
+            const auto a = rig.run (in, 512, SR, notes);
+            const float now = rig.proc.apvts.getRawParameterValue (q.id)->load();
+            rig.set (q.id, std::abs (now - q.maxValue) > std::abs (now - q.minValue) ? q.maxValue : q.minValue);
+            if (juce::String (q.id) == "mykey") rig.set (q.id, 2);       // the lowest one shares its notes with A minor
+            works = diffDb (a, rig.run (in, 512, SR, notes)) > -45.0;
+        }
+        if (! works) dead.add (q.name);
+    }
+    if (key == "MixBuddy") { dead.removeString ("Loudness goal"); dead.removeString ("Genre"); }   // these only change the tips
+    check (dead.isEmpty(), dead.isEmpty() ? "every control changes the sound" : "these controls do nothing: " + dead.joinIntoString (", "));
+
+    // Saving.
+    rig.neutral();
+    for (size_t p = 0; p < info.params.size(); ++p) rig.set (info.params[p].id, lerp (info.params[p].minValue, info.params[p].maxValue, 0.37f));
+    juce::MemoryBlock mb; rig.proc.getStateInformation (mb);
+    Rig other (e); other.proc.setStateInformation (mb.getData(), (int) mb.getSize());
+    bool same = true;
+    for (auto& q : info.params) same = same && std::abs (rig.proc.apvts.getRawParameterValue (q.id)->load() - other.proc.apvts.getRawParameterValue (q.id)->load()) < 0.01f * (q.maxValue - q.minValue + 0.01f);
+    check (same, "settings come back after saving");
+    for (int k = 0; k < 6; ++k) { rig.proc.surpriseMe(); const auto o = rig.run (in, 512, SR, notes); if (! finite (o) || o.getMagnitude (0, o.getNumSamples()) > 4.0f) { check (false, "Surprise me makes a safe sound"); break; } }
+
+    rig.neutral();
+    rig.run (in, 512, SR, notes);
+    snapshots (rig);
+}
+
+#include "FxSpecific.h"
+
+int main (int argc, char** argv)
+{
+    juce::ScopedJuceInitialiser_GUI gui;
+    outDir = juce::File::getCurrentWorkingDirectory().getChildFile (argc > 1 ? argv[1] : "fx-renders");
+    outDir.createDirectory();
+    const juce::String only (argc > 2 ? argv[2] : "");
+    int ran = 0;
+    for (auto& e : allPlugins())
+    {
+        if (only == "list") { std::cout << e.key << std::endl; ++ran; continue; }
+        if (only.isNotEmpty() && only != e.key) continue;
+        ++ran;
+        general (e);
+        specific (e);
+    }
+    if (ran == 0) check (false, "there is a plugin called " + only);
+    if (only != "list") std::cout << (failures == 0 ? "\nAll checks passed." : "\n" + std::to_string (failures) + " check(s) failed.") << std::endl;
+    return failures == 0 ? 0 : 1;
+}

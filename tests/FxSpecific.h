@@ -1,0 +1,327 @@
+// Checks that a control does what its description says. One block per plugin.
+static void specific (const Entry& e)
+{
+    const juce::String k (e.key);
+    Rig r (e);
+    std::cout << "  -- does what it says --" << std::endl;
+    auto bare = [&] { r.neutral(); for (auto& p : e.info().params) if (p.choices.empty() && juce::String (p.unit) != "Hz" && juce::String (p.unit) != "ms") r.set (p.id, juce::jlimit (p.minValue, p.maxValue, 0.0f)); };
+    juce::ignoreUnused (bare);
+
+    if (k == "RaveGate")
+    {
+        r.set ("pattern", 1); r.set ("smooth", 0); r.set ("bite", 0); r.set ("length", 100);
+        const auto o = r.run (sine (3.0, 1000, 0.3f));
+        // Off beat pattern: silent for the first two 1/16 steps of a beat, open for the next two.
+        check (rms (o, 1.02, 1.23) < -45.0 && rms (o, 1.27, 1.48) > -18.0, "Off beat plays between the beats only");
+        r.set ("swing", 100); r.set ("pattern", 0); r.set ("length", 50);
+        const auto s = r.run (sine (3.0, 1000, 0.3f));
+        check (rms (s, 1.0 + 0.128, 1.0 + 0.160) < -40.0 && rms (s, 1.0 + 0.172, 1.0 + 0.19) > -20.0, "Swing makes the second step late");
+    }
+    if (k == "TimeWarp")
+    {
+        auto toneAt = [&] (int mode, double hz) { r.neutral(); r.set ("mode", (float) mode); r.set ("length", 2); r.set ("crush", 0); return tone (r.run (sine (6.0, 1000, 0.3f)), hz, 4.2, 5.7); };
+        check (toneAt (0, 500) > -14.0 && toneAt (0, 1000) < -40.0, "Half speed plays an octave lower");
+        check (toneAt (5, 2000) > -14.0, "Double speed plays an octave higher");
+        r.neutral(); r.set ("mode", 1); r.set ("smooth", 0);
+        Buf ramp (2, (int) (6 * SR)); for (int c = 0; c < 2; ++c) for (int i = 0; i < ramp.getNumSamples(); ++i) ramp.setSample (c, i, (float) (std::fmod (i / SR, 2.0) * 0.4) * (float) std::sin (0.13 * i));
+        const auto b = r.run (ramp);
+        check (rms (b, 4.1, 4.4) > rms (b, 5.6, 5.9) + 8.0, "Backwards: a sound that grows now shrinks");
+        r.neutral(); r.set ("mode", 2); r.set ("when", 1); r.set ("length", 4);
+        const auto t = r.run (sine (6.0, 1000, 0.3f));
+        check (diffDb (sine (1.4, 1000, 0.3f), t) < -60.0 && rms (t, 1.96, 1.99) < -40.0, "Tape stop only touches the last beat of the bar");
+    }
+    if (k == "PumpIt")
+    {
+        const auto o = r.run (sine (3.0, 300, 0.3f));
+        check (rms (o, 1.005, 1.03) < rms (o, 1.4, 1.49) - 8.0, "dips on the beat and comes back");
+        r.set ("where", 1); const auto low = r.run (sine (3.0, 3000, 0.3f));
+        check (std::abs (rms (low, 1.0, 1.05) - rms (low, 1.4, 1.49)) < 0.5, "Only the low end leaves the top alone");
+    }
+    if (k == "NightcoreMachine")
+    {
+        r.set ("sparkle", 0);
+        for (float st : { -12.0f, -3.0f, 4.0f, 7.0f, 12.0f })
+        {
+            r.set ("pitch", st);
+            const double want = 440.0 * std::pow (2.0, st / 12.0);
+            const auto o = r.run (sine (3.0, 440, 0.3f));
+            const double at = tone (o, want, 1.0, 2.8), near = std::max (tone (o, want * 1.012, 1.0, 2.8), tone (o, want / 1.012, 1.0, 2.8));
+            check (std::abs (at - db (0.3)) < 1.5 && near < at - 20.0, "Pitch " + juce::String ((int) st) + ": 440 Hz becomes " + juce::String (want, 1) + " Hz at " + juce::String (at - db (0.3), 1) + " dB");
+        }
+        r.set ("pitch", 4); r.set ("sparkle", 0);
+        Buf chord = sine (3.0, 261.6, 0.15f); for (double hz : { 329.6, 392.0 }) { const auto s = sine (3.0, hz, 0.15f); for (int c = 0; c < 2; ++c) chord.addFrom (c, 0, s, c, 0, s.getNumSamples()); }
+        const auto o = r.run (chord); const double q = std::pow (2.0, 4.0 / 12.0);
+        double worst = 0.0; for (double hz : { 261.6, 329.6, 392.0 }) worst = std::max (worst, std::abs (tone (o, hz * q, 1.0, 2.8) - db (0.15)));
+        check (worst < 2.0, "a chord moves as a chord (each note within " + juce::String (worst, 1) + " dB)");
+    }
+    if (k == "RoomCleaner")
+    {
+        // Talking-like bursts over steady noise.
+        const auto hiss = noiseBuf (8.0, 0.02f); Buf voice (2, hiss.getNumSamples()); voice.clear();
+        for (int i = 0; i < voice.getNumSamples(); ++i) { const double t = i / SR, g = std::fmod (t, 1.0) < 0.55 ? 1.0 : 0.0; float v = 0; for (int h = 1; h < 9; ++h) v += (float) std::sin (6.283185 * 180 * h * t) / (float) h; for (int c = 0; c < 2; ++c) voice.setSample (c, i, v * 0.12f * (float) g); }
+        Buf in = voice; for (int c = 0; c < 2; ++c) in.addFrom (c, 0, hiss, c, 0, hiss.getNumSamples());
+        r.set ("amount", 100); r.set ("hiss", 100); r.set ("echo", 0); r.set ("ess", 0); r.set ("boxy", 0); r.set ("warmth", 0); r.set ("hum", 0); r.set ("rumble", 0);
+        const auto o = r.run (in); const double lat = r.proc.getLatencySamples() / SR;
+        const double before = rms (in, 6.65, 6.95), after = rms (o, 6.65 + lat, 6.95 + lat), body = rms (o, 6.1 + lat, 6.5 + lat) - rms (in, 6.1, 6.5);
+        check (after < before - 15.0 && std::abs (body) < 1.5, "Noise in the gaps drops " + juce::String (before - after, 0) + " dB, the voice changes " + juce::String (body, 1) + " dB");
+        r.neutral(); r.set ("hiss", 0); r.set ("echo", 0); r.set ("amount", 100);
+        const auto hum = r.run (sine (4.0, 50, 0.1f));
+        check (rms (hum, 2.0, 3.9) < -40.0, "Hum at 50 Hz is removed");
+        // A burst with a room tail.
+        juce::Reverb rev; rev.setSampleRate (SR); juce::Reverb::Parameters rp; rp.roomSize = 0.7f; rp.wetLevel = 0.25f; rp.dryLevel = 0.5f; rev.setParameters (rp);
+        Buf wet = voice; rev.processStereo (wet.getWritePointer (0), wet.getWritePointer (1), wet.getNumSamples());
+        r.set ("echo", 100); r.set ("ess", 0); r.set ("boxy", 0); r.set ("warmth", 0); r.set ("hum", 0); r.set ("rumble", 0);
+        const auto d = r.run (wet);
+        const double tail = rms (d, 6.62 + lat, 6.95 + lat) - rms (wet, 6.62, 6.95), words = rms (d, 6.1 + lat, 6.5 + lat) - rms (wet, 6.1, 6.5);
+        check (tail < words - 5.0 && words > -4.0, "Room echo: tails drop " + juce::String (-tail, 0) + " dB, words only " + juce::String (-words, 1) + " dB");
+    }
+    if (k == "OldInternet")
+    {
+        r.set ("machine", 0); r.set ("noise", 0); r.set ("wobble", 0); r.set ("squash", 0);
+        const auto o = r.run (noiseBuf (3.0, 0.2f));
+        check (tone (o, 100, 1, 2.9) < tone (o, 1500, 1, 2.9) - 20.0, "a phone has no bass");
+    }
+    if (k == "BigStack")
+    {
+        const auto in = sine (4.0, 330, 0.2f);
+        r.set ("up", 100); const auto o = r.run (in);
+        double up = -200; for (double hz = 655; hz < 665; hz += 0.25) up = std::max (up, tone (o, hz, 1.0, 3.9));
+        check (up > -35.0 && rms (o, 1.0, 3.9) > rms (in) - 3.0, "Octave up adds 660 Hz on 330 Hz");
+        float side = 0; for (int i = (int) SR; i < o.getNumSamples(); ++i) side = std::max (side, std::abs (o.getSample (0, i) - o.getSample (1, i)));
+        check (side > 0.03f, "a mono sound becomes wide");
+    }
+    if (k == "HardKick")
+    {
+        Buf kick (2, (int) (2 * SR)); kick.clear(); double p = 0;
+        for (int i = 0; i < kick.getNumSamples(); ++i) { const double t = std::fmod (i / SR, 0.5); if (t < 1 / SR) p = 0; p += (50 + 220 * std::exp (-t * 35)) / SR; const float v = 0.6f * (float) (std::sin (6.283185 * p) * std::exp (-t * 9)); kick.setSample (0, i, v); kick.setSample (1, i, v); }
+        writeWav (kick, "HardKick 0 original kick");
+        r.set ("tail", 0); const double a = rms (r.run (kick), 1.3, 1.48); r.set ("tail", 100); const double b = rms (r.run (kick), 1.3, 1.48);
+        check (b > a + 5.0, "Tail makes the end of the kick " + juce::String (b - a, 0) + " dB louder");
+        for (int i = 0; i < 6; ++i) { r.proc.setCurrentProgram (i); writeWav (r.run (kick), "HardKick on a kick " + r.proc.getProgramName (i)); }
+    }
+    if (k == "DreamVerb")
+    {
+        Buf hit (2, (int) (8 * SR)); hit.clear(); const auto nb = noiseBuf (0.05, 0.4f); for (int c = 0; c < 2; ++c) hit.copyFrom (c, 0, nb, c, 0, nb.getNumSamples());
+        r.set ("amount", 100); r.set ("shimmer", 0); r.set ("duck", 0); r.set ("tone", 100); r.set ("drift", 0);
+        for (float len : { 1000.0f, 3000.0f })
+        {
+            r.set ("length", len); const auto o = r.run (hit); const double sec = len / 1000.0;
+            const double fall = rms (o, 0.2, 0.2 + sec * 0.1) - rms (o, 0.2 + sec * 0.5, 0.2 + sec * 0.6);
+            check (std::abs (fall - 30.0) < 6.0, "Length " + juce::String (sec, 0) + " s falls " + juce::String (fall, 0) + " dB in half of it (should be 30)");
+        }
+        r.neutral(); r.set ("freeze", 0); r.set ("length", 20000); r.set ("shimmer", 100); r.set ("amount", 100);
+        const auto o = r.run (song (12.0)); check (rms (o, 10, 12) < rms (o, 3, 5) + 6.0, "Shimmer at full does not run away");
+    }
+    if (k == "EchoIdol")
+    {
+        Buf hit (2, (int) (3 * SR)); hit.clear(); const auto burst = sine (0.05, 700, 0.5f); for (int c = 0; c < 2; ++c) hit.copyFrom (c, 0, burst, c, 0, burst.getNumSamples());
+        r.set ("amount", 100); r.set ("time", 2); r.set ("sides", 0); r.set ("duck", 0); r.set ("repeats", 60); r.set ("wobble", 0);
+        const auto o = r.run (hit);
+        check (rms (o, 0.5, 0.55) > -22.0 && rms (o, 0.3, 0.48) < -50.0 && rms (o, 1.0, 1.05) > -30.0, "echoes land on every beat");
+        r.set ("climb", 12); const auto c = r.run (hit);
+        check (tone (c, 1400, 0.47, 0.58) > tone (c, 700, 0.47, 0.58) + 6.0, "Climb 12 makes the first echo an octave higher");
+        r.neutral(); r.set ("repeats", 100); r.set ("amount", 100); const auto z = r.run (song (12.0)); check (rms (z, 10, 12) < 0.0, "endless repeats stay under control");
+    }
+    if (k == "ChordGhost")
+    {
+        r.set ("key", 9); r.set ("chord", 0); r.set ("ring", 3000); r.set ("octave", 2); r.set ("amount", 100);
+        const auto o = r.run (noiseBuf (5.0, 0.1f));
+        auto near = [&] (double hz) { double m = -200; for (double d = -0.006; d <= 0.006; d += 0.0005) m = std::max (m, tone (o, hz * (1 + d), 1.0, 4.9)); return m; };
+        const double root = near (220.0), third = near (261.6), fifth = near (329.6), wrong = std::max (near (233.1), near (277.2));
+        check (std::min ({ root, third, fifth }) > wrong + 10.0, "noise turns into A, C and E (" + juce::String (std::min ({ root, third, fifth }) - wrong, 0) + " dB above other notes)");
+    }
+    if (k == "WideEyes")
+    {
+        const auto in = song (3.0); r.set ("amount", 80); r.set ("make", 100); const auto o = r.run (in);
+        Buf a (1, in.getNumSamples()), b (1, in.getNumSamples()); for (int i = 0; i < in.getNumSamples(); ++i) { a.setSample (0, i, in.getSample (0, i) + in.getSample (1, i)); b.setSample (0, i, o.getSample (0, i) + o.getSample (1, i)); }
+        check (std::abs (rms (a) - rms (b)) < 0.3, "the mono sound keeps its level (" + juce::String (rms (b) - rms (a), 2) + " dB)");
+        r.neutral(); r.set ("amount", -100); const auto m = r.run (in); double d = 0; for (int i = 0; i < m.getNumSamples(); ++i) d = std::max (d, (double) std::abs (m.getSample (0, i) - m.getSample (1, i)));
+        check (d < 1.0e-4, "Width fully left is mono");
+    }
+    if (k == "DrumEnhancer")
+    {
+        r.set ("boom", 100); r.set ("amount", 100); r.set ("crunch", 0); r.set ("clip", 0); r.set ("boomHz", 60); const auto o = r.run (song (4.0)); r.set ("boom", 0); auto p = r.run (song (4.0));
+        for (int c = 0; c < 2; ++c) p.addFrom (c, 0, o, c, 0, p.getNumSamples(), -1.0f);
+        check (rms (p) > -24.0 && tone (p, 60, 1.08, 1.4) > tone (p, 120, 1.08, 1.4) + 12.0, "Boom adds its note under the kick (" + juce::String (rms (p), 0) + " dB, " + juce::String (tone (p, 60, 1.08, 1.4), 0) + ", " + juce::String (tone (p, 120, 1.08, 1.4), 0) + ")");
+    }
+    if (k == "Maxxer")
+    {
+        r.set ("amount", 100); r.set ("loud", 0); r.set ("drive", 0);
+        const double loud = rms (r.run (sine (3.0, 700, 0.5f)), 1, 2.9), quiet = rms (r.run (sine (3.0, 700, 0.01f)), 1, 2.9);
+        check (loud - quiet < 20.0, "34 dB between loud and quiet becomes " + juce::String (loud - quiet, 0) + " dB");
+        r.proc.setCurrentProgram (1); check (r.run (song (3.0)).getMagnitude (0, (int) (3 * SR)) < 0.95f, "the limiter holds");
+        r.neutral(); r.set ("amount", 0); r.set ("loud", 0); r.set ("drive", 0);
+        double worst = 0; for (double hz : { 40.0, 120.0, 500.0, 2500.0, 9000.0 }) worst = std::max (worst, std::abs (tone (r.run (sine (1.5, hz, 0.1f)), hz, 0.5, 1.4) + 20.0));
+        check (worst < 0.4, "the three bands add back up flat (within " + juce::String (worst, 2) + " dB)");
+    }
+    if (k == "Dizzy")
+    {
+        // Rising: a shifted copy sits above the note.
+        r.set ("kind", 2); r.set ("amount", 100); r.set ("feedback", 0); r.set ("speed", 100); r.set ("depth", 100);
+        const auto o = r.run (sine (4.0, 1000, 0.3f)); const double hz = 0.04 * 150.0 * 2.0;
+        check (tone (o, 1000 + hz, 1, 3.9) > tone (o, 1000 - hz, 1, 3.9) + 20.0, "Rises for ever really only goes up (" + juce::String (tone (o, 1000 + hz, 1, 3.9), 0) + " and " + juce::String (tone (o, 1000 - hz, 1, 3.9), 0) + " dB)");
+    }
+    if (k == "MixBuddy")
+    {
+        auto& mb = dynamic_cast<MixBuddy&> (*r.proc.engine);
+        const auto s1 = sine (6.0, 997, (float) std::pow (10.0, -23.0 / 20.0)); r.run (s1);
+        check (std::abs (mb.loudness.load() + 23.0f) < 0.1f, "a -23 dB test tone reads " + juce::String (mb.loudness.load(), 1) + " LUFS");
+        check (diffDb (s1, r.run (s1)) < -120.0, "it does not change your sound");
+        Buf bassy = song (6.0); const auto extra = sine (6.0, 63, 0.7f); for (int c = 0; c < 2; ++c) bassy.addFrom (c, 0, extra, c, 0, extra.getNumSamples());
+        r.run (bassy); juce::String all; for (auto& t : mb.tips (-8.0f, 1)) { all << t.text << " | "; } std::cout << "        " << all << std::endl;
+        check (all.contains ("Too much bass"), "too much bass is noticed"); check (all.contains ("clipping"), "clipping is noticed");
+        r.run (song (6.0));
+        std::unique_ptr<juce::AudioProcessorEditor> ed (r.proc.createEditor()); snapshots (r);
+    }
+    if (k == "IdolSynth")
+    {
+        juce::MidiBuffer a4; a4.addEvent (juce::MidiMessage::noteOn (1, 69, 0.8f), 100); a4.addEvent (juce::MidiMessage::noteOff (1, 69), (int) (1.5 * SR));
+        for (int s = 0; s < 8; ++s)
+        {
+            r.neutral(); r.set ("sound", (float) s); r.set ("detune", 0); r.set ("space", 0); r.set ("echo", 0); r.set ("noise", 0); r.set ("sustain", 100);
+            const auto o = r.run (Buf (2, (int) (3 * SR)), 512, SR, a4);
+            double at = -200, off = -200; for (double hz = 436; hz <= 444; hz += 0.5) at = std::max (at, tone (o, hz, 0.3, 1.4)); for (double hz : { 415.3, 466.2 }) off = std::max (off, tone (o, hz, 0.3, 1.4));
+            check (at > -40.0 && at > off + 15.0 && rms (o, 2.6, 2.95) < -60.0, e.info().params[1].choices[(size_t) s] + juce::String (" plays the right note (") + juce::String (at, 0) + " dB) and stops after");
+        }
+        // High notes must not make false notes below them.
+        r.neutral(); for (const char* z : { "detune", "space", "echo", "noise", "wide" }) r.set (z, 0); r.set ("cutoff", 16000);
+        juce::MidiBuffer hi; hi.addEvent (juce::MidiMessage::noteOn (1, 96, 0.8f), 0);
+        const auto h = r.run (Buf (2, (int) (2 * SR)), 512, SR, hi); double junk = -200; for (double hz = 150; hz < 1950; hz += 61) junk = std::max (junk, tone (h, hz, 0.5, 1.9));
+        check (junk < tone (h, 2093, 0.5, 1.9) - 40.0, "a high saw stays clean (" + juce::String (tone (h, 2093, 0.5, 1.9) - junk, 0) + " dB)");
+        r.neutral(); r.set ("arp", 1); r.set ("arprate", 2); r.set ("space", 0); r.set ("echo", 0); r.set ("release", 20);
+        juce::MidiBuffer ch; for (int n : { 60, 64, 67 }) ch.addEvent (juce::MidiMessage::noteOn (1, n, 0.8f), 0);
+        const auto ar = r.run (Buf (2, (int) (2 * SR)), 512, SR, ch);
+        check (tone (ar, 261.6, 1.125 - 0.75 + 0.01, 1.125 - 0.75 + 0.11) > tone (ar, 392.0, 0.385, 0.485) + 6.0 && tone (ar, 329.6, 0.51, 0.61) > tone (ar, 261.6, 0.51, 0.61) + 6.0, "the arp plays C, then E");
+    }
+    if (k == "DrumLab")
+    {
+        r.set ("beat", 3); r.set ("room", 0); r.set ("rolls", 0); for (int d = 1; d < 8; ++d) r.set ("vol" + juce::String (d), 0);
+        const auto o = r.run (Buf (2, (int) (4 * SR)));
+        bool each = true; for (int b = 1; b < 8; ++b) each = each && rms (o, b * 0.5 + 0.002, b * 0.5 + 0.05) > rms (o, b * 0.5 - 0.06, b * 0.5 - 0.005) + 12.0;
+        check (each, "House has a kick on every beat");
+        for (int d = 0; d < 8; ++d)
+        {
+            r.neutral(); r.set ("play", 2); r.set ("room", 0);
+            juce::MidiBuffer one; one.addEvent (juce::MidiMessage::noteOn (1, DrumLab::noteFor (d), 1.0f), 4800);
+            const auto h = r.run (Buf (2, (int) (2 * SR)), 512, SR, one); writeWav (h, juce::String ("Drum Lab single ") + DrumLab::drumName (d));
+            const float pk = h.getMagnitude (0, h.getNumSamples());
+            check (pk > 0.12f && pk < 1.0f && rms (h, 0, 0.09) < -80.0, juce::String (DrumLab::drumName (d)) + " plays on its own note, peak " + juce::String (db (pk), 1) + " dB");
+        }
+        auto& lab = dynamic_cast<DrumLab&> (*r.proc.engine); auto m = lab.midi (3, valuesOf (r.proc)); int kicks = 0; for (auto* ev : *m.getTrack (0)) if (ev->message.isNoteOn() && ev->message.getNoteNumber() == 36) ++kicks;
+        check (kicks == 4, "the MIDI file has the four kicks");
+        lab.own[5] = 2; lab.own[127] = 1; juce::MemoryBlock mb; r.proc.getStateInformation (mb); Rig q (e); q.proc.setStateInformation (mb.getData(), (int) mb.getSize());
+        auto& lab2 = dynamic_cast<DrumLab&> (*q.proc.engine); check (lab2.own[5] == 2 && lab2.own[127] == 1 && lab2.own[6] == 0, "your own beat comes back after saving");
+        DrumLab copy; auto v = valuesOf (r.proc); v[DrumLab::play] = 1.0f; const auto w = renderEngine (copy, v, 150.0, 16.0); check (w.getNumSamples() == (int) (6.4 * 48000) && w.getMagnitude (0, w.getNumSamples()) > 0.3f, "the audio you drag out is exactly 4 bars");
+    }
+    if (k == "DropMaker")
+    {
+        r.set ("when", 1); r.set ("bars", 2); r.set ("space", 0); const auto o = r.run (Buf (2, (int) (9 * SR)));
+        check (rms (o, 1, 5.9) < -70.0 && rms (o, 7.4, 7.9) > rms (o, 6.05, 6.3) + 4.0 && rms (o, 8.05, 8.5) < -70.0, "the riser grows and stops exactly on the drop");
+        for (int s = 0; s < 10; ++s) { r.neutral(); r.set ("kind", (float) s); r.set ("bars", 3); juce::MidiBuffer key; key.addEvent (juce::MidiMessage::noteOn (1, 60, 0.9f), 0); const auto h = r.run (Buf (2, (int) (5 * SR)), 512, SR, key); writeWav (h, "Drop Maker " + juce::String (s + 1) + " " + e.info().params[1].choices[(size_t) s]); check (rms (h, 0, 4) > -35.0, juce::String (e.info().params[1].choices[(size_t) s]) + " makes a sound (" + juce::String (rms (h, 0, 4), 0) + " dB)"); }
+    }
+    if (k == "HookMachine")
+    {
+        auto v = valuesOf (r.proc); int wrong = 0, strongOff = 0, strongAll = 0, few = 0, many = 0; std::set<juce::String> tunes; double catchy = 0;
+        for (int seed = 0; seed < 600; ++seed)
+        {
+            v[HookMachine::scale] = (float) (seed % 5); v[HookMachine::mood] = (float) (seed % 6); v[HookMachine::bars] = (float) (seed % 3); v[HookMachine::key] = (float) (seed % 12); v[HookMachine::busy] = (float) (seed % 101); v[HookMachine::jumps] = (float) (seed * 7 % 101); v[HookMachine::repeat] = (float) (seed * 13 % 101);
+            HookMachine::Song s; HookMachine::write (s, v.data(), (juce::uint32) seed, (juce::uint32) seed * 3u + 1u);
+            const auto& sc = HookMachine::scales()[(size_t) (seed % 5)]; juce::String tune; int melody = 0;
+            for (int i = 0; i < s.count; ++i)
+            {
+                const auto& n = s.notes[(size_t) i]; const int deg = ((n.pitch - seed % 12) % 12 + 12) % 12;
+                if (std::find (sc.begin(), sc.end(), deg) == sc.end() || n.start < 0 || n.start + n.length > s.beats + 0.01f || n.pitch < 24 || n.pitch > 100) ++wrong;
+                if (n.part == HookMachine::Melody)
+                {
+                    ++melody; tune << n.pitch << "." << n.start << " ";
+                    if (std::fmod (n.start, 1.0f) < 0.001f) { ++strongAll; bool in = false; for (int j = 0; j < s.count; ++j) { const auto& c = s.notes[(size_t) j]; if (c.part == HookMachine::Chords && (int) (c.start / (s.beats < 8.5f ? 2.0f : 4.0f)) == (int) (n.start / (s.beats < 8.5f ? 2.0f : 4.0f)) && (c.pitch - n.pitch) % 12 == 0) in = true; } if (! in) ++strongOff; }
+                }
+            }
+            if (melody < (int) s.beats / 4 * 2)
+                ++few;
+            if (s.count >= 512)
+                ++many;
+            tunes.insert (tune);
+        }
+        juce::ignoreUnused (catchy);
+        check (wrong == 0, "600 ideas: every note is in the key and inside the loop (" + juce::String (wrong) + " wrong)");
+        check (strongOff == 0, "the melody lands on chord notes on the beat (" + juce::String (strongOff) + " of " + juce::String (strongAll) + " miss)");
+        check (few == 0 && many == 0, "never empty and never too full"); check (tunes.size() > 590, juce::String ((int) tunes.size()) + " of 600 are different");
+        auto& hm = dynamic_cast<HookMachine&> (*r.proc.engine); auto m = hm.midi (valuesOf (r.proc)); check (m.getNumTracks() == 3, "MIDI has a track for each part");
+        r.set ("play", 2); juce::MidiBuffer none; check (rms (r.run (Buf (2, (int) SR))) < -80.0, "silent until you hold a key, when set that way");
+        r.neutral(); r.set ("play", 1); r.head.bpm = 140; writeWav (r.run (Buf (2, (int) (14 * SR))), "Hook Machine long example");
+    }
+    if (k == "SampleLab")
+    {
+        // Speed and beat finding, on beats where the answer is known.
+        int right = 0, close = 0, tries = 0; double worst = 0.0;
+        for (double bpm : { 86.0, 100.0, 128.0, 140.0, 155.0, 172.0, 133.7 })
+            for (int beat : { 0, 3, 5 })
+            {
+                DrumLab d; std::vector<float> v; for (auto& p : DrumLab::info().params) v.push_back (p.defaultValue);
+                v[DrumLab::play] = 1.0f; v[DrumLab::beat] = (float) beat;
+                const auto loop = renderEngine (d, v, bpm, 48.0, 44100.0);
+                Buf late (2, loop.getNumSamples() + 11025); late.clear(); for (int c = 0; c < 2; ++c) late.copyFrom (c, 11025, loop, c, 0, loop.getNumSamples());
+                const auto f = lab::findFacts (late); double q = f.bpm / bpm; ++tries;
+                if (std::abs (q - 1.0) < 0.0015) ++right;
+                const bool ok = std::abs (q - 1.0) < 0.0015 || std::abs (q - 2.0) < 0.003 || std::abs (q - 0.5) < 0.001; if (ok) ++close;
+                const double off = f.firstBeat - 0.25, beats = off * bpm / 60.0 * 2.0; if (ok) worst = std::max (worst, std::abs (beats - std::round (beats)) * 30.0 / bpm);
+                if (! ok) std::cout << "        " << bpm << " came out as " << f.bpm << " with beat " << beat << std::endl;
+            }
+        check (close >= tries - 1 && right >= tries * 2 / 3, "speed found: " + juce::String (right) + " of " + juce::String (tries) + " exact, " + juce::String (close - right) + " at half or double"); check (worst < 0.012, "beats line up within " + juce::String (worst * 1000.0, 1) + " ms");
+        int keys = 0; for (int key = 0; key < 12; ++key) for (int minor = 0; minor < 2; ++minor)
+        {
+            HookMachine h; h.presetChosen (key); std::vector<float> v; for (auto& p : HookMachine::info().params) v.push_back (p.defaultValue);
+            v[HookMachine::play] = 1; v[HookMachine::bars] = 0; v[HookMachine::key] = (float) key; v[HookMachine::scale] = minor ? 0.0f : 1.0f; const auto b = renderEngine (h, v, 140.0, 8.0, 44100.0);
+            int gotKey = 0; bool gotMinor = false; lab::findKey (b, gotKey, gotMinor); lab::SongFacts f; f.key = gotKey; f.minor = gotMinor; if (SampleLab::keyShift (f, key + (minor ? 12 : 0)) == 0) ++keys;
+        }
+        check (keys >= 17, "key found (or its twin with the same notes) for " + juce::String (keys) + " of 24 short tunes");
+
+        auto& sl = dynamic_cast<SampleLab&> (*r.proc.engine);
+        r.head.bpm = 140.0; r.set ("play", 2); const auto plain = r.run (Buf (2, (int) (6 * SR))); r.set ("matchspeed", 0);
+        check (diffDb (plain, r.run (Buf (2, (int) (6 * SR)))) < -60.0, "at its own speed nothing is stretched");
+
+        // A song with a known note and clicks, through the whole path: file, speed, key, split, cache.
+        Buf made (2, (int) (16 * SR)); double ph = 0; juce::Random rng (3);
+        for (int i = 0; i < made.getNumSamples(); ++i) { const double t = i / SR, in = std::fmod (t, 0.6); ph += (50 + 160 * std::exp (-in * 40)) / SR; if (in < 1 / SR) ph = 0; const float v = 0.5f * (float) (std::sin (6.283185 * ph) * std::exp (-in * 14)) + (float) std::exp (-in * 200) * 0.3f * (rng.nextFloat() - 0.5f) + 0.12f * (float) (std::sin (6.283185 * 440 * t) + 0.5 * std::sin (6.283185 * 880 * t) + 0.3 * std::sin (6.283185 * 1320 * t)); made.setSample (0, i, v); made.setSample (1, i, v); }
+        writeWav (made, "Sample Lab test song"); const auto file = outDir.getChildFile ("Sample Lab test song.wav");
+        auto t0 = juce::Time::getMillisecondCounterHiRes(); sl.loadFile (file); sl.waitUntilReady(); const double first = juce::Time::getMillisecondCounterHiRes() - t0;
+        auto s = sl.current(); check (s != nullptr && s->split && std::abs (s->facts.bpm - 100.0) < 0.05 && s->audio.length > 16 * 44100 - 20, "a 48 kHz WAV opens, splits in " + juce::String (first / 1000.0, 1) + " s and is " + juce::String (s->facts.bpm, 2) + " bpm");
+        double err = 0, sum = 1.0e-9; for (int i = 5000; i < s->audio.length - 5000; ++i) { const double t = i / 44100.0; juce::ignoreUnused (t); double x = 0; for (int q = 0; q < 4; ++q) x += s->audio.data[(size_t) q][0][(size_t) i] / 32767.0; const double at = i * SR / 44100.0; const int j = (int) at; const double y = made.getSample (0, j) + (at - j) * (made.getSample (0, j + 1) - made.getSample (0, j)); err += (x - y) * (x - y); sum += y * y; }
+        check (10.0 * std::log10 (err / sum) < -25.0, "the stems add back up to the song (" + juce::String (10.0 * std::log10 (err / sum), 0) + " dB)");
+        r.neutral(); r.head.bpm = 120.0; r.set ("play", 2);
+        const auto quick = r.run (Buf (2, (int) (6 * SR))); writeWav (quick, "Sample Lab 100 to 120 bpm");
+        auto near = [] (const Buf& b, double hz, double a, double z) { double m = -200; for (double d = -0.004; d <= 0.004; d += 0.0005) m = std::max (m, tone (b, hz * (1 + d), a, z)); return m; };
+        check (near (quick, 440, 1, 5.5) > near (quick, 528, 1, 5.5) + 20.0, "speeding up from 100 to 120 bpm keeps the note at 440 Hz");
+        double jitter = 0; int kicks = 0; for (int b = 1; b < 11; ++b) { const int at = (int) (b * 0.5 * SR); float m = 0; for (int i = at - 2400; i < at + 2400; ++i) m = std::max (m, std::abs (quick.getSample (0, i))); for (int i = at - 2400; i < at + 2400; ++i) if (std::abs (quick.getSample (0, i)) > 0.75f * m && m > 0.4f) { jitter = std::max (jitter, std::abs (i - at) / SR); ++kicks; break; } }
+        check (kicks == 10 && jitter < 0.012, "every kick lands on the beat (within " + juce::String (jitter * 1000.0, 1) + " ms)");
+        r.set ("pitch", 12); const auto up = r.run (Buf (2, (int) (6 * SR))); check (near (up, 880, 1, 5.5) > near (up, 440, 1, 5.5) + 12.0, "Pitch +12 is an octave up at the same speed");
+        r.neutral(); r.set ("play", 3); r.set ("drums", 0); r.set ("bass", 0); r.set ("chop", 4); juce::MidiBuffer key; key.addEvent (juce::MidiMessage::noteOn (1, 67, 0.9f), 0);
+        const auto fifth = r.run (Buf (2, (int) (2 * SR)), 512, SR, key); check (near (fifth, 659.3, 0.2, 1.8) > near (fifth, 440, 0.2, 1.8) + 12.0, "as a melody, G plays the note a fifth up");
+        t0 = juce::Time::getMillisecondCounterHiRes(); sl.loadFile (file); sl.waitUntilReady(); check (sl.current()->split && juce::Time::getMillisecondCounterHiRes() - t0 < std::max (900.0, first), "opening it again is quick (" + juce::String ((juce::Time::getMillisecondCounterHiRes() - t0) / 1000.0, 2) + " s)");
+
+        // Clone a tune: write one, let it listen, compare the notes.
+        HookMachine h; h.presetChosen (4); std::vector<float> v; for (auto& p : HookMachine::info().params) v.push_back (p.defaultValue);
+        v[HookMachine::play] = 1; v[HookMachine::parts] = 1; v[HookMachine::busy] = 40; v[HookMachine::leadSound] = 4; const auto tune = renderEngine (h, v, 120.0, 16.0); writeWav (tune, "Sample Lab tune");
+        sl.loadFile (outDir.getChildFile ("Sample Lab tune.wav")); sl.waitUntilReady(); sl.setSpeed (120.0); { const auto q = sl.current(); sl.nudge (-q->facts.firstBeat * 44100.0); } sl.setRegion (0.0, 4); sl.findMelody (1); sl.waitUntilReady();
+        const auto want = h.current (v); const auto got = sl.melody(); int hit = 0, all = 0; for (int i = 0; i < want.count; ++i) { const auto& n = want.notes[(size_t) i]; if (n.part != HookMachine::Melody) continue; ++all; for (auto& q : got) if (q.pitch == n.pitch && std::abs (q.start - n.start * 0.5) < 0.07) { ++hit; break; } }
+        check (hit >= all * 8 / 10 && (int) got.size() <= all * 14 / 10, "it wrote down " + juce::String (hit) + " of " + juce::String (all) + " notes of a tune correctly (" + juce::String ((int) got.size()) + " found)");
+        juce::MemoryBlock mb; r.proc.getStateInformation (mb); Rig q (e, false); q.proc.setStateInformation (mb.getData(), (int) mb.getSize()); auto& s2 = dynamic_cast<SampleLab&> (*q.proc.engine); s2.waitUntilReady();
+        check (s2.current() != nullptr && s2.current()->name == "Sample Lab tune" && s2.melody().size() == got.size() && std::abs (s2.currentRegion().start - sl.currentRegion().start) < 1.0, "your song, part and melody come back after saving");
+        r.neutral(); r.set ("clonevol", 100); for (const char* z : { "vocals", "drums", "bass", "other" }) r.set (z, 0); r.set ("play", 2); r.head.bpm = 120; const auto cl = r.run (Buf (2, (int) (8 * SR))); writeWav (cl, "Sample Lab clone"); check (rms (cl) > -35.0, "a synth plays the copied melody");
+        const auto part = sl.renderRegion (valuesOf (r.proc)); check (std::abs (part.getNumSamples() - 8 * 48000) < 4, "the part you drag out is exactly 4 bars");
+        sl.loadFile (outDir.getChildFile ("not there.wav")); sl.waitUntilReady(); check (sl.message().contains ("can not find"), "a missing file is explained");
+        { SampleLab quickClose; quickClose.loadFile (file); } check (true, "closing it while it works is safe");
+        Rig empty (e, false); empty.proc.setCurrentProgram (0); check (rms (empty.run (Buf (2, 48000))) < -100.0, "silent with no song"); auto ed = std::unique_ptr<juce::AudioProcessorEditor> (empty.proc.createEditor()); ed->setSize (1100, 740); { auto f = outDir.getChildFile ("window Sample Lab empty.png"); f.deleteFile(); juce::FileOutputStream os (f); juce::PNGImageFormat().writeImageToStream (ed->createComponentSnapshot (ed->getLocalBounds()), os); }
+    }
+    if (k == "PixelCrush")
+    {
+        const auto o = r.run (sine (3.0, 1000, 0.3f)); const double all = std::pow (10.0, rms (o, 0.5, 2.9) / 10.0), one = std::pow (10.0, (tone (o, 1000, 0.5, 2.9) - 3.01) / 10.0);
+        const double junk = 10.0 * std::log10 ((all - one) / one); check (junk > -25.0 && junk < 3.0, "it adds rough extra notes (" + juce::String (junk, 0) + " dB next to the real one)");
+    }
+    if (k == "Glitter")
+    {
+        r.set ("shine", 0); r.set ("backwards", 0); r.set ("amount", 100); r.set ("size", 300); const auto o = r.run (sine (5.0, 500, 0.2f));
+        double up = -200; for (double hz = 985; hz < 1015; hz += 1.0) up = std::max (up, tone (o, hz, 1, 4.9)); check (up > -45.0, "sparkles play one octave up");
+    }
+}

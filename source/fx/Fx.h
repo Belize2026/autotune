@@ -1,0 +1,143 @@
+#pragma once
+#include <juce_audio_utils/juce_audio_utils.h>
+#include <juce_dsp/juce_dsp.h>
+#include "msg/MsgDSP.h"
+
+// The shared base for the smaller MSG plugins.
+// Each plugin is one header in source/plugins: a list of controls, some presets, and an Engine that makes the sound.
+namespace msg::fx
+{
+struct Param
+{
+    const char* id;
+    const char* name;
+    const char* description;
+    float minValue = 0.0f, maxValue = 100.0f, defaultValue = 0.0f;
+    const char* unit = "";                 // "", "%", "dB", "Hz", "ms", "st"
+    std::vector<const char*> choices {};   // a list instead of a knob. { "Off", "On" } makes a button.
+    int tab = 0;
+};
+
+// A list or an on/off button.
+inline Param choice (const char* id, const char* name, const char* description, std::vector<const char*> choices, int defaultIndex = 0, int tab = 0)
+{
+    return { id, name, description, 0.0f, (float) choices.size() - 1.0f, (float) defaultIndex, "", choices, tab };
+}
+inline Param onOff (const char* id, const char* name, const char* description, bool on = false, int tab = 0)
+{
+    return choice (id, name, description, { "Off", "On" }, on ? 1 : 0, tab);
+}
+
+struct Preset
+{
+    const char* name;
+    const char* description;
+    std::vector<std::pair<const char*, float>> settings;
+};
+
+struct Info
+{
+    const char* name;            // product name
+    const char* tagline;         // what it does, in one or two short sentences
+    std::vector<Param> params;   // the first one is the big knob
+    std::vector<Preset> presets;
+    std::vector<const char*> tabs { "Controls" };
+    bool instrument = false;     // played with notes, has no audio input
+    int mix = 1;                 // 0: none. 1: adds a Mix knob. 2: the big knob is the mix.
+    int extraHeight = 0;         // room for the engine's own picture or editor above the controls
+    int extraTab = 0;            // the tab that shows it
+    bool surprise = true;        // shows the "Surprise me" button
+};
+
+struct Transport
+{
+    double bpm = 120.0, ppq = 0.0, beatsPerSample = 0.0;   // ppq counts beats
+    bool playing = false;
+};
+
+class FxProcessor;
+
+// The part that makes the sound. process() gets at most 32 samples at a time, with the knobs already smoothed.
+class Engine
+{
+public:
+    static constexpr int kChunk = 32;
+    virtual ~Engine() = default;
+    virtual void prepare (double sampleRate) = 0;
+    virtual void process (float* left, float* right, int n, const float* values, const Transport& t) = 0;
+    virtual int latency() const { return 0; }
+    // Notes, for instruments. Called between chunks.
+    virtual void noteOn (int /*note*/, float /*velocity*/) {}
+    virtual void noteOff (int /*note*/) {}
+    virtual void pitchBend (float /*semitones*/) {}
+    virtual void allNotesOff() {}
+    // Anything that is not a knob, such as a drawn pattern. Called on the message thread.
+    virtual void save (juce::ValueTree&) {}
+    virtual void load (const juce::ValueTree&) {}
+    virtual void presetChosen (int /*index*/) {}
+    virtual void surprise (juce::Random&) {}
+    // The picture in the left panel. Return false to show the normal wave.
+    virtual bool draw (juce::Graphics&, juce::Rectangle<float>) { return false; }
+    // The engine's own editor, above the controls.
+    virtual std::unique_ptr<juce::Component> createExtra (FxProcessor&) { return nullptr; }
+
+    double sr = 44100.0;
+};
+
+class FxProcessor : public juce::AudioProcessor
+{
+public:
+    FxProcessor (const Info&, std::unique_ptr<Engine>);
+
+    void prepareToPlay (double sampleRate, int samplesPerBlock) override;
+    void releaseResources() override {}
+    void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
+    using juce::AudioProcessor::processBlock;
+    bool isBusesLayoutSupported (const BusesLayout&) const override;
+
+    juce::AudioProcessorEditor* createEditor() override;
+    bool hasEditor() const override { return true; }
+    const juce::String getName() const override { return info.name; }
+    bool acceptsMidi() const override { return info.instrument; }
+    bool producesMidi() const override { return false; }
+    double getTailLengthSeconds() const override { return 8.0; }
+    int getNumPrograms() override { return (int) info.presets.size(); }
+    int getCurrentProgram() override { return currentProgram; }
+    void setCurrentProgram (int) override;
+    const juce::String getProgramName (int) override;
+    void changeProgramName (int, const juce::String&) override {}
+    void getStateInformation (juce::MemoryBlock&) override;
+    void setStateInformation (const void*, int) override;
+
+    void surpriseMe();
+    int indexOf (const juce::String& id) const;
+
+    const Info& info;
+    std::unique_ptr<Engine> engine;
+    juce::AudioProcessorValueTreeState apvts;
+    juce::MidiKeyboardState keyboard;   // the on-screen keys
+
+    // For the picture: a short history of the output.
+    static constexpr int kScope = 1024;
+    std::array<std::atomic<float>, kScope> scope {};
+    std::atomic<int> scopePos { 0 };
+
+private:
+    static juce::AudioProcessorValueTreeState::ParameterLayout createLayout (const Info&);
+
+    std::vector<std::atomic<float>*> raw;
+    std::vector<float> smooth;
+    std::vector<bool> stepped;
+    std::atomic<float>*mixParam = nullptr, *outParam = nullptr;
+    float mixNow = 1.0f, outNow = 1.0f, smoothing = 0.05f;
+    bool primed = false;
+    double freePpq = 0.0;
+    std::vector<float> dry[2];
+    int dryPos = 0, scopeCount = 0;
+    float scopePeak = 0.0f;
+    int currentProgram = 0;
+};
+
+// Every parameter as it should be shown.
+juce::String showValue (const Param&, float value);
+} // namespace msg::fx

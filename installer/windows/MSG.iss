@@ -1,4 +1,5 @@
-; Inno Setup script for the MSG Windows installer (MSG, MSG Doubler, Master Enhancer and Bass Enhancer).
+; Inno Setup script for the MSG Windows installer (every plugin in the pack).
+; CMake writes the list of plugins (build\delete-old.iss) and CI puts them all in dist-stage\VST3.
 ; Built in CI with:  ISCC.exe /O"dist-installer" /DAppVersion=1.0.0 installer\windows\MSG.iss
 ; (paths below are relative to this file's folder)
 
@@ -20,32 +21,18 @@ SolidCompression=yes
 ArchitecturesAllowed=x64
 ArchitecturesInstallIn64BitMode=x64
 PrivilegesRequired=admin
-UninstallDisplayName=MSG, MSG Doubler, Master Enhancer and Bass Enhancer (VST3 plugins)
+UninstallDisplayName=MSG plugin pack (VST3)
 
 [InstallDelete]
 ; Remove older copies first so updates never leave old versions behind.
 ; MSG Master is the old name of Master Enhancer.
 ; This does not touch AUTISMIDOL AUTOTUNE, so old projects that use it still open.
-Type: filesandordirs; Name: "{commoncf64}\VST3\MSG.vst3"
 Type: filesandordirs; Name: "{commoncf64}\VST3\MSG Master.vst3"
-Type: filesandordirs; Name: "{commoncf64}\VST3\MSG Doubler.vst3"
-Type: filesandordirs; Name: "{commoncf64}\VST3\Master Enhancer.vst3"
-Type: filesandordirs; Name: "{commoncf64}\VST3\Bass Enhancer.vst3"
+#include "..\..\build\delete-old.iss"
 
 [Files]
-Source: "..\..\build\MSG_artefacts\Release\VST3\MSG.vst3\*"; \
-    DestDir: "{commoncf64}\VST3\MSG.vst3"; \
-    Flags: recursesubdirs ignoreversion
-Source: "..\..\build\MSGDoubler_artefacts\Release\VST3\MSG Doubler.vst3\*"; \
-    DestDir: "{commoncf64}\VST3\MSG Doubler.vst3"; \
-    Flags: recursesubdirs ignoreversion
-Source: "..\..\build\MasterEnhancer_artefacts\Release\VST3\Master Enhancer.vst3\*"; \
-    DestDir: "{commoncf64}\VST3\Master Enhancer.vst3"; \
-    Flags: recursesubdirs ignoreversion
-Source: "..\..\build\BassEnhancer_artefacts\Release\VST3\Bass Enhancer.vst3\*"; \
-    DestDir: "{commoncf64}\VST3\Bass Enhancer.vst3"; \
-    Flags: recursesubdirs ignoreversion
+Source: "..\..\dist-stage\VST3\*"; DestDir: "{commoncf64}\VST3"; Flags: recursesubdirs createallsubdirs ignoreversion
 
 [Messages]
 SetupWindowTitle=MSG Setup
-FinishedLabelNoIcons=MSG, MSG Doubler, Master Enhancer and Bass Enhancer are installed. Rescan your plugins in your DAW. You will find them under AutismIdol.
+FinishedLabelNoIcons=The MSG plugins are installed. Rescan your plugins in your DAW. You will find them under AutismIdol.

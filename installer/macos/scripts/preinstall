@@ -1,23 +1,25 @@
 #!/bin/bash
-# Remove older copies of MSG, MSG Doubler, Bass Enhancer, Master Enhancer and MSG Master
+# Remove older copies of the plugins in this pack (listed in plugins.txt) and of MSG Master
 # (the old name of Master Enhancer), in the system and per-user folders,
 # so updates never leave old versions behind or confuse DAW scans.
 # This does NOT remove AUTISMIDOL AUTOTUNE, so old projects that use it still open.
 
 set -u
 
+list="$(cd "$(dirname "$0")" && pwd)/plugins.txt"
+
+remove_one() {
+    # $1 is the plug-ins folder, $2 is the product name. Never run with an empty name.
+    [ -n "$1" ] && [ -n "$2" ] || return 0
+    rm -rf "$1/Components/$2.component" "$1/VST3/$2.vst3"
+}
+
 remove_msg() {
-    local base="$1"
-    rm -rf "$base/Components/MSG.component" \
-           "$base/Components/MSG Master.component" \
-           "$base/Components/MSG Doubler.component" \
-           "$base/Components/Master Enhancer.component" \
-           "$base/Components/Bass Enhancer.component" \
-           "$base/VST3/MSG.vst3" \
-           "$base/VST3/MSG Master.vst3" \
-           "$base/VST3/MSG Doubler.vst3" \
-           "$base/VST3/Master Enhancer.vst3" \
-           "$base/VST3/Bass Enhancer.vst3"
+    remove_one "$1" "MSG Master"
+    [ -f "$list" ] || return 0
+    while IFS='|' read -r _ product _; do
+        remove_one "$1" "$product"
+    done < "$list"
 }
 
 remove_msg "/Library/Audio/Plug-Ins"

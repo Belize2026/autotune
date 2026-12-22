@@ -27,11 +27,21 @@ FetchContent_MakeAvailable(JUCE)
 # ON for local dev convenience (plugins land straight in the user's plugin
 # folders); CI turns it OFF and ships the bundles as artifacts instead.
 option(MSG_COPY_PLUGIN "Copy built plugins into the system plugin folders" ON)
+option(MSG_BUILD_TESTS "Build the MSG plugin test programs" OFF)
 
 # The logo, shared by all the plugins. Replace assets/logo.png and rebuild to swap it.
 juce_add_binary_data(MsgAssets SOURCES assets/logo.png)
 
-set(MSG_DEFINES JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0)
+# Eigen: fast maths for Sample Lab. Headers only, nothing to build.
+FetchContent_Declare(
+    Eigen
+    URL      https://gitlab.com/libeigen/eigen/-/archive/3.4.0/eigen-3.4.0.tar.gz
+    URL_HASH SHA256=8586084f71f9bde545ee7fa6d00288b264a2b7ac3607b974e54d13e7162c1c72
+    SOURCE_SUBDIR none
+)
+FetchContent_MakeAvailable(Eigen)
+
+set(MSG_DEFINES JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0 JUCE_USE_MP3AUDIOFORMAT=1)
 
 # ------------------------------------------------------------------
 # MSG: autotune plus the vocal chain
@@ -142,19 +152,129 @@ target_sources(BassEnhancer PRIVATE
     source/bass/BassEntry.cpp
 )
 
+# ------------------------------------------------------------------
+# JUCE is built once here and shared by every plugin. Otherwise each plugin would build its own copy.
+# ------------------------------------------------------------------
+add_library(MsgShared STATIC source/fx/Fx.cpp)
+target_include_directories(MsgShared PUBLIC source)
+target_link_libraries(MsgShared
+    PRIVATE
+        MsgAssets
+        juce::juce_audio_utils
+        juce::juce_dsp
+    PUBLIC
+        juce::juce_recommended_config_flags
+        juce::juce_recommended_warning_flags
+)
+target_compile_definitions(MsgShared
+    PUBLIC ${MSG_DEFINES}
+    INTERFACE $<TARGET_PROPERTY:MsgShared,COMPILE_DEFINITIONS>
+)
+target_include_directories(MsgShared INTERFACE $<TARGET_PROPERTY:MsgShared,INCLUDE_DIRECTORIES>)
+# Move JUCE's source files into MsgShared, so linking a JUCE module elsewhere only brings in its headers.
+foreach(module juce_audio_basics juce_audio_devices juce_audio_formats juce_audio_processors juce_audio_utils juce_core
+               juce_data_structures juce_dsp juce_events juce_graphics juce_gui_basics juce_gui_extra)
+    get_target_property(module_files ${module} INTERFACE_SOURCES)
+    target_sources(MsgShared PRIVATE ${module_files})
+    set_target_properties(${module} PROPERTIES INTERFACE_SOURCES "")
+endforeach()
+set_target_properties(MsgShared PROPERTIES POSITION_INDEPENDENT_CODE TRUE VISIBILITY_INLINES_HIDDEN TRUE
+                      C_VISIBILITY_PRESET hidden CXX_VISIBILITY_PRESET hidden)
+
+# Sample Lab's stem splitter and listener. Built for speed even in debug builds, because it does a lot of maths.
+add_library(MsgLab STATIC
+    source/lab/StemSplitter.cpp
+    source/lab/NoteFinder.cpp
+    source/lab/SongFacts.cpp
+)
+target_link_libraries(MsgLab PUBLIC MsgShared)
+target_include_directories(MsgLab SYSTEM PRIVATE ${eigen_SOURCE_DIR})
+target_compile_definitions(MsgLab PRIVATE EIGEN_MPL2_ONLY)
+if(MSG_BUILD_TESTS)
+    target_compile_definitions(MsgLab PRIVATE MSG_MODEL_DIR="${CMAKE_SOURCE_DIR}/assets/models")
+endif()
+set_target_properties(MsgLab PROPERTIES POSITION_INDEPENDENT_CODE TRUE VISIBILITY_INLINES_HIDDEN TRUE
+                      C_VISIBILITY_PRESET hidden CXX_VISIBILITY_PRESET hidden)
+
 foreach(target MSG MSGDoubler MasterEnhancer BassEnhancer)
-    target_include_directories(${target} PRIVATE source)
-    target_compile_definitions(${target} PUBLIC ${MSG_DEFINES})
-    target_link_libraries(${target}
-        PRIVATE
-            MsgAssets
-            juce::juce_audio_utils
-            juce::juce_dsp
-        PUBLIC
-            juce::juce_recommended_config_flags
-            juce::juce_recommended_lto_flags
-            juce::juce_recommended_warning_flags
+    target_link_libraries(${target} PRIVATE MsgShared MsgAssets)
+endforeach()
+
+# ------------------------------------------------------------------
+# The smaller plugins. Each one is a header in source/plugins on top of source/fx.
+#   msg_add_fx(<class> "<product name>" <4 letter code> <"synth" or "fx"> <VST3 category>)
+# Never change a code: projects use it to find the plugin again.
+# ------------------------------------------------------------------
+# Every plugin as "target|product name|id". The installers and the build machine read this list.
+set(MSG_PLUGINS "MSG|MSG|msg" "MSGDoubler|MSG Doubler|msgdoubler" "MasterEnhancer|Master Enhancer|masterenhancer" "BassEnhancer|Bass Enhancer|bassenhancer")
+function(msg_add_fx class product code kind category)
+    string(TOLOWER ${class} lower)
+    if(kind STREQUAL "synth")
+        set(synth TRUE)
+        set(au kAudioUnitType_MusicDevice)
+        set(cats Instrument ${category})
+    else()
+        set(synth FALSE)
+        set(au kAudioUnitType_Effect)
+        set(cats Fx ${category})
+    endif()
+    juce_add_plugin(${class}
+        PRODUCT_NAME                "${product}"
+        COMPANY_NAME                "AutismIdol"
+        BUNDLE_ID                   "com.autismidol.${lower}"
+        PLUGIN_MANUFACTURER_CODE    Blze
+        PLUGIN_CODE                 ${code}
+        FORMATS                     VST3 AU
+        IS_SYNTH                    ${synth}
+        NEEDS_MIDI_INPUT            ${synth}
+        NEEDS_MIDI_OUTPUT           FALSE
+        IS_MIDI_EFFECT              FALSE
+        EDITOR_WANTS_KEYBOARD_FOCUS FALSE
+        COPY_PLUGIN_AFTER_BUILD     ${MSG_COPY_PLUGIN}
+        VST3_CATEGORIES             ${cats}
+        AU_MAIN_TYPE                "${au}"
     )
+    set(FX_CLASS ${class})
+    configure_file(source/fx/Entry.cpp.in ${CMAKE_BINARY_DIR}/entries/${class}.cpp @ONLY)
+    target_sources(${class} PRIVATE ${CMAKE_BINARY_DIR}/entries/${class}.cpp)
+    target_link_libraries(${class} PRIVATE MsgShared MsgAssets)
+    set(MSG_PLUGINS ${MSG_PLUGINS} "${class}|${product}|${lower}" PARENT_SCOPE)
+endfunction()
+
+msg_add_fx(PixelCrush       "Pixel Crush"       Mgpx fx Distortion)
+msg_add_fx(Glitter          "Glitter"           Mggl fx Delay)
+msg_add_fx(RaveGate         "Rave Gate"         Mgrg fx Dynamics)
+msg_add_fx(TimeWarp         "Time Warp"         Mgtw fx Delay)
+msg_add_fx(PumpIt           "Pump It"           Mgpi fx Dynamics)
+msg_add_fx(Wobble           "Wobble"            Mgwb fx Filter)
+msg_add_fx(NightcoreMachine "Nightcore Machine" Mgnc fx "Pitch Shift")
+msg_add_fx(RoomCleaner      "Room Cleaner"      Mgrc fx Restoration)
+msg_add_fx(OldInternet      "Old Internet"      Mgoi fx Distortion)
+msg_add_fx(BigStack         "Big Stack"         Mgbs fx Modulation)
+msg_add_fx(HardKick         "Hard Kick"         Mghk fx Distortion)
+msg_add_fx(DreamVerb        "Dream Verb"        Mgdv fx Reverb)
+msg_add_fx(EchoIdol         "Echo Idol"         Mgei fx Delay)
+msg_add_fx(ChordGhost       "Chord Ghost"       Mgcg fx Modulation)
+msg_add_fx(WideEyes         "Wide Eyes"         Mgwe fx Spatial)
+msg_add_fx(DrumEnhancer     "Drum Enhancer"     Mgde fx Dynamics)
+msg_add_fx(Maxxer           "Maxxer"            Mgmx fx Dynamics)
+msg_add_fx(Dizzy            "Dizzy"             Mgdz fx Modulation)
+msg_add_fx(MixBuddy         "Mix Buddy"         Mgmb fx Analyzer)
+msg_add_fx(IdolSynth        "Idol Synth"        Mgis synth Synth)
+msg_add_fx(DrumLab          "Drum Lab"          Mgdl synth Drum)
+msg_add_fx(DropMaker        "Drop Maker"        Mgdm synth Synth)
+msg_add_fx(HookMachine      "Hook Machine"      Mghm synth Synth)
+msg_add_fx(SampleLab        "Sample Lab"        Mgsl synth Sampler)
+target_link_libraries(SampleLab PRIVATE MsgLab)
+# Sample Lab carries its models inside the plugin, next to the program itself.
+foreach(kind VST3 AU)
+    if(TARGET SampleLab_${kind})
+        add_custom_command(TARGET SampleLab_${kind} POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_SOURCE_DIR}/assets/models"
+                    "$<GENEX_EVAL:$<TARGET_PROPERTY:SampleLab_${kind},JUCE_PLUGIN_ARTEFACT_FILE>>/Contents/Resources/models"
+            COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_SOURCE_DIR}/licenses"
+                    "$<GENEX_EVAL:$<TARGET_PROPERTY:SampleLab_${kind},JUCE_PLUGIN_ARTEFACT_FILE>>/Contents/Resources/licenses")
+    endif()
 endforeach()
 
 # ------------------------------------------------------------------
@@ -168,8 +288,19 @@ target_include_directories(HardTuneDspTests PRIVATE source)
 target_compile_features(HardTuneDspTests PRIVATE cxx_std_17)
 add_test(NAME DspTests COMMAND HardTuneDspTests)
 
+# The lists for the installers.
+set(rows "")
+set(deletes "")
+foreach(row IN LISTS MSG_PLUGINS)
+    string(APPEND rows "${row}\n")
+    string(REPLACE "|" ";" parts "${row}")
+    list(GET parts 1 product)
+    string(APPEND deletes "Type: filesandordirs; Name: \"{commoncf64}\\VST3\\${product}.vst3\"\n")
+endforeach()
+file(WRITE ${CMAKE_BINARY_DIR}/plugins.txt "${rows}")
+file(WRITE ${CMAKE_BINARY_DIR}/delete-old.iss "${deletes}")
+
 # Full plugin tests: runs every preset of every plugin and checks the sound.
-option(MSG_BUILD_TESTS "Build the MSG plugin test program" OFF)
 if(MSG_BUILD_TESTS)
     juce_add_console_app(MSGTests PRODUCT_NAME "MSGTests")
     target_sources(MSGTests PRIVATE
@@ -183,13 +314,10 @@ if(MSG_BUILD_TESTS)
         source/bass/BassProcessor.cpp
         source/bass/BassEditor.cpp
     )
-    target_include_directories(MSGTests PRIVATE source)
-    target_compile_definitions(MSGTests PRIVATE ${MSG_DEFINES})
-    target_link_libraries(MSGTests PRIVATE
-        MsgAssets
-        juce::juce_audio_utils
-        juce::juce_dsp
-        juce::juce_recommended_config_flags
-        juce::juce_recommended_warning_flags
-    )
+    target_link_libraries(MSGTests PRIVATE MsgShared MsgAssets)
+
+    # Every plugin built on source/fx, one test program for all of them.
+    juce_add_console_app(FxTests PRODUCT_NAME "FxTests")
+    target_sources(FxTests PRIVATE tests/FxTests.cpp)
+    target_link_libraries(FxTests PRIVATE MsgLab MsgShared MsgAssets)
 endif()

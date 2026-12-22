@@ -1,15 +1,62 @@
 # MSG by autism idol
 
-MSG makes your music sound finished. It is four plugins:
+MSG is a pack of 28 plugins that takes you from an empty project to a finished song. Every control has a short description under it, so you never have to guess.
 
-- **MSG** goes on your vocal track. It has the autotune built in, plus an EQ, a full vocal chain, effects and glitch effects.
-- **MSG Doubler** makes a double of your vocal. Use it on a copy of your vocal track, or record the double to a file and drag it onto its own track.
-- **Master Enhancer** goes last on your master track. It can also go on a stem (vocals, drums, 808, music or adlibs). It has an Auto EQ, an EQ, stem tools and loudness. It used to be called MSG Master. Old projects that use MSG Master open with Master Enhancer.
-- **Bass Enhancer** goes on your 808 or bass. It makes it deeper, louder and crunchier, helps phones play it, and makes space for the kick.
+They all work on Mac (AU and VST3) and Windows (VST3). They also build on Linux.
 
-All four work on Mac (AU and VST3) and Windows (VST3). They also build on Linux.
+## What is in the pack
 
-MSG replaces the old AUTISMIDOL AUTOTUNE plugin. The same autotune is inside MSG, so you only need one plugin. Installing MSG does not remove the old plugin, so old projects that use it still open.
+**Your voice**
+
+| Plugin | What it does |
+| --- | --- |
+| **MSG** | Autotune, EQ, a full vocal chain, effects and glitch. Goes on your vocal track. |
+| **MSG Doubler** | Makes a double of your vocal. |
+| **Room Cleaner** | Removes hiss, hum, room echo and harsh S sounds from a bedroom recording. Put it first. |
+
+**Sampling and writing** (these are instruments, so add them to an instrument or MIDI track)
+
+| Plugin | What it does |
+| --- | --- |
+| **Sample Lab** | Drop in a song. It splits it into stems, finds the key and speed, chops it, and turns melodies into notes. |
+| **Hook Machine** | Writes a melody, chords and a bass line that fit together. |
+| **Idol Synth** | A hyperpop synth: big saws, bells, plucks, basses, choir and game sounds. |
+| **Drum Lab** | A drum machine with 12 beats and 6 kits you can change. |
+| **Drop Maker** | Risers, impacts, sirens, sweeps and snare builds. |
+
+**Effects**
+
+| Plugin | What it does |
+| --- | --- |
+| **Pixel Crush** | Old games console sound. |
+| **Glitter** | Tiny pitched sparkles around your sound. |
+| **Rave Gate** | Chops pads and vocals into a rhythm you can draw. |
+| **Time Warp** | Half speed, tape stop, backwards, stutter and more, in time with your song. |
+| **Pump It** | The sidechain pump, with no setup. |
+| **Wobble** | A filter that dances to the beat. |
+| **Nightcore Machine** | Pitches a whole song or stem up or down. |
+| **Old Internet** | Bad MP3, phone, cassette, VHS, radio and vinyl. |
+| **Big Stack** | Turns one sound into a wall of eight. |
+| **Hard Kick** | Turns a normal kick into a rave, hardstyle or hardcore kick. |
+| **Dream Verb** | A huge space with shimmer. |
+| **Echo Idol** | An echo where each repeat can climb up or fall down in pitch. |
+| **Chord Ghost** | Makes drums, noise or talking ring in a chord. |
+| **Dizzy** | Phasers, flangers and sweeps that seem to rise for ever. |
+
+**Mixing and mastering**
+
+| Plugin | What it does |
+| --- | --- |
+| **Drum Enhancer** | One big knob to make drums hit harder. |
+| **Bass Enhancer** | Weight, crunch and phone bass for your 808. |
+| **Wide Eyes** | Makes sounds wider and checks they still work in mono. |
+| **Maxxer** | Makes everything loud and shiny, even the quiet details. |
+| **Master Enhancer** | Auto EQ, stem tools, linking and loudness. Goes last on your master track. |
+| **Mix Buddy** | Listens to your song and tells you what to fix in plain words. |
+
+Master Enhancer used to be called MSG Master. Old projects that use MSG Master open with Master Enhancer.
+
+MSG replaces the old AUTISMIDOL AUTOTUNE plugin. The same autotune is inside MSG, so you do not need both. Installing MSG does not remove the old plugin, so old projects that use it still open.
 
 ## Download and install
 
@@ -18,22 +65,22 @@ Get the installer from the **[latest release](https://github.com/Belize2026/auto
 - **Mac**: `MSG-Installer-macOS.pkg`
 - **Windows**: `MSG-Installer-Windows.exe`
 
-Each installer puts in all four plugins.
+Each installer puts in the whole pack.
 
 ### Mac (Logic Pro, Ableton, FL Studio and others)
 
 1. Download the `.pkg` file.
 2. **Right-click it and choose Open.** Double-clicking is blocked because the installer is not signed by Apple. If your Mac still says no, go to System Settings, then Privacy & Security, scroll down and click **Open Anyway**.
 3. Follow the steps. It asks for your password. It installs:
-   - `MSG.component`, `MSG Doubler.component`, `Master Enhancer.component` and `Bass Enhancer.component` (AU, what Logic uses) into `/Library/Audio/Plug-Ins/Components`
-   - `MSG.vst3`, `MSG Doubler.vst3`, `Master Enhancer.vst3` and `Bass Enhancer.vst3` into `/Library/Audio/Plug-Ins/VST3`
-4. Open your DAW. In Logic, find them under **Audio FX, Audio Units, AutismIdol**. If they do not show up, go to Logic Pro, Settings, Plug-in Manager, click **Reset & Rescan Selection**, then restart Logic.
+   - the `.component` files (AU, what Logic uses) into `/Library/Audio/Plug-Ins/Components`
+   - the `.vst3` files into `/Library/Audio/Plug-Ins/VST3`
+4. Open your DAW. In Logic, find the effects under **Audio FX, Audio Units, AutismIdol**. Find the instruments (Sample Lab, Hook Machine, Idol Synth, Drum Lab and Drop Maker) in the **Instrument** slot of a software instrument track. If they do not show up, go to Logic Pro, Settings, Plug-in Manager, click **Reset & Rescan Selection**, then restart Logic.
 
 ### Windows
 
 1. Download the `.exe` file.
 2. If a blue SmartScreen box appears, click **More info**, then **Run anyway**. This happens because the installer is not signed.
-3. Follow the steps. It puts `MSG.vst3`, `MSG Doubler.vst3`, `Master Enhancer.vst3` and `Bass Enhancer.vst3` into `C:\Program Files\Common Files\VST3`. Every VST3 DAW looks in this folder.
+3. Follow the steps. It puts all the plugins into `C:\Program Files\Common Files\VST3`. Every VST3 DAW looks in this folder.
 4. Rescan plugins in your DAW, or restart it. You will find them under AutismIdol.
 
 The installers also remove old copies of MSG Master, so you do not end up with both.
@@ -197,7 +244,7 @@ You can also use a normal sidechain instead of Link:
 3. Turn up **Make room**. Pick where with **Make room in**: Vocal range (makes space for a vocal), Low end (ducks the bass when the kick hits) or Whole track.
 4. The yellow box on the Stem tools tab lights up when the sidechain (or a linked track) is coming in, and shows how much room is being made.
 
-Master Enhancer cannot split a finished song into separate stems. That needs AI stem separation, which is a different kind of tool. Instead, put Master Enhancer on each stem, and use Vocal lift, Bass level and Air on the full mix.
+Master Enhancer cannot split a finished song into separate stems. Sample Lab can. If you have the stems, put Master Enhancer on each stem, and use Vocal lift, Bass level and Air on the full mix.
 
 ### Loudness meter
 
@@ -236,10 +283,71 @@ You can put a Master Enhancer set to **808 / Bass** after Bass Enhancer. That on
 
 Presets: Bass goodiser, Hyperpop 808, Scenecore Synth, Ravecore Pump, Digicore Crunch, Trap 808, Rage 808, Clean Sub, Phone Ready, Short and Punchy, Under the Kick and Lo-fi Bass.
 
+## How to use Sample Lab
+
+1. Add Sample Lab to an instrument track.
+2. Drop a song onto the big box, or click **Open a song**. No song yet? Click **Try a demo**.
+3. It finds the speed and key, then splits the song into **Vocals, Drums, Bass and Other**. This takes about 10 to 40 seconds for a normal song. You can play with it while it works.
+4. Click **Vocals**, **Drums** and so on to hear one part.
+5. The yellow bar at the top is the part you are using. Drag it, or click **< Part** and **Part >**.
+6. Click a chop on the picture, or play the keys. The first chop is on C1.
+
+On the **Chops** tab you choose how it plays:
+
+- **Chops on the keys**: every key plays a different piece.
+- **Loop with my DAW**: the part loops in time with your song.
+- **One chop as a melody**: click a chop, then play it like a piano. C3 is the normal pitch.
+- **Match speed** and **Match key** fit the sample to your song.
+
+**To copy a melody:** click one stem, then **Find melody**. The notes appear on the picture. Drag them into your song with **Drag MIDI**, or turn up **Clone volume** on the Sound tab to hear a synth play them. It works best on one clear tune. It makes some mistakes, so check the notes.
+
+**To take things out:** **Drag this part** gives you the loop as you hear it. **Save stems** saves all four stems as WAV files.
+
+If the beat lines are wrong, use **Speed / 2**, **Speed x 2** and **Nudge**.
+
+Good to know:
+
+- Everything happens on your computer. Your song is never sent anywhere.
+- It uses the first 8 minutes of a song.
+- The stems are kept on your computer so projects open fast. They are in the `AutismIdol/Sample Lab` folder, inside `~/Library` on a Mac or `%APPDATA%` on Windows. You can delete old ones to save space. Sample Lab makes them again if the song is still in the same place.
+- Vocals always leave a little behind when a song is split. That is normal for any stem splitter.
+
+**Permission:** if you put out a song with someone else's recording or melody in it, you need their permission first, even if you make no money. Trying things out at home is different from releasing them.
+
+## How to use Hook Machine
+
+1. Add it to an instrument track. Pick your **Key**, **Scale** and **Mood**.
+2. Press play in your DAW. Click **New idea** until you like one. **New melody** keeps the chords. **Go back** undoes it.
+3. Turn **Busy**, **Jumps** and **Catchy** to change how it writes.
+4. **Drag MIDI** into your song to use the notes with any instrument, or **Drag audio** to use the sound.
+
+## How to use Drum Lab
+
+1. Add it to an instrument track, pick a **Beat** and a **Kit**, and press play in your DAW.
+2. Click the boxes to change the beat. One click is a loud hit, a second click is a soft hit, a third click clears it.
+3. **Change it up** changes a few hits but keeps the beat.
+4. Play the 808 in tune with keys from C3 up.
+5. **Drag MIDI** or **Drag audio** into your song.
+
+## How to use Drop Maker
+
+Pick a sound and click a key. Or set **When** to **Into every 8 bars** and it plays by itself. Risers always finish exactly on the first beat of the new part.
+
+## How to use the effects
+
+They all work the same way:
+
+1. Put the effect on a track and pick a preset at the top.
+2. Turn the big knob to set how much you want.
+3. Click **Surprise me** for a random sound. Keep clicking until you like one.
+
+A good order for a vocal track is Room Cleaner, then MSG, then any effects. A good order for the master track is Master Enhancer, then Mix Buddy last.
+
 ## Good to know
 
 - MSG delays the sound by about 33 ms so the autotune has time to listen. MSG Doubler delays it by about 52 ms. Your DAW fixes this for you automatically.
 - Formant shift can add a tiny wobble in timing. That is normal.
+- Room Cleaner and Nightcore Machine also delay the sound a little. Your DAW fixes that too. Turn them off while you record.
 - The installers are not signed, which is why your computer warns you. They are safe to open.
 
 ## Manual install (no installer)
@@ -255,11 +363,10 @@ Files you copy by hand get blocked by macOS the first time. Run this once in Ter
 
 ```sh
 cd "$HOME/Library/Audio/Plug-Ins"
-xattr -dr com.apple.quarantine "Components/MSG.component" "Components/MSG Doubler.component" "Components/Master Enhancer.component" "Components/Bass Enhancer.component"
-xattr -dr com.apple.quarantine "VST3/MSG.vst3" "VST3/MSG Doubler.vst3" "VST3/Master Enhancer.vst3" "VST3/Bass Enhancer.vst3"
+xattr -dr com.apple.quarantine Components VST3
 ```
 
-On Windows, copy the four `.vst3` folders into `C:\Program Files\Common Files\VST3`.
+On Windows, copy the `.vst3` folders into `C:\Program Files\Common Files\VST3`.
 
 ## Test builds (every push)
 
@@ -267,11 +374,11 @@ Every push builds everything on GitHub. Go to the repo, then **Actions**, then t
 
 ## Building it yourself
 
-You need CMake 3.22 or newer and a C++17 compiler. JUCE 8.0.10 downloads by itself.
+You need CMake 3.22 or newer and a C++17 compiler. JUCE 8.0.10 and Eigen 3.4.0 download by themselves.
 
 ```sh
 cmake -B build -DCMAKE_BUILD_TYPE=Release
-cmake --build build --config Release --parallel
+cmake --build build --config Release --parallel 4
 ```
 
 The plugins are copied into your plugin folders when they finish building. Add `-DMSG_COPY_PLUGIN=OFF` to stop that.
@@ -282,25 +389,29 @@ On a Mac you can check the AU plugins with:
 auval -v aufx Msgv Blze
 auval -v aufx Msgd Blze
 auval -v aufx Msgm Blze
+auval -v aumu Mgsl Blze
 ```
 
 On Linux you need these packages first: `libasound2-dev libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxinerama-dev libfreetype6-dev libfontconfig1-dev`.
 
 ## Tests
 
-There are two test programs.
+There are three test programs.
 
 - `HardTuneDspTests` checks the autotune engine on its own (pitch detection, snapping to the key, and pitch shifting).
-- `MSGTests` runs every preset of all four plugins on a made-up voice, song and 808. It checks for clipping, broken numbers, timing, autotune accuracy, key and scale, transpose, retune speed, the EQ, tone match, every glitch type, glitch automation, chop timing, every More FX effect, the Doubler and its recording, the Auto EQ, the quick setup, every stem tool, sidechain ducking, Link (genre follow, linked Make room and Balance my stems), the ceiling, the loudness meter, every Bass Enhancer control, its note display, kick duck and pump, and saving settings. It also writes WAV files to listen to and pictures of every window and tab.
+- `MSGTests` runs every preset of MSG, MSG Doubler, Master Enhancer and Bass Enhancer on a made-up voice, song and 808. It checks for clipping, broken numbers, timing, autotune accuracy, key and scale, transpose, retune speed, the EQ, tone match, every glitch type, glitch automation, chop timing, every More FX effect, the Doubler and its recording, the Auto EQ, the quick setup, every stem tool, sidechain ducking, Link (genre follow, linked Make room and Balance my stems), the ceiling, the loudness meter, every Bass Enhancer control, its note display, kick duck and pump, and saving settings. It also writes WAV files to listen to and pictures of every window and tab.
+
+- `FxTests` does the same for the other 24 plugins. For each one it checks every preset, that every control changes the sound, saving, 44.1 to 192 kHz, and that it does what it says. For Sample Lab it also checks finding the speed and key, splitting, stretching, and copying a melody.
 
 ```sh
 cmake -B build -DCMAKE_BUILD_TYPE=Release -DMSG_BUILD_TESTS=ON
-cmake --build build --parallel
+cmake --build build --parallel 4
 ctest --test-dir build
 ./build/MSGTests_artefacts/Release/MSGTests renders
+./build/FxTests_artefacts/Release/FxTests renders
 ```
 
-To test one plugin only, add its name at the end: `vocal`, `doubler`, `master` or `bass`.
+To test one plugin only, add its name at the end: `vocal`, `doubler`, `master` or `bass` for MSGTests, or a name such as `SampleLab` for FxTests (`list` shows them all).
 
 On Linux without a screen, run the last line with `xvfb-run -a` in front.
 
@@ -316,10 +427,16 @@ On Linux without a screen, run the last line with `xvfb-run -a` in front.
 | `source/msg/Theme.h` | The look: colours, knobs, cards, the top bar and the tabs. |
 | `source/vocal/` | The MSG vocal plugin: settings, presets, sound and window. |
 | `source/doubler/` | MSG Doubler: settings, presets, sound, recording and window. |
+| `source/fx/` | The shared base for the 24 smaller plugins: controls, presets, window, filters, delays and pitch tools. |
+| `source/plugins/` | The 24 smaller plugins, one file each. |
+| `source/lab/` | Sample Lab's stem splitter, melody finder, speed and key finder, and time stretch. |
+| `assets/models/` | The trained models for Sample Lab. `tools/export_models.py` made them. |
+| `licenses/` | Licences for other people's work inside Sample Lab. |
 | `source/msg/VoxFx.h` | The More FX effects: vocoder, sub voice, ring mod, megaphone, whisper, flanger and the filter sweep. |
 | `source/master/` | Master Enhancer: genres, track types, stem tools, quick setup, sound and window. |
 | `source/bass/` | Bass Enhancer: settings, presets, bass tools, sound and window. |
 | `source/master/Link.h` | How the Master Enhancers talk to each other. |
 | `tests/DspTests.cpp` | Autotune engine tests. |
-| `tests/MsgTests.cpp` | Full tests for all four plugins. |
+| `tests/MsgTests.cpp` | Full tests for MSG, MSG Doubler, Master Enhancer and Bass Enhancer. |
+| `tests/FxTests.cpp`, `FxSpecific.h` | Tests for the other 24. |
 | `installer/` | The Mac and Windows installer files. |
