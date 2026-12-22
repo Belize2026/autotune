@@ -143,7 +143,7 @@ static Buf mouth (double sec, double rate = SR)
 }
 static bool singsOnly (const juce::String& key)
 {
-    static const juce::StringArray k { "HarmonySquad", "VoiceSwap", "ScreamMachine", "LevelBuddy", "LastWord", "ClickFixer", "PitchMirror", "HumSynth", "NoteSurgeon" };
+    static const juce::StringArray k { "HarmonySquad", "VoiceSwap", "ScreamMachine", "LevelBuddy", "LastWord", "ClickFixer", "PitchMirror", "HumSynth", "NoteSurgeon", "HypeCrew", "VoiceCrack", "BreatheIn" };
     return k.contains (key);
 }
 static Buf wavOf (const juce::String& key, double sec, double rate = SR) 
@@ -283,6 +283,12 @@ static void general (const Entry& e)
     if (key == "NoteSurgeon") dead.removeString ("Slide");      // this singer never slides, tested below
     if (key == "CarTest") dead.removeString ("Off when exporting");      // tested below
     if (key == "AcidIdol") dead.removeString ("Scale");      // only for the New line button, tested below
+    if (key == "AnythingKeys") dead.removeString ("While I hold");      // the test notes are too short, tested below
+    if (key == "ArpAttack") dead.removeString ("Keep going");             // needs a key that is let go, tested below
+    if (key == "MonsterGrowl") dead.removeString ("Glide");              // these two need notes that overlap, tested below
+    if (key == "SlapHappy") dead.removeString ("Slide");
+    if (key == "FlipIt") dead.removeString ("New every");
+    if (key == "RobotPopstar") dead.removeString ("Words start again");      // tested below
     check (dead.isEmpty(), dead.isEmpty() ? "every control changes the sound" : "these controls do nothing: " + dead.joinIntoString (", "));
 
     // Saving.
@@ -301,6 +307,7 @@ static void general (const Entry& e)
 }
 
 #include "FxSpecific.h"
+#include "FxSpecific2.h"
 #include "Showcase.h"
 #include "Showcase2.h"
 #include "Showcase3.h"
@@ -330,6 +337,17 @@ int main (int argc, char** argv)
     if (only == "stress" && argc > 3) { for (auto& e : allPlugins()) if (juce::String (e.key) == "SampleLab") stress (e, juce::File::getCurrentWorkingDirectory().getChildFile (argv[3])); return failures; }
     if (only == "showcase") { showcase(); return 0; }
     if (only == "showcase2") { showcase2(); return 0; }
+    if (only.startsWith ("say="))        // Robot Popstar says these words in four ways
+    {
+        for (int k = 0; k < 4; ++k) for (auto& e : allPlugins()) if (juce::String (e.key) == "RobotPopstar")
+        {
+            Rig r (e); auto& s = dynamic_cast<RobotPopstar&> (*r.proc.engine); s.setText (only.substring (4)); const int count = (int) s.script()->syllables.size(); r.set ("echo", 0); r.set ("room", 0); juce::MidiBuffer m; double len = 3.0;
+            if (k == 0 || k == 3) { r.set ("each", 2); r.set ("friends", 0); r.set ("size", k == 3 ? 85.0f : 0.0f); if (k == 3) r.set ("octave", 2); const int note = k == 3 ? 62 : 48; double at = 0.1; bool fresh = true; for (auto& y : s.script()->syllables) { if (fresh) { m.addEvent (juce::MidiMessage::noteOn (1, note, 0.9f), (int) (at * SR)); fresh = false; } at += 0.25; if (y.lastOfLine) { m.addEvent (juce::MidiMessage::noteOff (1, note), (int) ((at + 0.1) * SR)); at += 0.4; fresh = true; } } len = at + 0.6; }
+            else { static const int tune[] = { 57, 60, 62, 64, 62, 60, 57, 55 }; const double step = k == 1 ? 0.4 : 0.26; for (int q = 0; q < count; ++q) { m.addEvent (juce::MidiMessage::noteOn (1, tune[q % 8], 0.9f), (int) ((0.1 + q * step) * SR)); m.addEvent (juce::MidiMessage::noteOff (1, tune[q % 8]), (int) ((0.1 + (q + 0.95) * step) * SR)); } len = count * step + 1.0; }
+            const char* names[] = { "talk", "slow", "fast", "tiny" }; r.head.playing = false; writeWav (r.run (Buf (2, (int) (len * SR)), 512, SR, m), juce::String ("say ") + names[k]);
+        }
+        return 0;
+    }
     if (only.startsWith ("notes="))       // prints the pitch and the notes Note Surgeon finds in a sound file
     {
         juce::AudioBuffer<float> b; if (! readSound (juce::File (only.substring (6)), b, SR, 400.0)) return 1;
@@ -378,6 +396,7 @@ int main (int argc, char** argv)
         ++ran;
         general (e);
         specific (e);
+        specific2 (e);
     }
     if (ran == 0) check (false, "there is a plugin called " + only);
     if (only != "list") std::cout << (failures == 0 ? "\nAll checks passed." : "\n" + std::to_string (failures) + " check(s) failed.") << std::endl;

@@ -67,6 +67,20 @@
 #include "plugins/LyricPad.h"
 #include "plugins/SadPiano.h"
 #include "plugins/NoteSurgeon.h"
+#include "plugins/RobotPopstar.h"
+#include "plugins/HypeCrew.h"
+#include "plugins/VoiceCrack.h"
+#include "plugins/BreatheIn.h"
+#include "plugins/Stardust.h"
+#include "plugins/AnythingKeys.h"
+#include "plugins/FlipIt.h"
+#include "plugins/DrumSwap.h"
+#include "plugins/ArpAttack.h"
+#include "plugins/MonsterGrowl.h"
+#include "plugins/KickFactory.h"
+#include "plugins/HatTrick.h"
+#include "plugins/DramaQueen.h"
+#include "plugins/SlapHappy.h"
 
 namespace msg::fx
 {
@@ -125,6 +139,20 @@ inline std::vector<Entry> allPlugins()
         entry<LyricPad> ("LyricPad"),
         entry<SadPiano> ("SadPiano"),
         entry<NoteSurgeon> ("NoteSurgeon"),
+        entry<RobotPopstar> ("RobotPopstar"),
+        entry<HypeCrew> ("HypeCrew"),
+        entry<VoiceCrack> ("VoiceCrack"),
+        entry<BreatheIn> ("BreatheIn"),
+        entry<Stardust> ("Stardust"),
+        entry<AnythingKeys> ("AnythingKeys"),
+        entry<FlipIt> ("FlipIt"),
+        entry<DrumSwap> ("DrumSwap"),
+        entry<ArpAttack> ("ArpAttack"),
+        entry<MonsterGrowl> ("MonsterGrowl"),
+        entry<KickFactory> ("KickFactory"),
+        entry<HatTrick> ("HatTrick"),
+        entry<DramaQueen> ("DramaQueen"),
+        entry<SlapHappy> ("SlapHappy"),
     };
 }
 } // namespace msg::fx
