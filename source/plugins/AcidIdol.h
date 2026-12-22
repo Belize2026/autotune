@@ -29,7 +29,7 @@ public:
                 choice ("key", "Key", "The key of your song.", keyNames(), 9),
                 choice ("scale", "Scale", "The notes New line picks from.", { "Minor", "Dark", "Major", "Two notes" }, 0),
                 choice ("speed", "Speed", "How fast the steps go.", { "1/8", "1/16", "1/32" }, 1),
-                { "swing", "Swing", "Makes it bounce.", 0, 100, 0 },
+                { "swing", "Swing", "Makes it bounce.", 0, 100, 0, "", {}, 1 },
                 { "level", "Low end", "Adds a clean low note under the acid.", 0, 100, 20, "", {}, 1 },
             },
             {

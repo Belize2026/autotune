@@ -456,7 +456,7 @@ static void specific (const Entry& e)
         const auto o = r.run (Buf (2, (int) (2 * SR))); check (rms (o, 0.02, 0.06) > -30.0 && rms (o, 0.3, 0.9) < -50.0 && rms (o, 1.02, 1.06) > -30.0, "plays only the steps you draw");
         check (a.midi (valuesOf (r.proc)).getTrack (0)->getNumEvents() == 5, "Drag MIDI has the same notes");
         r.head.playing = false; check (rms (r.run (Buf (2, (int) SR)), 0.3) < -70.0, "silent when the DAW is stopped");
-        { juce::MidiBuffer m; m.addEvent (juce::MidiMessage::noteOn (1, 57, 0.9f), 0); check (rms (r.run (Buf (2, (int) SR), 480, SR, m), 0.02, 0.06) > -30.0, "holding a key plays the line when the DAW is stopped"); juce::MidiBuffer e; e.addEvent (juce::MidiMessage::noteOff (1, 57), 0); r.run (Buf (2, 4800), 480, SR, e); } r.head.playing = true;
+        { juce::MidiBuffer m; m.addEvent (juce::MidiMessage::noteOn (1, 57, 0.9f), 0); check (rms (r.run (Buf (2, (int) SR), 480, SR, m), 0.02, 0.06) > -30.0, "holding a key plays the line when the DAW is stopped"); juce::MidiBuffer off; off.addEvent (juce::MidiMessage::noteOff (1, 57), 0); r.run (Buf (2, 4800), 480, SR, off); } r.head.playing = true;
         r.set ("scale", 3); r.run (Buf (2, 4800)); a.fill (99); bool ok = true; int count = 0; for (auto& s : a.steps) { ok = ok && (s.note == -1 || s.note == 0 || s.note == 12); count += s.note >= 0; } check (ok && count > 6, "New line keeps to the scale");
         juce::ValueTree t ("x"); a.save (t); AcidIdol b; b.load (t); bool same = true; for (size_t q = 0; q < 16; ++q) same = same && a.steps[q].note == b.steps[q].note && a.steps[q].slide == b.steps[q].slide; check (same, "your line is saved");
     }
