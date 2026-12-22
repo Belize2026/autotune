@@ -160,6 +160,7 @@ struct Rig
     explicit Rig (const Entry& e, bool demo = true) : proc (e.info(), e.make())
     {
         proc.setPlayHead (&head);
+        if (auto* shop = dynamic_cast<SpeedShop*> (proc.engine.get()); shop != nullptr && demo) { auto x = std::make_shared<SpeedShop::Song>(); x->audio = song (12.0, SpeedShop::kRate); x->name = "test"; x->picture.assign (600, 0.5f); shop->setSong (x); }
         // Sample Lab needs something to play.
         if (auto* lab = dynamic_cast<SampleLab*> (proc.engine.get()); lab != nullptr && demo) { lab->loadDemo(); lab->findMelody (1); lab->waitUntilReady(); }
     }
@@ -187,6 +188,8 @@ struct Rig
 
 static void snapshots (Rig& rig)
 {
+    if (auto* pad = dynamic_cast<LyricPad*> (rig.proc.engine.get())) pad->setText ("I found you on a tiny screen\nyou left me on read\nnow I hear your ringtone in my head\n\nglitter on the keyboard\ntears on the screen\nprettiest robot you have ever seen");
+    if (auto* key = dynamic_cast<KeyBuddy*> (rig.proc.engine.get())) { rig.run (song (9.0)); key->think(); }
     std::unique_ptr<juce::AudioProcessorEditor> ed (rig.proc.createEditor());
     ed->setSize (1100, 740);
     Tabs* tabs = nullptr;
@@ -216,6 +219,8 @@ static void general (const Entry& e)
     if (info.instrument)
         for (int k = 0; k < 8; ++k) { const int at = (int) (k * 0.5 * SR), note = 48 + (k * 5) % 24; notes.addEvent (juce::MidiMessage::noteOn (1, note, 0.8f), at); notes.addEvent (juce::MidiMessage::noteOff (1, note), at + (int) ((key == "Idol808" && k % 2 == 0 ? 0.6 : 0.4) * SR)); }
 
+    if (key == "MakeRoom") { auto& s = MakeRoom::board()[31]; s.used = 1; s.group = 0; s.always = true; for (auto& q : s.level) q = 0.08f; }    // a singer that never stops
+    if (key == "BuildUp") rig.home = 9.0;         // inside the last two bars
     if (key == "DropMaker") rig.home = 24.0;      // two bars before a new section
     for (int i = 0; i < rig.proc.getNumPrograms(); ++i)
     {
@@ -271,6 +276,10 @@ static void general (const Entry& e)
         if (! works) dead.add (q.name);
     }
     if (key == "MixBuddy") { dead.removeString ("Loudness goal"); dead.removeString ("Genre"); }   // these only change the tips
+    if (key == "PitchMirror") dead.removeString ("Strict");      // this one only changes the picture
+    if (key == "VibeMatch") { dead.removeString ("Width"); dead.removeString ("Biggest change"); }      // tested below
+    if (key == "LyricPad") { dead.removeString ("One line lasts"); dead.removeString ("Lyrics start at"); }
+    if (key == "CarTest") dead.removeString ("Off when exporting");      // tested below
     if (key == "AcidIdol") dead.removeString ("Scale");      // only for the New line button, tested below
     check (dead.isEmpty(), dead.isEmpty() ? "every control changes the sound" : "these controls do nothing: " + dead.joinIntoString (", "));
 

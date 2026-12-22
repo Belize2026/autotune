@@ -39,7 +39,7 @@ public:
                 { "Hyper Acid", "Double speed.", { { "speed", 2 }, { "squelch", 55 }, { "fall", 15 }, { "dirt", 45 } } },
                 { "Slow And Evil", "Half speed with long slides.", { { "speed", 0 }, { "slide", 170 }, { "scale", 1 }, { "squelch", 30 }, { "dirt", 60 }, { "level", 50 } } },
                 { "Trance Line", "Bright, wet and hopeful.", { { "squelch", 65 }, { "bite", 55 }, { "echo", 60 }, { "dirt", 15 }, { "swing", 0 } } },
-            }, { "Line", "Sound" }, true, 0, 370, 0 };
+            }, { "Line", "Sound" }, true, 0, 288, 0 };
         return i;
     }
 

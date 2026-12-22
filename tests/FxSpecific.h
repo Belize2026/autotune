@@ -510,6 +510,120 @@ static void specific (const Entry& e)
         p.cutUp (4); check (std::abs (p.pads[8].from - 0.5f) < 0.01f && p.soundOn (15) == p.soundOn (0), "Cut into 16 works"); p.startAgain(); check (p.soundOn (0)->name == "Kick", "First kit comes back"); PadLab::folder().getChildFile (q.soundOn (4)->id + ".flac").deleteFile();
         std::atomic<bool> stop { false }; std::thread busy ([&] { while (! stop) { p.cutUp (4); p.startAgain(); } }); bool good = true; for (int t = 0; t < 6; ++t) good = good && finite (play (36 + t, 0.1, 0.5)); stop = true; busy.join(); check (good, "changing sounds while playing is safe");
     }
+    auto section = [] (const Buf& b, double from, double to) { const int a = (int) (from * SR), n = (int) ((to - from) * SR); Buf o (2, n); for (int c = 0; c < 2; ++c) o.copyFrom (c, 0, b, c, a, n); return o; };
+    if (k == "HotSauce")
+    {
+        r.set ("heat", 70); r.set ("wide", 0); r.set ("squash", 0); r.set ("tone", 0); r.set ("bias", 0); r.set ("low", 100); r.set ("mid", 0); r.set ("high", 0);
+        auto dirt = [&] (double hz) { const auto o = r.run (sine (1.5, hz, 0.4f)); return tone (o, hz * 3.0, 0.5, 1.4) - tone (o, hz, 0.5, 1.4); };
+        check (dirt (60) > dirt (1000) + 20.0, "Lows only burns the lows"); r.set ("low", 0); r.set ("mid", 100); check (dirt (1000) > dirt (60) + 20.0, "Middle only burns the middle"); bool differ = true; Buf last; for (int q = 0; q < 8; ++q) { r.set ("flavour", (float) q); const auto o = r.run (sine (1.0, 500, 0.4f)); if (q > 0) differ = differ && diffDb (last, o) > -35.0; last = o; } check (differ, "all eight flavours sound different");
+    }
+    if (k == "SceneAmp")
+    {
+        r.neutral(); r.set ("room", 0); r.set ("twin", 0); Buf hiss (2, (int) SR * 2); Noise z; for (int i = 0; i < hiss.getNumSamples(); ++i) for (int c = 0; c < 2; ++c) hiss.setSample (c, i, z.next() * 0.0008f); r.set ("gate", 60); const auto shut = rms (r.run (hiss), 0.8, 1.9); r.set ("gate", 0); check (shut < rms (r.run (hiss), 0.8, 1.9) - 25.0, "the noise gate stops hiss");
+        r.set ("twin", 100); const auto o = r.run (voice (2.0, SR)); double same = 0, l2 = 0, r2 = 0; for (int i = 20000; i < o.getNumSamples(); ++i) { const double a = o.getSample (0, i), b = o.getSample (1, i); same += a * b; l2 += a * a; r2 += b * b; } check (same / std::sqrt (l2 * r2) < 0.75, "Fake double makes left and right different");
+    }
+    if (k == "BuildUp")
+    {
+        const auto in = song (8.5, SR); auto o = r.run (in, 512, SR, {}, 6.0); check (diffDb (section (in, 0.05, 0.9), section (o, 0.05, 0.9)) < -40.0, "your song is untouched before the build"); check (rms (o, 4.9, 4.99) < rms (in, 4.9, 4.99) - 25.0, "silence just before the drop"); check (diffDb (section (in, 6.5, 8.4), section (o, 6.5, 8.4)) < -20.0, "and it is back to normal at the drop");
+        r.set ("how", 0); r.set ("build", 90); r.set ("gap", 0); r.set ("stutter", 0); r.set ("noise", 0); r.set ("wash", 0); check (rms (r.run (sine (2.0, 60, 0.3f)), 1.0, 1.9) < -35.0, "Thin out takes the bass away");
+    }
+    if (k == "SliceShuffle")
+    {
+        // A different note in every 1/16.
+        Buf in (2, (int) (SR * 4)); for (int i = 0; i < in.getNumSamples(); ++i) { const double b = i / SR * 2.0 / 0.25; const int s = (int) b % 16; for (int c = 0; c < 2; ++c) in.setSample (c, i, 0.3f * (float) std::sin (6.283185307 * (300.0 + 100.0 * s) * i / SR)); }
+        auto& s = dynamic_cast<SliceShuffle&> (*r.proc.engine); r.set ("order", 6); r.set ("smooth", 0); for (auto& o : s.own) o = 0; s.own[5] = 3; s.own[15] = 8; auto o = r.run (in); auto at = [&] (int step, int note) { const double a = 2.0 + step * 0.125; return tone (o, 300.0 + 100.0 * note, a + 0.02, a + 0.11); };
+        check (at (4, 4) > -16.0 && at (5, 2) > -16.0 && at (5, 5) < -30.0 && at (15, 7) > -16.0, "it plays the slices you draw"); for (auto& q : s.own) q = 0; check (diffDb (in, r.run (in)) < -100.0, "Back to normal is your own sound");
+        s.own[7] = 4; juce::MemoryBlock mb; r.proc.getStateInformation (mb); Rig q (e); q.proc.setStateInformation (mb.getData(), (int) mb.getSize()); check (dynamic_cast<SliceShuffle&> (*q.proc.engine).own[7] == 4, "your drawing is saved");
+    }
+    if (k == "SayAh")
+    {
+        r.neutral(); r.set ("talk", 100); r.set ("move", 2); r.set ("says", 0); r.set ("dirt", 0); r.set ("wide", 0); r.set ("sharp", 80); const auto in = buzz (2.0, 110, 0.3f);
+        auto bright = [&] (float jaw, float says) { r.set ("jaw", jaw); r.set ("says", says); const auto o = r.run (in); double hi = 0, lo = 0; for (int h = 14; h < 28; ++h) hi += std::pow (10.0, tone (o, 110.0 * h, 0.8, 1.8) / 10.0); for (int h = 2; h < 9; ++h) lo += std::pow (10.0, tone (o, 110.0 * h, 0.8, 1.8) / 10.0); return 10.0 * std::log10 (hi / lo); };
+        check (bright (0, 4) > bright (100, 4) + 8.0, "Ee is bright and oo is dark"); r.set ("jaw", 0); r.set ("move", 0); r.set ("says", 2); r.set ("speed", 3); const auto o = r.run (in); check (diffDb (section (o, 1.0, 1.25), section (o, 1.25, 1.5)) > -12.0, "the mouth moves in time");
+    }
+    if (k == "FreezeFrame")
+    {
+        for (const char* q : { "sparkle", "move", "bright" }) r.set (q, 0);
+        r.set ("keep", 0); r.set ("amount", 100); r.set ("blur", 5); Buf in (2, (int) (SR * 5)); in.clear(); const auto s = sine (0.8, 440, 0.3f); for (int c = 0; c < 2; ++c) in.addFrom (c, (int) SR, s, c, 0, s.getNumSamples()); auto o = r.run (in);
+        check (rms (o, 3.5, 4.8) > -26.0, "one note rings forever: " + juce::String (rms (o, 3.5, 4.8), 1) + " dB"); check (std::abs (cents (o, 440, 3.0, 4.8)) < 8.0, "and stays in tune: " + juce::String (cents (o, 440, 3.0, 4.8), 1) + " cents"); r.set ("shift", 12); check (tone (r.run (in), 880, 3.0, 4.8) > -28.0, "Pitch moves the frozen sound");
+    }
+    if (k == "SpinMe")
+    {
+        r.set ("path", 4); r.set ("tail", 0); r.set ("amount", 100); auto lean = [&] (float where) { r.set ("place", where); const auto o = r.run (sine (1.0, 2500, 0.3f)); double a = 0, b = 0; for (int i = 20000; i < o.getNumSamples(); ++i) { a += std::pow (o.getSample (0, i), 2); b += std::pow (o.getSample (1, i), 2); } return 10.0 * std::log10 (b / a); };
+        check (lean (90) > 6.0 && lean (-90) < -6.0 && std::abs (lean (0)) < 0.5, "90 is on your right, -90 on your left, 0 in front"); r.set ("place", 90); const auto o = r.run (sine (1.0, 60, 0.3f)); check (std::abs (o.getRMSLevel (0, 20000, 20000) / o.getRMSLevel (1, 20000, 20000) - 1.0f) < 0.15f, "the bass stays in the middle");
+    }
+    if (k == "ScratchIt")
+    {
+        const auto in = song (4.0, SR), o = r.run (in); check (diffDb (section (in, 0.1, 1.45), section (o, 0.1, 1.45)) < -60.0, "your sound is untouched between scratches"); check (diffDb (section (in, 1.55, 1.95), section (o, 1.55, 1.95)) > -6.0, "and scratched at the end of the bar"); auto& s = dynamic_cast<ScratchIt&> (*r.proc.engine); r.set ("when", 4); s.holding = true; s.grab = 0.5f; check (rms (r.run (in), 1.5, 3.5) < rms (in, 1.5, 3.5) - 20.0, "a record held still is silent"); s.holding = false; s.grab = 0.0f;
+    }
+    if (k == "AlienRadio")
+    {
+        r.neutral(); for (const char* q : { "wobble", "again", "wide", "broken" }) r.set (q, 0); r.set ("amount", 100); r.set ("kind", 1); r.set ("move", 50); const auto o = r.run (sine (2.0, 1000, 0.3f)); const double up = 2.0 * std::pow (700.0, 0.5); check (tone (o, 1000 + up, 0.5, 1.9) > tone (o, 1000, 0.5, 1.9) + 25.0 && tone (o, 1000 + up, 0.5, 1.9) > tone (o, 1000 - up, 0.5, 1.9) + 30.0, "every frequency moves up by the same amount");
+        r.set ("kind", 0); r.set ("note", 9); r.set ("move", 50); const auto q = r.run (sine (2.0, 1000, 0.3f)); const double a = 440.0 * std::pow (2.0, (24 + 9 + 24 - 69) / 12.0); check (tone (q, 1000 + a, 0.5, 1.9) > -22.0, "the robot rings on the note you choose");
+    }
+    if (k == "WhereAmI") { r.neutral(); r.set ("amount", 100); r.set ("moving", 0); auto hi = [&] (int p) { r.set ("place", (float) p); return tone (r.run (sine (1.5, 5000, 0.3f)), 5000, 0.5, 1.4); }; check (hi (2) < hi (0) - 40.0 && hi (3) < hi (0) - 30.0, "next door and under water lose the top, the bathroom keeps it"); }
+    if (k == "LoopPedal")
+    {
+        auto& p = dynamic_cast<LoopPedal&> (*r.proc.engine); const auto before = LoopPedal::folder().findChildFiles (juce::File::findFiles, false, "*.wav"); r.set ("bars", 2); r.set ("level", 100); r.set ("mode", 1); Buf in (2, (int) (SR * 7)); in.clear(); const auto s = sine (1.0, 500, 0.3f); for (int c = 0; c < 2; ++c) in.addFrom (c, (int) (SR * 1.2), s, c, 0, s.getNumSamples());      // one bar is 2 seconds
+        auto o = r.run (in, 512, SR, {}, 0.0); check (p.has && rms (o, 3.3, 3.9) > -14.0 && rms (o, 5.3, 5.9) > -14.0 && rms (o, 2.4, 3.1) < -60.0, "it records one bar and loops it in time");
+        Buf quiet (2, (int) (SR * 4)); quiet.clear(); r.set ("mode", 2); o = r.run (quiet, 256, SR, {}, 0.0); check (rms (o, 1.3, 1.9) > -14.0, "Play plays it again later"); r.set ("speed", 2); check (tone (r.run (quiet, 512, SR, {}, 0.0), 1000, 0.7, 0.9) > -16.0, "Double speed is an octave up"); r.set ("speed", 1);
+        r.set ("mode", 3); const auto two = sine (2.0, 700, 0.2f); r.run (two, 512, SR, {}, 0.0); r.set ("mode", 2); o = r.run (quiet, 512, SR, {}, 0.0); check (tone (o, 500, 1.3, 1.9) > -16.0 && tone (o, 700, 1.3, 1.9) > -20.0, "Add layers keeps the first one");
+        juce::MemoryBlock mb; r.proc.getStateInformation (mb); Rig q (e); q.proc.setStateInformation (mb.getData(), (int) mb.getSize()); o = q.run (quiet, 512, SR, {}, 0.0); check (tone (o, 500, 1.3, 1.9) > -16.0, "your loop is saved with the project"); r.run (quiet, 512, 96000.0, {}, 0.0); o = r.run (quiet, 512, SR, {}, 0.0); check (tone (o, 500, 1.3, 1.9) > -17.0, "and survives a change of sample rate");
+        p.clearNow = true; o = r.run (quiet, 512, SR, {}, 0.0); check (rms (o) < -80.0 && ! p.has, "Clear empties it"); for (auto& f : LoopPedal::folder().findChildFiles (juce::File::findFiles, false, "*.wav")) if (! before.contains (f)) f.deleteFile();      // only what this test made
+    }
+    if (k == "EasyEq")
+    {
+        const char* ids[] = { "boom", "warmth", "mud", "body", "voice", "bite", "ess", "air" }; bool ok = true; float worst = 0; for (int b = 0; b < 8; ++b) { r.neutral(); r.set (ids[b], 6); const float hz = EasyEq::hzOf (b); const auto o = r.run (sine (1.0, hz, 0.2f)); const float got = (float) (tone (o, hz, 0.4, 0.9) - tone (sine (1.0, hz, 0.2f), hz, 0.4, 0.9)); worst = std::max (worst, std::abs (got - 6.0f)); auto v = valuesOf (r.proc); for (float f : { 100.0f, 1000.0f, 6000.0f }) { const auto x = r.run (sine (1.0, f, 0.2f)); ok = ok && std::abs (tone (x, f, 0.4, 0.9) - tone (sine (1.0, f, 0.2f), f, 0.4, 0.9) - EasyEq::curve (v, f)) < 0.4; } }
+        check (worst < 0.3f, "each word lifts its own part by what it says"); check (ok, "the picture matches the sound"); r.neutral(); r.set ("lowcut", 200); check (tone (r.run (sine (1.0, 50, 0.3f)), 50, 0.4, 0.9) < -50.0, "Remove rumble removes it");
+    }
+    if (k == "EasySqueeze")
+    {
+        Buf in (2, (int) (SR * 4)); for (int i = 0; i < in.getNumSamples(); ++i) for (int c = 0; c < 2; ++c) in.setSample (c, i, (float) std::sin (0.06 * i) * ((int) (i / SR) % 2 ? 0.5f : 0.06f)); auto gap = [&] (const Buf& b) { return rms (b, 3.5, 3.95) - rms (b, 2.6, 2.95); }; r.set ("lows", 0); r.set ("amount", 80); const auto o = r.run (in); check (gap (o) < gap (in) - 6.0, "loud and quiet get closer: " + juce::String (gap (in), 1) + " to " + juce::String (gap (o), 1) + " dB"); r.set ("breathe", 100); check (gap (r.run (in)) > gap (o) + 1.0, "Your sound too brings some of it back");
+    }
+    if (k == "CarTest")
+    {
+        r.neutral(); r.set ("around", 0); check (tone (r.run (sine (1.0, 60, 0.3f)), 60, 0.4, 0.9) < -50.0, "a phone has no bass"); Buf side = sine (1.0, 1000, 0.3f); side.applyGain (1, 0, side.getNumSamples(), -1.0f); r.set ("mono", 1); check (rms (r.run (side), 0.3, 0.9) < -50.0, "One speaker shows what vanishes"); r.neutral(); const auto in = song (2.0, SR); r.proc.setNonRealtime (true); check (diffDb (in, r.run (in)) < -100.0, "it turns itself off when you export"); r.set ("safe", 0); check (diffDb (in, r.run (in)) > -20.0, "unless you tell it not to"); r.proc.setNonRealtime (false);
+    }
+    if (k == "MakeRoom")
+    {
+        MakeRoom::board()[31].always = false; MakeRoom::board()[31].used = 0; MakeRoom::board()[31].group = -1; Rig sing (e); sing.set ("role", 1); r.set ("amount", 80); r.set ("where", 0); const auto v = voice (4.0, SR), music = song (4.0, SR); Buf out (2, music.getNumSamples()); r.run (Buf (2, 512)); sing.run (Buf (2, 512));
+        auto both = [&] (bool with) { for (auto* q : { &r, &sing }) { q->proc.prepareToPlay (SR, 256); } for (int s = 0; s + 256 <= music.getNumSamples(); s += 256) { Buf a (2, 256), b (2, 256); for (int c = 0; c < 2; ++c) { a.copyFrom (c, 0, v, c, s, 256); b.copyFrom (c, 0, music, c, s, 256); } if (! with) a.clear(); juce::MidiBuffer m; sing.proc.processBlock (a, m); r.proc.processBlock (b, m); for (int c = 0; c < 2; ++c) out.copyFrom (c, s, b, c, 0, 256); } return out; };
+        const auto alone = both (false), moved = both (true); check (diffDb (music, alone) < -60.0, "without singing the music is untouched"); check (rms (moved) < rms (alone) - 0.7, "with singing the music steps back " + juce::String (rms (alone) - rms (moved), 1) + " dB in all"); sing.set ("group", 2); check (diffDb (alone, both (true)) < -40.0, "a copy in another team is ignored");
+        check (diffDb (v, sing.run (v)) < -120.0, "the vocal copy does not change the vocal");
+    }
+    if (k == "PitchMirror")
+    {
+        auto& p = dynamic_cast<PitchMirror&> (*r.proc.engine); auto score = [&] (double hz) { p.clear = true; r.run (buzz (3.0, hz, 0.3f)); return p.score(); }; const int good = score (220.0), bad = score (220.0 * std::pow (2.0, 0.45 / 12.0)); check (good > 95 && bad < 20, "in tune scores " + juce::String (good) + "%, out of tune scores " + juce::String (bad) + "%"); check (std::abs (p.here.load() - 57.45f) < 0.12f, "it reads the exact note"); r.set ("guide", 100); r.set ("voice", 0); check (std::abs (cents (r.run (buzz (3.0, 226.0, 0.3f)), 220, 1.5, 2.9)) < 3.0, "the guide plays the right note, not yours");
+    }
+    if (k == "VibeMatch")
+    {
+        auto& m = dynamic_cast<VibeMatch&> (*r.proc.engine); const auto mine = song (10.0, SR); auto goal = mine; for (int c = 0; c < 2; ++c) { Filter a, b; a.set (SR, 150.0f, 0.7f); b.set (SR, 5000.0f, 0.6f); for (int i = 0; i < goal.getNumSamples(); ++i) goal.setSample (c, i, b.bell (a.bell (goal.getSample (c, i), 2.0f), 0.5f) * 0.6f); }
+        auto f = outDir.getChildFile ("vibe goal.wav"); writeWavFile (goal, SR, f); std::atomic<bool> stop { false }; check (m.learn (f, stop) && m.songName() == "vibe goal", "it reads your song"); f.deleteFile(); r.set ("target", 0); r.set ("amount", 100); r.set ("loud", 100); r.set ("detail", 100); r.set ("most", 12); r.set ("wide", 0); const auto o = r.run (mine);
+        auto off = [&] (const Buf& x) { VibeMatch::Vibe a, b; for (int q = 0; q < 2; ++q) { SpectrumBox s; s.prepare (SR, 2); const auto& src = q ? goal : x; for (int i = (int) (SR * 5); i + 512 <= src.getNumSamples(); i += 512) { float l[512], w[512]; std::copy_n (src.getReadPointer (0, i), 512, l); std::copy_n (src.getReadPointer (1, i), 512, w); s.process (l, w, 512, [&] (auto& y, auto& z) { (q ? b : a).hear (y, z, SR, 0.0); }); } } double e2 = 0; for (int q = 2; q < 22; ++q) e2 += std::abs (a.db (q) - b.db (q)); return e2 / 20.0; };
+        const double was = off (mine), now = off (o); check (now < was * 0.35 && now < 1.5, "your song moves to its balance: " + juce::String (was, 1) + " dB away before, " + juce::String (now, 1) + " after"); juce::MemoryBlock mb; r.proc.getStateInformation (mb); Rig q (e); q.proc.setStateInformation (mb.getData(), (int) mb.getSize()); check (dynamic_cast<VibeMatch&> (*q.proc.engine).songName() == "vibe goal", "the match is saved with the project");
+    }
+    if (k == "KeyBuddy")
+    {
+        auto& b = dynamic_cast<KeyBuddy&> (*r.proc.engine); r.run (song (12.0, SR)); auto a = b.think(); check (a.ok && a.key == 9 && a.minor, "it hears A minor: " + lab::keyName (a.key, a.minor)); check (std::abs (a.bpm - 120.0) < 1.0, "and 120 BPM: " + juce::String (a.bpm, 1)); check (std::abs (a.cents) < 6.0f, "and normal tuning: " + juce::String (a.cents, 1) + " cents"); b.again = true; r.run (sine (0.1, 100, 0.0f)); auto s = song (12.0, SR * std::pow (2.0, -0.3 / 12.0)); r.run (s); a = b.think(); check (std::abs (a.cents - 30.0f) < 8.0f, "a song 30 cents sharp reads " + juce::String (a.cents, 1));
+        r.set ("hum", 100); r.set ("yours", 0); r.set ("key", 4); check (std::abs (cents (r.run (song (2.0, SR)), noteToHz (51), 0.8, 1.9)) < 2.0, "the hum is the key note");
+    }
+    if (k == "SpeedShop")
+    {
+        auto& s = dynamic_cast<SpeedShop&> (*r.proc.engine); auto f = outDir.getChildFile ("shop test.wav"), out = outDir.getChildFile ("shop out.wav"); writeWavFile (sine (6.0, 1000, 0.3f), SR, f); check (s.open (f), "it opens a song"); for (const char* q : { "reverb", "bass", "shine", "tape", "dust", "wide", "pitch" }) r.set (q, 0); s.playing = true; const Buf none (2, (int) SR * 3);
+        r.set ("speed", 80); check (std::abs (cents (r.run (none), 800, 1.0, 2.8)) < 2.0, "slower is lower"); s.go = true; r.set ("keep", 1); check (std::abs (cents (r.run (none), 1000, 1.0, 2.8)) < 6.0, "unless you keep the pitch"); s.playing = false; r.run (none); check (rms (r.run (none), 0.5, 2.9) < -80.0, "Stop stops it");
+        std::atomic<float> done { 0 }; std::atomic<bool> stop { false }; r.set ("keep", 0); check (SpeedShop::render (s.getSong(), valuesOf (r.proc), out, done, stop), "it makes the whole song"); juce::AudioBuffer<float> x; readSound (out, x, SR, 60.0); check (std::abs (x.getNumSamples() / SR - (6.0 / 0.8 + 0.3)) < 0.05 && std::abs (cents (x, 800, 1.0, 6.0)) < 2.0, "with the right length and pitch"); f.deleteFile(); out.deleteFile();
+    }
+    if (k == "LyricPad")
+    {
+        const auto& b = WordBook::get(); check (b.size() > 50000, juce::String ((int) b.size()) + " words"); check (b.lineSyllables ("I'm in love with a beautiful robot") == 10, "it counts 10 syllables in a line of 10"); check (b.lineSyllables ("runnin' through the city, ayyy!") == 7 && b.lineSyllables ("") == 0, "slang and empty lines work"); const auto h = b.rhymes ("heart", false, 24), n = b.rhymes ("love", true, 60); check (h.contains ("apart") && h.contains ("start") && ! h.contains ("heart"), "heart rhymes with " + h.joinIntoString (", ").substring (0, 60)); check (n.size() > 5 && ! n.contains ("above"), "love nearly rhymes with " + n.joinIntoString (", ").substring (0, 60)); check (b.rhymes ("xqzt", false, 9).isEmpty(), "a made up word is safe");
+        auto& p = dynamic_cast<LyricPad&> (*r.proc.engine); p.setText (juce::String::fromUTF8 ("line one\nd\xc3\xa9j\xc3\xa0 vu\n<b> & \"quotes\"")); juce::MemoryBlock mb; r.proc.getStateInformation (mb); Rig q (e); q.proc.setStateInformation (mb.getData(), (int) mb.getSize()); check (dynamic_cast<LyricPad&> (*q.proc.engine).getText() == p.getText(), "your lyrics are saved with the project"); r.set ("click", 100); r.set ("song", 0); const auto o = r.run (Buf (2, (int) SR * 2)); check (rms (o, 0.5, 0.52) > -25.0 && rms (o, 0.6, 0.95) < -60.0, "the click lands on the beat"); r.run (Buf (2, 4800), 512, SR, {}, 9.0); check (p.now == 1, "it follows your song line by line");
+    }
+    if (k == "SadPiano")
+    {
+        for (const char* q : { "old", "room", "noise", "pad", "echo", "hold" }) r.set (q, 0);
+        for (int q = 0; q < 5; ++q) { r.set ("kind", (float) q); float worst = 0; for (int note : { 40, 52, 60, 72, 84 }) worst = std::max (worst, (float) std::abs (cents (play (note, 1.5, 1.8, 0.8f), noteToHz ((float) note), 0.1, 1.2))); check (worst < 6.0f, juce::String (e.info().params[1].choices[(size_t) q]) + " is in tune, " + juce::String (worst, 1) + " cents at most"); }
+        r.set ("kind", 0); const auto o = play (60, 0.5, 2.0, 0.8f); check (rms (o, 1.2, 1.9) < -55.0, "notes stop when you let go"); r.set ("hold", 100); check (rms (play (60, 0.5, 2.0, 0.8f), 1.2, 1.9) > rms (o, 1.2, 1.9) + 20.0, "Ring lets them ring"); r.set ("hold", 0); check (rms (play (60, 1.0, 1.0, 1.0f), 0.1, 0.5) > rms (play (60, 1.0, 1.0, 0.3f), 0.1, 0.5) + 6.0, "harder keys are louder");
+    }
 //NEXT
 }
 

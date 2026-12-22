@@ -40,6 +40,8 @@ option(MSG_BUILD_TESTS "Build the MSG plugin test programs" OFF)
 # The logo, shared by all the plugins. To swap it, replace assets/logo.png and make a copy
 # 900 pixels wide at assets/small/logo.png. The small one goes inside the plugins.
 juce_add_binary_data(MsgAssets SOURCES assets/small/logo.png)
+# The word list for Lyric Pad.
+juce_add_binary_data(MsgWords HEADER_NAME WordData.h NAMESPACE WordData SOURCES assets/words/words.txt.gz)
 
 # Eigen: fast maths for Sample Lab. Headers only, nothing to build.
 FetchContent_Declare(
@@ -227,6 +229,10 @@ function(msg_add_fx class product code kind category)
         set(au kAudioUnitType_Effect)
         set(cats Fx ${category})
     endif()
+    set(typing FALSE)
+    if(class STREQUAL "LyricPad")
+        set(typing TRUE)   # you write in this one
+    endif()
     juce_add_plugin(${class}
         PRODUCT_NAME                "${product}"
         COMPANY_NAME                "AutismIdol"
@@ -238,7 +244,7 @@ function(msg_add_fx class product code kind category)
         NEEDS_MIDI_INPUT            ${synth}
         NEEDS_MIDI_OUTPUT           FALSE
         IS_MIDI_EFFECT              FALSE
-        EDITOR_WANTS_KEYBOARD_FOCUS FALSE
+        EDITOR_WANTS_KEYBOARD_FOCUS ${typing}
         COPY_PLUGIN_AFTER_BUILD     ${MSG_COPY_PLUGIN}
         VST3_CATEGORIES             ${cats}
         AU_MAIN_TYPE                "${au}"
@@ -295,7 +301,30 @@ msg_add_fx(BreakMachine     "Break Machine"     Mgbm synth Drum)
 msg_add_fx(ChordBuddy       "Chord Buddy"       Mgcb synth Synth)
 msg_add_fx(GameSounds       "Game Sounds"       Mggs synth Synth)
 msg_add_fx(PadLab           "Pad Lab"           Mgpl synth Sampler)
+msg_add_fx(HotSauce         "Hot Sauce"         Mgho fx Distortion)
+msg_add_fx(SceneAmp         "Scene Amp"         Mgsa fx Distortion)
+msg_add_fx(BuildUp          "Build Up"          Mgbu fx Filter)
+msg_add_fx(SliceShuffle     "Slice Shuffle"     Mgss fx Delay)
+msg_add_fx(SayAh            "Say Ah"            Mgay fx Filter)
+msg_add_fx(FreezeFrame      "Freeze Frame"      Mgff fx Reverb)
+msg_add_fx(SpinMe           "Spin Me"           Mgsm fx Spatial)
+msg_add_fx(ScratchIt        "Scratch It"        Mgsi fx Delay)
+msg_add_fx(AlienRadio       "Alien Radio"       Mgar fx Modulation)
+msg_add_fx(WhereAmI         "Where Am I"        Mgwa fx Reverb)
+msg_add_fx(LoopPedal        "Loop Pedal"        Mglp fx Delay)
+msg_add_fx(EasyEq           "Easy EQ"           Mgeq fx EQ)
+msg_add_fx(EasySqueeze      "Easy Squeeze"      Mgez fx Dynamics)
+msg_add_fx(CarTest          "Car Test"          Mgct fx Tools)
+msg_add_fx(MakeRoom         "Make Room"         Mgmr fx Dynamics)
+msg_add_fx(PitchMirror      "Pitch Mirror"      Mgpm fx Tools)
+msg_add_fx(VibeMatch        "Vibe Match"        Mgvm fx EQ)
+msg_add_fx(KeyBuddy         "Key Buddy"         Mgkb fx Analyzer)
+msg_add_fx(SpeedShop        "Speed Shop"        Mgsp synth Sampler)
+msg_add_fx(LyricPad         "Lyric Pad"         Mgly fx Tools)
+msg_add_fx(SadPiano         "Sad Piano"         Mgpn synth Piano)
 target_link_libraries(SampleLab PRIVATE MsgLab)
+target_link_libraries(KeyBuddy PRIVATE MsgLab)
+target_link_libraries(LyricPad PRIVATE MsgWords)
 # Sample Lab carries its models inside the plugin, next to the program itself.
 foreach(kind VST3 AU)
     if(TARGET SampleLab_${kind})
@@ -349,5 +378,5 @@ if(MSG_BUILD_TESTS)
     # Every plugin built on source/fx, one test program for all of them.
     juce_add_console_app(FxTests PRODUCT_NAME "FxTests")
     target_sources(FxTests PRIVATE tests/FxTests.cpp)
-    target_link_libraries(FxTests PRIVATE MsgLab MsgShared MsgAssets)
+    target_link_libraries(FxTests PRIVATE MsgLab MsgWords MsgShared MsgAssets)
 endif()

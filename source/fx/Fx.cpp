@@ -168,6 +168,7 @@ void FxProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuff
     }
     else if (getMainBusNumInputChannels() < 2) buffer.copyFrom (1, 0, buffer, 0, 0, n);
     if (n == 0) return;
+    engine->exporting.store (isNonRealtime(), std::memory_order_relaxed);
 
     Transport t;
     if (auto* ph = getPlayHead())

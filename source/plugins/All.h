@@ -45,6 +45,27 @@
 #include "plugins/ChordBuddy.h"
 #include "plugins/GameSounds.h"
 #include "plugins/PadLab.h"
+#include "plugins/HotSauce.h"
+#include "plugins/SceneAmp.h"
+#include "plugins/BuildUp.h"
+#include "plugins/SliceShuffle.h"
+#include "plugins/SayAh.h"
+#include "plugins/FreezeFrame.h"
+#include "plugins/SpinMe.h"
+#include "plugins/ScratchIt.h"
+#include "plugins/AlienRadio.h"
+#include "plugins/WhereAmI.h"
+#include "plugins/LoopPedal.h"
+#include "plugins/EasyEq.h"
+#include "plugins/EasySqueeze.h"
+#include "plugins/CarTest.h"
+#include "plugins/MakeRoom.h"
+#include "plugins/PitchMirror.h"
+#include "plugins/VibeMatch.h"
+#include "plugins/KeyBuddy.h"
+#include "plugins/SpeedShop.h"
+#include "plugins/LyricPad.h"
+#include "plugins/SadPiano.h"
 
 namespace msg::fx
 {
@@ -81,6 +102,27 @@ inline std::vector<Entry> allPlugins()
         entry<ChordBuddy> ("ChordBuddy"),
         entry<GameSounds> ("GameSounds"),
         entry<PadLab> ("PadLab"),
+        entry<HotSauce> ("HotSauce"),
+        entry<SceneAmp> ("SceneAmp"),
+        entry<BuildUp> ("BuildUp"),
+        entry<SliceShuffle> ("SliceShuffle"),
+        entry<SayAh> ("SayAh"),
+        entry<FreezeFrame> ("FreezeFrame"),
+        entry<SpinMe> ("SpinMe"),
+        entry<ScratchIt> ("ScratchIt"),
+        entry<AlienRadio> ("AlienRadio"),
+        entry<WhereAmI> ("WhereAmI"),
+        entry<LoopPedal> ("LoopPedal"),
+        entry<EasyEq> ("EasyEq"),
+        entry<EasySqueeze> ("EasySqueeze"),
+        entry<CarTest> ("CarTest"),
+        entry<MakeRoom> ("MakeRoom"),
+        entry<PitchMirror> ("PitchMirror"),
+        entry<VibeMatch> ("VibeMatch"),
+        entry<KeyBuddy> ("KeyBuddy"),
+        entry<SpeedShop> ("SpeedShop"),
+        entry<LyricPad> ("LyricPad"),
+        entry<SadPiano> ("SadPiano"),
     };
 }
 } // namespace msg::fx

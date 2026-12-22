@@ -82,6 +82,7 @@ public:
     virtual std::unique_ptr<juce::Component> createExtra (FxProcessor&) { return nullptr; }
 
     double sr = 44100.0;
+    std::atomic<bool> exporting { false };      // true while the DAW is saving the song to a file
 };
 
 class FxProcessor : public juce::AudioProcessor
