@@ -15,6 +15,8 @@ AppPublisher=AutismIdol
 DefaultDirName={commoncf64}\VST3
 DisableDirPage=yes
 DisableProgramGroupPage=yes
+; Shows the MSG licence. People must agree before it installs.
+LicenseFile=..\..\LICENSE.txt
 OutputBaseFilename=MSG-Installer-Windows
 Compression=lzma2
 SolidCompression=yes

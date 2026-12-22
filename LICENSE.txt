@@ -1,0 +1,94 @@
+THE MSG LICENCE
+Version 1, December 2026
+
+This is the agreement between you and autism idol.
+It covers the MSG plugins, their pictures, their guides and the code they are made from.
+By installing or using MSG, you agree to it.
+
+
+THE SHORT VERSION
+
+Make music with it. Keep the money. Do not copy it or sell it.
+
+
+1. WHAT YOU CAN DO
+
+- Install MSG on the computers you use yourself.
+- Use MSG in any song, beat, video, game, show or other project.
+- Sell or release what you make with it. You keep all the money.
+- Do paid work for other people with it.
+
+You do not have to pay anything extra. You do not have to say you used MSG, but it is
+nice if you do.
+
+What you make with MSG is yours. autism idol does not own any part of it.
+
+
+2. WHAT YOU CAN NOT DO
+
+Unless autism idol says yes in writing first, do not:
+
+- Give, lend, rent or sell copies of MSG to anybody.
+- Put MSG on another website, or in another pack.
+- Change MSG, or use its code or pictures in your own product.
+- Take MSG apart to copy how it works, unless the law says you can.
+- Say you made MSG, or take away the name, the logo or this licence.
+
+If a friend wants it, please send them the link.
+
+
+3. IF YOU CAN SEE THE CODE
+
+The code may be shown in public. That does not make it free to use.
+You can read it. You can also do what the website that shows it lets every user do,
+such as making a fork inside GitHub. You can not use it for anything else.
+
+
+4. SOUNDS THAT ARE NOT YOURS
+
+Some plugins let you drop in songs and sounds. If somebody else made the sound, you need
+their permission before you release it. This licence can not give you that permission.
+
+
+5. PARTS MADE BY OTHER PEOPLE
+
+MSG has some parts made by other people. Those parts keep their own licences. You can
+read them in the "licenses" folder. Nothing in this licence takes away a right that
+those licences give you.
+
+
+6. NAMES
+
+The names autism idol and MSG and the logo belong to autism idol. This licence does not let
+you use them for your own products.
+
+Some presets are inspired by the sound of artists. The artists did not make them or
+approve them.
+
+
+7. NO PROMISES
+
+MSG comes as it is. It might have mistakes in it. Save your project and keep a copy of
+your recordings. As far as the law allows, autism idol does not promise that it will
+always work, and is not responsible for lost work, lost money or other damage from using it.
+
+
+8. YOUR LEGAL RIGHTS STAY
+
+The law gives people who buy things some rights. Nothing in this licence takes those
+rights away. Nothing in it limits responsibility that the law does not let anyone limit.
+
+
+9. IF YOU BREAK THE RULES
+
+If you break this licence and do not fix it after being asked, your permission to use
+MSG ends and you must delete your copies. The music you already made is still yours.
+
+
+10. OLDER AND NEWER VERSIONS
+
+This licence covers every version of MSG that comes with it. A new version of MSG can
+come with a new licence. The licence you already have for your version does not change.
+
+
+(c) 2026 autism idol. All rights that are not given to you here are kept.

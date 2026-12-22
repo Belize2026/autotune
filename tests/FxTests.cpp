@@ -192,7 +192,7 @@ static void snapshots (Rig& rig)
 {
     if (auto* pad = dynamic_cast<LyricPad*> (rig.proc.engine.get())) pad->setText ("I found you on a tiny screen\nyou left me on read\nnow I hear your ringtone in my head\n\nglitter on the keyboard\ntears on the screen\nprettiest robot you have ever seen");
     if (auto* key = dynamic_cast<KeyBuddy*> (rig.proc.engine.get())) { rig.run (song (9.0)); key->think(); }
-    std::unique_ptr<juce::AudioProcessorEditor> ed (rig.proc.createEditor());
+    std::unique_ptr<juce::AudioProcessorEditor> ed (rig.proc.createEditorAndMakeActive());
     ed->setSize (rig.proc.info.width, 740);
     Tabs* tabs = nullptr;
     std::function<void (juce::Component&)> find = [&] (juce::Component& c)

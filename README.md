@@ -652,7 +652,7 @@ Every push builds everything on GitHub. Go to the repo, then **Actions**, then t
 
 ## Building it yourself
 
-You need CMake 3.22 or newer and a C++17 compiler. JUCE 8.0.10 and Eigen 3.4.0 download by themselves.
+You need CMake 3.22 or newer and a C++17 compiler. JUCE 8.0.18 and Eigen 3.4.0 download by themselves.
 
 ```sh
 cmake -B build -DCMAKE_BUILD_TYPE=Release
@@ -734,7 +734,8 @@ On Linux without a screen, run the last line with `xvfb-run -a` in front.
 | `source/lab/` | Sample Lab's stem splitter, melody finder, speed and key finder, and time stretch. |
 | `assets/models/` | The trained models for Sample Lab. `tools/export_models.py` made them. |
 | `assets/words/` | The word list for Lyric Pad (`tools/make_words.py` made it) and how words sound for Robot Popstar (`tools/make_sounds.py`). |
-| `licenses/` | Licences for other people's work inside Sample Lab, Key Buddy, Flip It, Lyric Pad and Robot Popstar. |
+| `LICENSE.txt` | The MSG licence: what people can and can not do with the plugins. |
+| `licenses/` | Licences for other people's work inside the plugins. `tools/make_juce_parts.py` makes the JUCE one. |
 | `source/msg/VoxFx.h` | The More FX effects: vocoder, sub voice, ring mod, megaphone, whisper, flanger and the filter sweep. |
 | `source/master/` | Master Enhancer: genres, track types, stem tools, quick setup, sound and window. |
 | `source/bass/` | Bass Enhancer: settings, presets, bass tools, sound and window. |
@@ -744,3 +745,11 @@ On Linux without a screen, run the last line with `xvfb-run -a` in front.
 | `tests/FxTests.cpp`, `FxSpecific.h`, `FxSpecific2.h` | Tests for the other 131. |
 | `tests/Showcase.h`, `Showcase2.h`, `Showcase4.h` | Make three short demo songs using only these plugins (`FxTests renders showcase`, `showcase2` and `showcase4`). |
 | `installer/` | The Mac and Windows installer files. |
+
+## Licence
+
+Make music with it. Keep the money. Do not copy it or sell it.
+
+MSG belongs to autism idol. The full rules are in [LICENSE.txt](LICENSE.txt). The code can be read here, but it is not open source.
+
+Some parts were made by other people and keep their own licences. They are listed in [licenses/README.md](licenses/README.md).

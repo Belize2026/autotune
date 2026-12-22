@@ -177,6 +177,13 @@ jobs:
             [ "$(( $(wc -l < models.txt) % 5 ))" -eq 0 ] && [ -s models.txt ]
             find "$dir" -path "*Sample Lab*" -name "Spleeter-MIT.txt" | grep -q .
             find "$dir" -path "*Lyric Pad*" -name "CMUdict-BSD.txt" | grep -q .
+            # Every plugin must carry the MSG licence and the JUCE parts licences.
+            bundles=$(find "$dir" \( -name "*.vst3" -o -name "*.component" \) -type d -prune | wc -l)
+            for file in MSG-LICENCE.txt JUCE-parts.txt; do
+              have=$(find "$dir" -path "*/Resources/licenses/$file" | wc -l)
+              echo "$have of $bundles plugins have $file"
+              [ "$have" -eq "$bundles" ]
+            done
             du -sh "$dir"
           done
           if [ "$RUNNER_OS" = "macOS" ]; then for b in stage/VST3/*.vst3 stage/AU/*.component; do codesign --verify --deep --strict "$b"; done; fi
@@ -218,7 +225,25 @@ jobs:
                      "pkg-components/${slug}-VST3.pkg"
             args+=(--package "pkg-components/${slug}-AU.pkg" --package "pkg-components/${slug}-VST3.pkg")
           done < build/plugins.txt
-          productbuild "${args[@]}" dist-installer/MSG-Installer-macOS.pkg
+          # Show the MSG licence. People must agree before it installs.
+          mkdir pkg-resources
+          cp LICENSE.txt pkg-resources/
+          productbuild --synthesize "${args[@]}" pkg-list.xml
+          python3 - <<'PY'
+          text = open("pkg-list.xml", encoding="utf-8").read()
+          start = text.index(">", text.index("<installer-gui-script")) + 1
+          extra = '\n    <title>MSG</title>\n    <license file="LICENSE.txt" mime-type="text/plain"/>'
+          open("pkg-list.xml", "w", encoding="utf-8").write(text[:start] + extra + text[start:])
+          PY
+          productbuild --distribution pkg-list.xml --package-path pkg-components --resources pkg-resources dist-installer/MSG-Installer-macOS.pkg
+          # The licence must really be inside, and no plugin may be missing.
+          pkgutil --expand dist-installer/MSG-Installer-macOS.pkg pkg-check
+          find pkg-check/Resources -name LICENSE.txt | grep -q .
+          grep -q '<license file="LICENSE.txt"' pkg-check/Distribution
+          want=$(( $(wc -l < build/plugins.txt) * 2 ))
+          have=$(find pkg-check -maxdepth 1 -name "*.pkg" | wc -l)
+          echo "The installer has $have parts of $want"
+          [ "$have" -eq "$want" ]
 
       # Apple checks the installer. This takes from a few minutes up to an hour.
       - name: Sign the installer (macOS)

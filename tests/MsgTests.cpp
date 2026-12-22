@@ -249,7 +249,7 @@ static msg::Tabs* findTabs (juce::Component& c)
 
 static void snapshot (juce::AudioProcessor& p, const juce::File& f, int tab)
 {
-    std::unique_ptr<juce::AudioProcessorEditor> ed (p.createEditor());
+    std::unique_ptr<juce::AudioProcessorEditor> ed (p.createEditorAndMakeActive());
     ed->setSize (1100, 740);
     if (tab > 0)
         if (auto* t = findTabs (*ed)) t->select (tab);

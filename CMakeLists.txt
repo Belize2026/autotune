@@ -27,7 +27,8 @@ include(FetchContent)
 FetchContent_Declare(
     JUCE
     GIT_REPOSITORY https://github.com/juce-framework/JUCE.git
-    GIT_TAG        8.0.10
+    # From 8.0.11 the VST3 part is under the MIT licence. Do not go back to an older version.
+    GIT_TAG        8.0.18-security
     GIT_SHALLOW    TRUE
 )
 FetchContent_MakeAvailable(JUCE)
@@ -54,7 +55,8 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(Eigen)
 
-set(MSG_DEFINES JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0 JUCE_USE_MP3AUDIOFORMAT=1)
+# JUCE_ASIO stays off: the ASIO files inside JUCE have a stricter licence.
+set(MSG_DEFINES JUCE_ASIO=0 JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0 JUCE_USE_MP3AUDIOFORMAT=1)
 
 # ------------------------------------------------------------------
 # MSG: autotune plus the vocal chain
@@ -394,7 +396,20 @@ target_link_libraries(KeyBuddy PRIVATE MsgLab)
 target_link_libraries(FlipIt PRIVATE MsgLab)
 target_link_libraries(LyricPad PRIVATE MsgWords)
 target_link_libraries(RobotPopstar PRIVATE MsgSounds)
-# Plugins that use other people's work carry the licences with them.
+# Every plugin carries the MSG licence and the licences of the parts inside JUCE.
+foreach(row IN LISTS MSG_PLUGINS)
+    string(REGEX REPLACE "\\|.*" "" plugin "${row}")
+    foreach(kind VST3 AU)
+        if(TARGET ${plugin}_${kind})
+            set(folder "$<GENEX_EVAL:$<TARGET_PROPERTY:${plugin}_${kind},JUCE_PLUGIN_ARTEFACT_FILE>>/Contents/Resources/licenses")
+            add_custom_command(TARGET ${plugin}_${kind} POST_BUILD
+                COMMAND ${CMAKE_COMMAND} -E make_directory "${folder}"
+                COMMAND ${CMAKE_COMMAND} -E copy "${CMAKE_SOURCE_DIR}/LICENSE.txt" "${folder}/MSG-LICENCE.txt"
+                COMMAND ${CMAKE_COMMAND} -E copy "${CMAKE_SOURCE_DIR}/licenses/JUCE-parts.txt" "${folder}/JUCE-parts.txt")
+        endif()
+    endforeach()
+endforeach()
+# Plugins that use more of other people's work carry the whole folder with them.
 foreach(plugin SampleLab KeyBuddy FlipIt LyricPad RobotPopstar)
     foreach(kind VST3 AU)
         if(TARGET ${plugin}_${kind})
