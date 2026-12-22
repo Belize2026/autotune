@@ -345,6 +345,30 @@ int main (int argc, char** argv)
         }
         return 0;
     }
+    if (only == "surgeonthreads")         // sound on one thread, everything a person can click on another. For the thread sanitizer.
+    {
+        for (auto& e : allPlugins()) if (juce::String (e.key) == "NoteSurgeon")
+        {
+            Rig r (e, false); auto& s = dynamic_cast<NoteSurgeon&> (*r.proc.engine); const auto in = voice (4.0); s.learnBuffer (in, SR); r.proc.setPlayConfigDetails (2, 2, SR, 256); r.proc.prepareToPlay (SR, 256);
+            std::atomic<bool> stop { false }, rolling { true }; std::atomic<int> blocks { 0 }, bad { 0 };
+            std::thread sound ([&] { int at = 0; while (! stop) { Buf b (2, 256); juce::MidiBuffer m; for (int c = 0; c < 2; ++c) b.copyFrom (c, 0, in, c, at, 256); r.head.playing = rolling; r.head.ppq = at / SR * 2.0; r.proc.processBlock (b, m); if (! finite (b)) ++bad; at += 256; if (at + 256 > in.getNumSamples()) at = 0; ++blocks; juce::Thread::sleep (1); } });
+            juce::Random g (4); juce::MemoryBlock mb; int learned = 0;
+            for (int k = 0; k < 160; ++k)
+            {
+                const auto now = s.sheet(); const int n = now != nullptr ? (int) now->notes.size() : 0;
+                if (n > 2) { const auto which = (size_t) g.nextInt (n); s.edit ([&] (std::vector<notes::Note>& x) { if (which < x.size()) { x[which].pitch = 50.0f + g.nextFloat() * 20.0f; x[which].stutter = 1 + g.nextInt (4); } }); s.cut (g.nextInt (n), now->notes[which].s0 + 0.1); }
+                if (k % 5 == 0) s.undo();
+                if (k % 7 == 0) s.redo();
+                if (k % 6 == 0) { r.set ("harmony", (float) g.nextInt (7)); r.set ("tight", (float) g.nextInt (100)); r.proc.getStateInformation (mb); }
+                if (k % 40 == 20) { s.startListening(); for (int q = 0; q < 60; ++q) { s.service(); juce::Thread::sleep (5); } rolling = false; juce::Thread::sleep (20); s.service(); s.stopListening(); s.waitUntilReady(); rolling = true; ++learned; }
+                if (k % 40 == 35) { r.proc.setStateInformation (mb.getData(), (int) mb.getSize()); if (k > 80) s.waitUntilReady(); }
+                if (k % 9 == 0) { rolling = false; juce::Thread::sleep (3); s.hearFrom (0.1, 0.5); juce::Thread::sleep (6); rolling = true; }
+                juce::Thread::sleep (4);
+            }
+            s.waitUntilReady(); stop = true; sound.join(); check (bad == 0 && blocks > 200 && learned == 4 && s.sheet() != nullptr, "sound and editing at the same time, " + juce::String (blocks.load()) + " blocks");
+        }
+        return failures;
+    }
     if (only == "showcase3") { showcase3(); return 0; }
     int ran = 0;
     for (auto& e : allPlugins())
