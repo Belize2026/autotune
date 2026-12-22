@@ -22,7 +22,7 @@ They all work on Mac (AU and VST3) and Windows (VST3). They also build on Linux.
 | **Robot Choir** | A choir of robots sings chords with your words. |
 | **Scream Machine** | Makes talking or light shouting sound like a scream. |
 | **Last Word** | Echoes only the last word of each line. |
-| **Ezempic** | Makes a wide, thick voice skinny. It can weigh your voice and set itself. |
+| **Ezempic** | Makes a wide, thick voice skinny. It finds the thick part by itself. |
 | **Say Ah** | A mouth that makes any sound say vowels. |
 | **Pitch Mirror** | Shows the note you sing and how close you are. Good for practice. |
 | **Lyric Pad** | Write lyrics inside your project. It counts syllables and finds rhymes. |
@@ -273,7 +273,7 @@ This knob makes Ezempic and the autotune work as a team. It does three things:
 How to use it:
 
 1. Put **Ezempic** before MSG on your vocal track.
-2. In Ezempic, pick the preset **Before The Autotune**. Then click **Weigh my voice** and sing.
+2. In Ezempic, pick the preset **Before The Autotune**.
 3. In MSG, open the **Autotune** tab and turn up **Ezempic boost**. Start at 50.
 
 It also works without Ezempic. At 0 it does nothing. Choosing another MSG preset does not change it.
@@ -603,7 +603,7 @@ Good to know about strings:
 - Strings move knobs, not lists or on and off buttons.
 - If two music programs are open at the same time, they share the same 8 strings.
 
-**Ezempic:** put it on your vocal track, after Note Surgeon and before MSG. Click **Weigh my voice**, press play and sing for 8 seconds. It finds where your voice is thick and sets the knobs. Then turn **Dose** until it fits. If your voice gets too thin, turn up **Keep some weight**.
+**Ezempic:** put it on your vocal track. It works on a clean voice, and also on a voice that already has autotune, doubles or echo on it. Press play. It finds the thick part of your voice by itself. Then turn **Dose** until the voice fits in the song. 60 is a normal dose. If your voice gets too thin, turn up **Keep some weight**. If only the width is the problem, pick the preset **Just The Sides**. It makes everything late by about 46 ms at 44.1 kHz, and your DAW fixes that for you. Turn it off while you record.
 
 **Comfort Zone:** drag the two lines on the picture. Everything stays between them.
 

@@ -352,6 +352,19 @@ int main (int argc, char** argv)
         }
         return 0;
     }
+    // FxTests <folder> apply <Plugin> <preset> <in.wav> <out.wav> [id=value ...]: run a sound file through one plugin.
+    if (only == "apply" && argc > 6)
+    {
+        juce::AudioFormatManager fm; fm.registerBasicFormats(); std::unique_ptr<juce::AudioFormatReader> rd (fm.createReaderFor (juce::File::getCurrentWorkingDirectory().getChildFile (argv[5]))); if (rd == nullptr) return 1;
+        Buf in (2, (int) rd->lengthInSamples); rd->read (&in, 0, in.getNumSamples(), 0, true, true); const double rate = rd->sampleRate;
+        for (auto& e : allPlugins()) if (juce::String (e.key) == argv[3])
+        {
+            Rig r (e, false); r.proc.setCurrentProgram (std::atoi (argv[4]));
+            for (int k = 7; k < argc; ++k) { const juce::String a (argv[k]); r.set (a.upToFirstOccurrenceOf ("=", false, false).toRawUTF8(), a.fromFirstOccurrenceOf ("=", false, false).getFloatValue()); }
+            Buf pad (2, in.getNumSamples() + 16384); pad.clear(); for (int c = 0; c < 2; ++c) pad.copyFrom (c, 0, in, c, 0, in.getNumSamples()); const auto all = r.run (pad, 512, rate); Buf o (2, in.getNumSamples()); for (int c = 0; c < 2; ++c) o.copyFrom (c, 0, all, c, r.proc.getLatencySamples(), o.getNumSamples()); writeWavFile (o, rate, juce::File::getCurrentWorkingDirectory().getChildFile (argv[6]));
+        }
+        return 0;
+    }
     // FxTests <folder> stress <song>: only the busy part of the Sample Lab test, for thread checkers.
     if (only == "stress" && argc > 3) { for (auto& e : allPlugins()) if (juce::String (e.key) == "SampleLab") stress (e, juce::File::getCurrentWorkingDirectory().getChildFile (argv[3])); return failures; }
     if (only == "showcase") { showcase(); return 0; }
