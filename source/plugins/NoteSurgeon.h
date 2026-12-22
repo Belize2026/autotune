@@ -334,7 +334,7 @@ private:
     {
         auto take = std::make_shared<notes::Take>(); take->rate = rate; const auto old = sheet(); std::vector<Note> keep;
         if (old != nullptr) { keep = old->notes; if (std::abs (old->take->rate - rate) < 0.5) { for (int c = 0; c < 2; ++c) take->audio[c] = old->take->audio[c]; take->ranges = old->take->ranges; } else { const double q = old->take->rate / rate; const int n = (int) (old->take->length() / q); for (int c = 0; c < 2; ++c) { take->audio[c].resize ((size_t) n); juce::LagrangeInterpolator z; auto in = old->take->audio[c]; in.resize (in.size() + 64, 0.0f); z.process (q, in.data(), take->audio[c].data(), n); } take->ranges = old->take->ranges; } }
-        const bool lost = old == nullptr && unopened.isValid(); if (lost) keep = readNotes (unopened["notes"].toString());
+        juce::String missing; if (old == nullptr) { const juce::ScopedLock g (guard); missing = unopened["notes"].toString(); } const bool lost = missing.isNotEmpty(); if (lost) keep = readNotes (missing);
         auto within = [] (const std::vector<notes::Range>& r, double s) { for (auto& q : r) if (s >= q.from - 1.0e-6 && s < q.to) return true; return false; }; std::vector<notes::Range> newOnes;
         for (auto& p : pieces)
         {
