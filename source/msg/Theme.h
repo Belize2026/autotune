@@ -174,7 +174,10 @@ public:
     {
         const int k = juce::jlimit (46, 72, (int) (getHeight() * 0.38f));
         knob.setBounds (12, 12, k, k);
+        if (over != nullptr) over->setBounds (knob.getBounds().expanded (6));
     }
+    // Something that sits on top of the knob and moves with it.
+    void putOver (std::unique_ptr<juce::Component> c) { over = std::move (c); addAndMakeVisible (*over); resized(); }
 
     void paint (juce::Graphics& g) override
     {
@@ -221,6 +224,7 @@ private:
     float descSize = 14.5f;
     juce::Slider knob;
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> attachment;
+    std::unique_ptr<juce::Component> over;
 };
 
 // A card with a drop-down list.

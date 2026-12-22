@@ -1,6 +1,6 @@
 # MSG by autism idol
 
-MSG is a pack of 125 plugins that takes you from an empty project to a finished song. Every control has a short description under it, so you never have to guess.
+MSG is a pack of 135 plugins that takes you from an empty project to a finished song. Every control has a short description under it, so you never have to guess.
 
 They all work on Mac (AU and VST3) and Windows (VST3). They also build on Linux.
 
@@ -22,6 +22,7 @@ They all work on Mac (AU and VST3) and Windows (VST3). They also build on Linux.
 | **Robot Choir** | A choir of robots sings chords with your words. |
 | **Scream Machine** | Makes talking or light shouting sound like a scream. |
 | **Last Word** | Echoes only the last word of each line. |
+| **Ezempic** | Makes a wide, thick voice skinny. It can weigh your voice and set itself. |
 | **Say Ah** | A mouth that makes any sound say vowels. |
 | **Pitch Mirror** | Shows the note you sing and how close you are. Good for practice. |
 | **Lyric Pad** | Write lyrics inside your project. It counts syllables and finds rhymes. |
@@ -104,6 +105,27 @@ These three go on an audio track, and you sing or beatbox into them:
 | **Split Personality** | A different effect for the low, the middle and the top. |
 | **Swing Set** | Adds bounce to a loop that is already finished. |
 | **Rainy Day** | Rain, old records, wind, a crowd or a party next door behind your song. |
+
+**Modulators**
+
+A modulator moves a knob for you. The first four pull **strings**. You tie a string to a knob in another MSG plugin, and that knob moves by itself.
+
+| Plugin | What it does |
+| --- | --- |
+| **Puppet Strings** | Draw a movement. Knobs in your other plugins follow it, in time. |
+| **Copycat** | Listens to your voice or drums and moves knobs in the same way. |
+| **Chaos Goblin** | Turns knobs at random, but does the same every time you play the song. |
+| **One Finger** | One knob that moves up to four things at once. It can also climb by itself. |
+
+The next five make movement in the sound itself.
+
+| Plugin | What it does |
+| --- | --- |
+| **Group Hug** | A chorus. Up to eight copies of your sound stand close around it. |
+| **Jitters** | Shakes the volume, the note and the brightness. |
+| **Washing Machine** | Your sound goes round and round, slow or fast, like an old organ speaker. |
+| **Static Shock** | Shakes the sound so fast that it turns electric. |
+| **Lava Lamp** | Slow blobs float through your sound, so something always moves. |
 
 **Mixing and mastering**
 
@@ -549,6 +571,24 @@ Good to know:
 
 **Which compressor?** For a voice try Inside Voice or Weighted Blanket. For drums try Fidget or Parallel Play. For the whole song try Routine. For synths and drops try Everything At Once.
 
+**Strings, step by step:**
+
+1. Put Puppet Strings on any track. It holds the pink string at the start.
+2. Open another MSG plugin, for example Dream Verb. Every knob now has a little dot under it.
+3. Click the dot and pick **Pink**. The knob now follows the string.
+4. Drag the dot up or down to choose how far the string moves the knob.
+5. To stop, click the dot and pick **None**.
+
+Good to know about strings:
+
+- There are 8 colours. Each modulator needs its own colour. One string can move as many knobs as you like.
+- Your knots are saved in your project, and your saved song moves the same way you heard it.
+- Strings work in the 131 smaller plugins. They do not reach MSG, MSG Doubler, Bass Enhancer and Master Enhancer yet.
+- Strings move knobs, not lists or on and off buttons.
+- If two music programs are open at the same time, they share the same 8 strings.
+
+**Ezempic:** put it on your vocal track, after Note Surgeon and before MSG. Click **Weigh my voice**, press play and sing for 8 seconds. It finds where your voice is thick and sets the knobs. Then turn **Dose** until it fits. If your voice gets too thin, turn up **Keep some weight**.
+
 **Comfort Zone:** drag the two lines on the picture. Everything stays between them.
 
 **Masking:** automate the big knob, so the mask comes off when your song gets honest. Or turn up **Slips by itself**.
@@ -623,7 +663,7 @@ There are three test programs.
 - `HardTuneDspTests` checks the autotune engine on its own (pitch detection, snapping to the key, and pitch shifting).
 - `MSGTests` runs every preset of MSG, MSG Doubler, Master Enhancer and Bass Enhancer on a made-up voice, song and 808. It checks for clipping, broken numbers, timing, autotune accuracy, key and scale, transpose, retune speed, the EQ, tone match, every glitch type, glitch automation, chop timing, every More FX effect, the Doubler and its recording, the Auto EQ, the quick setup, every stem tool, sidechain ducking, Link (genre follow, linked Make room and Balance my stems), the ceiling, the loudness meter, every Bass Enhancer control, its note display, kick duck and pump, and saving settings. It also writes WAV files to listen to and pictures of every window and tab.
 
-- `FxTests` does the same for the other 121 plugins. For each one it checks every preset, that every control changes the sound, saving, 44.1 to 192 kHz, and that it does what it says. For Sample Lab it also checks finding the speed and key, splitting, stretching, and copying a melody.
+- `FxTests` does the same for the other 131 plugins. For each one it checks every preset, that every control changes the sound, saving, 44.1 to 192 kHz, and that it does what it says. For Sample Lab it also checks finding the speed and key, splitting, stretching, and copying a melody.
 
 ```sh
 cmake -B build -DCMAKE_BUILD_TYPE=Release -DMSG_BUILD_TESTS=ON
@@ -649,8 +689,8 @@ On Linux without a screen, run the last line with `xvfb-run -a` in front.
 | `source/msg/Theme.h` | The look: colours, knobs, cards, the top bar and the tabs. |
 | `source/vocal/` | The MSG vocal plugin: settings, presets, sound and window. |
 | `source/doubler/` | MSG Doubler: settings, presets, sound, recording and window. |
-| `source/fx/` | The shared base for the 121 smaller plugins: controls, presets, window, filters, delays and pitch tools. |
-| `source/plugins/` | The 121 smaller plugins, one file each. |
+| `source/fx/` | The shared base for the 131 smaller plugins: controls, presets, window, filters, delays and pitch tools. |
+| `source/plugins/` | The 131 smaller plugins, one file each. |
 | `source/lab/` | Sample Lab's stem splitter, melody finder, speed and key finder, and time stretch. |
 | `assets/models/` | The trained models for Sample Lab. `tools/export_models.py` made them. |
 | `assets/words/` | The word list for Lyric Pad (`tools/make_words.py` made it) and how words sound for Robot Popstar (`tools/make_sounds.py`). |
@@ -661,6 +701,6 @@ On Linux without a screen, run the last line with `xvfb-run -a` in front.
 | `source/master/Link.h` | How the Master Enhancers talk to each other. |
 | `tests/DspTests.cpp` | Autotune engine tests. |
 | `tests/MsgTests.cpp` | Full tests for MSG, MSG Doubler, Master Enhancer and Bass Enhancer. |
-| `tests/FxTests.cpp`, `FxSpecific.h`, `FxSpecific2.h` | Tests for the other 121. |
+| `tests/FxTests.cpp`, `FxSpecific.h`, `FxSpecific2.h` | Tests for the other 131. |
 | `tests/Showcase.h`, `Showcase2.h`, `Showcase4.h` | Make three short demo songs using only these plugins (`FxTests renders showcase`, `showcase2` and `showcase4`). |
 | `installer/` | The Mac and Windows installer files. |

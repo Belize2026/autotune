@@ -116,6 +116,16 @@ public:
     void surpriseMe();
     int indexOf (const juce::String& id) const;
 
+    // Strings: another MSG plugin can move a knob here. See fx/Strings.h.
+    // The slots are the controls in order, then Mix, then Output.
+    struct Tie { std::atomic<int> string { -1 }; std::atomic<float> reach { 0.5f }, shown { 0.0f }; };
+    int numSlots() const { return (int) info.params.size() + 2; }
+    int slotOf (const juce::String& id) const;
+    juce::RangedAudioParameter* parameterOf (int slot) const { return knobs[(size_t) slot]; }
+    bool canTie (int slot) const { return slot >= 0 && slot < numSlots() && knobs[(size_t) slot] != nullptr && ties != nullptr && ! isList[(size_t) slot]; }
+    void tie (int slot, int string, float reach);      // string -1 unties it. reach goes from -1 to 1.
+    Tie& tieOf (int slot) { return ties[(size_t) slot]; }
+
     const Info& info;
     std::unique_ptr<Engine> engine;
     juce::AudioProcessorValueTreeState apvts;
@@ -131,9 +141,12 @@ private:
 
     std::vector<std::atomic<float>*> raw;
     std::vector<float> smooth;
-    std::vector<bool> stepped;
+    std::vector<bool> stepped, isList;
+    std::vector<juce::RangedAudioParameter*> knobs;
+    std::unique_ptr<Tie[]> ties;
+    std::atomic<bool> anyTied { false };
     std::atomic<float>*mixParam = nullptr, *outParam = nullptr;
-    float mixNow = 1.0f, outNow = 1.0f, smoothing = 0.05f;
+    float mixNow = 1.0f, outNow = 1.0f, smoothing = 0.05f, smoothingQuick = 0.2f;
     bool primed = false;
     double freePpq = 0.0;
     std::vector<float> dry[2];

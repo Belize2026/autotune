@@ -1,5 +1,6 @@
 // Tests for every plugin built on source/fx.
 //   FxTests <output folder> [plugin key, or "list"]
+#include "fx/Strings.h"
 #include "plugins/All.h"
 #include "msg/Theme.h"
 #include <juce_audio_formats/juce_audio_formats.h>
@@ -143,7 +144,7 @@ static Buf mouth (double sec, double rate = SR)
 }
 static bool singsOnly (const juce::String& key)
 {
-    static const juce::StringArray k { "HarmonySquad", "VoiceSwap", "ScreamMachine", "LevelBuddy", "LastWord", "ClickFixer", "PitchMirror", "HumSynth", "NoteSurgeon", "HypeCrew", "VoiceCrack", "BreatheIn", "InsideVoice", "EverythingAtOnce", "Masking", "Echolalia", "Infodump", "ThreeAmThoughts" };
+    static const juce::StringArray k { "HarmonySquad", "VoiceSwap", "ScreamMachine", "LevelBuddy", "LastWord", "ClickFixer", "PitchMirror", "HumSynth", "NoteSurgeon", "HypeCrew", "VoiceCrack", "BreatheIn", "InsideVoice", "Ezempic", "Copycat", "EverythingAtOnce", "Masking", "Echolalia", "Infodump", "ThreeAmThoughts" };
     return k.contains (key);
 }
 static Buf wavOf (const juce::String& key, double sec, double rate = SR) 
@@ -294,6 +295,9 @@ static void general (const Entry& e)
     if (key == "SideBySide") for (auto* q : { "Their volume", "I hear", "They start at", "Same loudness" }) dead.removeString (q);      // need a song, tested below
     if (key == "SongMap") for (auto* q : { "Thin builds", "Rising wind", "Boom", "Fade the end" }) dead.removeString (q);      // later in the song, tested below
     if (key == "BackMeUp") dead.removeString ("Loop");
+    if (key == "PuppetStrings" || key == "Copycat" || key == "ChaosGoblin") dead.removeString ("String");      // moves other plugins, tested below
+    if (key == "Ezempic") dead.removeString ("Tuck in the sides");      // the test singer has no sides, tested below
+    if (key == "OneFinger") for (auto* q : { "First string", "Second string", "Third string", "Fourth string", "It moves" }) dead.removeString (q);
     if (key == "StimToy") for (auto* q : { "Keep my clicks", "In time" }) dead.removeString (q);      // tested below
     if (key == "SpecialInterest" || key == "LineThemUp") dead.removeString ("Play");      // tested below
     if (key == "BodyDouble") dead.clear();      // it only makes sound after Start, tested below
@@ -327,6 +331,7 @@ static void general (const Entry& e)
 
 int main (int argc, char** argv)
 {
+    strings::keepPrivate = true;      // the tests leave the real strings alone
     juce::ScopedJuceInitialiser_GUI gui;
     outDir = juce::File::getCurrentWorkingDirectory().getChildFile (argc > 1 ? argv[1] : "fx-renders");
     outDir.createDirectory();

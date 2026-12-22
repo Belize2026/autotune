@@ -1,4 +1,5 @@
 #include "fx/Fx.h"
+#include "fx/Puller.h"
 #include "msg/State.h"
 #include "msg/Theme.h"
 #include "BinaryData.h"
@@ -18,7 +19,7 @@ juce::String showValue (const Param& p, float v)
     if (! p.choices.empty()) return p.choices[(size_t) juce::jlimit (0, (int) p.choices.size() - 1, juce::roundToInt (v))];
     const juce::String unit (p.unit);
     if (unit == "dB") return (v > 0.05f ? "+" : "") + juce::String (v, 1) + " dB";
-    if (unit == "Hz") return v >= 1000.0f ? juce::String (v / 1000.0f, 1) + " kHz" : juce::String (juce::roundToInt (v)) + " Hz";
+    if (unit == "Hz") return v >= 1000.0f ? juce::String (v / 1000.0f, 1) + " kHz" : juce::String (v, v < 9.95f ? 1 : 0) + " Hz";
     if (unit == "ms") return v >= 1000.0f ? juce::String (v / 1000.0f, 1) + " s" : juce::String (juce::roundToInt (v)) + " ms";
     const juce::String sign (p.minValue < 0.0f && juce::roundToInt (v) > 0 ? "+" : "");
     return sign + juce::String (juce::roundToInt (v)) + (unit == "%" ? "%" : unit == "st" ? " st" : "");
@@ -64,7 +65,29 @@ FxProcessor::FxProcessor (const Info& i, std::unique_ptr<Engine> e)
     }
     if (info.mix > 0) mixParam = apvts.getRawParameterValue (info.mix == 2 ? info.params[0].id : kMix.id);
     outParam = apvts.getRawParameterValue (kOut.id);
+    for (auto& p : info.params) { knobs.push_back (apvts.getParameter (p.id)); isList.push_back (! p.choices.empty()); }
+    knobs.push_back (info.mix == 1 ? apvts.getParameter (kMix.id) : nullptr); knobs.push_back (apvts.getParameter (kOut.id)); isList.push_back (false); isList.push_back (false);
+    ties = std::make_unique<Tie[]> ((size_t) numSlots());
     setCurrentProgram (0);
+}
+
+int FxProcessor::slotOf (const juce::String& id) const
+{
+    if (id == kMix.id) return (int) info.params.size();
+    if (id == kOut.id) return (int) info.params.size() + 1;
+    return indexOf (id);
+}
+
+void FxProcessor::tie (int slot, int string, float reach)
+{
+    if (! canTie (slot)) return;
+    if (string >= 0) strings::board();       // open it here, not on the sound thread
+    auto& t = ties[(size_t) slot];
+    t.reach = std::isfinite (reach) ? juce::jlimit (-1.0f, 1.0f, reach) : 0.5f;
+    t.string = juce::jlimit (-1, strings::kStrings - 1, string);
+    bool any = false;
+    for (int k = 0; k < numSlots(); ++k) any = any || ties[(size_t) k].string.load() >= 0;
+    anyTied = any;
 }
 
 int FxProcessor::indexOf (const juce::String& id) const
@@ -109,7 +132,7 @@ void FxProcessor::surpriseMe()
     for (size_t i = 0; i < info.params.size(); ++i)
     {
         auto* p = apvts.getParameter (info.params[i].id);
-        if (i == 0) continue;
+        if (i == 0 || engine->belongsToSong (info.params[i].id)) continue;
         if (stepped[i]) { if (rng.nextFloat() < 0.35f) p->setValueNotifyingHost (p->convertTo0to1 (p->convertFrom0to1 (rng.nextFloat()))); }
         else p->setValueNotifyingHost (juce::jlimit (0.0f, 1.0f, p->getValue() + (rng.nextFloat() - 0.5f) * 0.7f));
     }
@@ -124,6 +147,11 @@ void FxProcessor::getStateInformation (juce::MemoryBlock& dest)
     engine->save (extra);
     state.removeChild (state.getChildWithName ("Extra"), nullptr);
     state.appendChild (extra, nullptr);
+    juce::ValueTree tied ("Strings");
+    for (int k = 0; k < numSlots(); ++k)
+        if (const int s = ties[(size_t) k].string.load(); s >= 0) tied.appendChild ({ "Tie", { { "knob", knobs[(size_t) k]->getParameterID() }, { "string", s }, { "reach", ties[(size_t) k].reach.load() } } }, nullptr);
+    state.removeChild (state.getChildWithName ("Strings"), nullptr);
+    if (tied.getNumChildren() > 0) state.appendChild (tied, nullptr);
     if (auto xml = state.createXml()) copyXmlToBinary (*xml, dest);
 }
 
@@ -136,6 +164,10 @@ void FxProcessor::setStateInformation (const void* data, int size)
             currentProgram = juce::jlimit (0, (int) info.presets.size() - 1, (int) state.getProperty ("program", 0));
             const auto extra = state.getChildWithName ("Extra").createCopy();
             state.removeChild (state.getChildWithName ("Extra"), nullptr);
+            const auto tied = state.getChildWithName ("Strings").createCopy();
+            state.removeChild (state.getChildWithName ("Strings"), nullptr);
+            for (int k = 0; k < numSlots(); ++k) tie (k, -1, 0.5f);
+            for (const auto& c : tied) tie (slotOf (c["knob"].toString()), (int) c["string"], (float) c["reach"]);
             apvts.replaceState (state);
             msg::snapParametersToState (apvts);
             if (extra.isValid()) engine->load (extra);
@@ -151,6 +183,7 @@ void FxProcessor::prepareToPlay (double sampleRate, int)
     for (auto& d : dry) d.assign ((size_t) (lat + Engine::kChunk + 1), 0.0f);
     dryPos = 0;
     smoothing = 1.0f - std::exp (-(float) Engine::kChunk / (float) (sampleRate * 0.015));
+    smoothingQuick = 1.0f - std::exp (-(float) Engine::kChunk / (float) (sampleRate * 0.004));
     primed = false;
     freePpq = 0.0;
     setLatencySamples (lat);
@@ -184,6 +217,9 @@ void FxProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuff
     if (! t.playing) t.ppq = freePpq;
     freePpq = t.ppq + t.beatsPerSample * n;
 
+    const bool pulled = anyTied.load (std::memory_order_relaxed);
+    const auto clock = pulled ? strings::clockNow() : 0u;
+
     auto notes = midi.cbegin();
     float* L = buffer.getWritePointer (0);
     float* R = buffer.getWritePointer (1);
@@ -203,14 +239,28 @@ void FxProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuff
                 else if (msg.isAllNotesOff() || msg.isAllSoundOff()) engine->allNotesOff();
             }
 
-        const float s = primed ? smoothing : 1.0f;
+        // Where each string is now, worked out only when somebody asks.
+        std::array<float, strings::kStrings> at; at.fill (-1.0f);
+        auto moved = [&] (size_t slot, float value)
+        {
+            if (! pulled) return value;
+            auto& k = ties[slot]; const int string = k.string.load (std::memory_order_relaxed);
+            if (string < 0 || knobs[slot] == nullptr) return value;
+            auto& y = at[(size_t) string]; auto& cord = strings::board()[string];
+            if (y < 0.0f) y = strings::pulled (cord, clock) ? strings::valueAt (cord, t.ppq + t.beatsPerSample * len, t.playing) : 0.0f;
+            const float x = juce::jlimit (0.0f, 1.0f, knobs[slot]->convertTo0to1 (value) + y * k.reach.load (std::memory_order_relaxed));
+            k.shown.store (x, std::memory_order_relaxed);
+            const float v = knobs[slot]->convertFrom0to1 (x);
+            return slot < stepped.size() && stepped[slot] ? std::round (v) : v;
+        };
+        const float s = primed ? smoothing : 1.0f, quick = primed ? smoothingQuick : 1.0f;
         for (size_t i = 0; i < raw.size(); ++i)
         {
-            const float target = raw[i]->load (std::memory_order_relaxed);
-            smooth[i] = stepped[i] ? target : std::abs (target - smooth[i]) < 1.0e-4f ? target : smooth[i] + (target - smooth[i]) * s;
+            const float target = moved (i, raw[i]->load (std::memory_order_relaxed)), speed = pulled && ties[i].string.load (std::memory_order_relaxed) >= 0 ? quick : s;
+            smooth[i] = stepped[i] ? target : std::abs (target - smooth[i]) < 1.0e-4f ? target : smooth[i] + (target - smooth[i]) * speed;
         }
         const float mixFrom = mixNow, outFrom = outNow;
-        const float mixTo = mixParam != nullptr ? mixParam->load() / 100.0f : 1.0f, outTo = dbToGain (outParam->load());
+        const float mixTo = mixParam != nullptr ? moved (info.mix == 2 ? 0 : raw.size(), mixParam->load()) / 100.0f : 1.0f, outTo = dbToGain (moved (raw.size() + 1, outParam->load()));
         mixNow = primed ? mixNow + (mixTo - mixNow) * s : mixTo;
         outNow = primed ? outNow + (outTo - outNow) * s : outTo;
         const float mix0 = primed ? mixFrom : mixNow, out0 = primed ? outFrom : outNow;
@@ -257,6 +307,57 @@ void FxProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuff
 //==============================================================================
 namespace
 {
+// The little dot under a knob. Click it to tie the knob to a string, drag it to say how far the string moves it.
+class StringDot : public juce::Component, public juce::SettableTooltipClient
+{
+public:
+    StringDot (FxProcessor& p, int s) : proc (p), slot (s) { setTooltip ("Click to let a string move this knob. Strings come from Puppet Strings, Copycat, Chaos Goblin and One Finger."); setMouseCursor (juce::MouseCursor::PointingHandCursor); }
+    bool hitTest (int x, int y) override { return centre().getDistanceFrom ({ (float) x, (float) y }) < size() + 4.0f; }
+    void update (bool anyPulled)
+    {
+        const int s = proc.tieOf (slot).string.load(); const float x = proc.tieOf (slot).shown.load(), reach = proc.tieOf (slot).reach.load(), base = proc.parameterOf (slot)->getValue(); const bool show = anyPulled || s >= 0;
+        if (s == string && show == visible && std::abs (reach - lastReach) < 0.001f && std::abs (base - lastBase) < 0.001f && (s < 0 || calm::on() || std::abs (x - lastX) < 0.002f)) return;
+        string = s; visible = show; lastX = x; lastReach = reach; lastBase = base; repaint();
+    }
+    void paint (juce::Graphics& g) override
+    {
+        const auto r = getLocalBounds().toFloat(); const float a0 = 1.2f * juce::MathConstants<float>::pi, a1 = 2.8f * juce::MathConstants<float>::pi, radius = r.getWidth() * 0.5f - 2.5f; const auto c = centre(); const float d = size();
+        if (string >= 0)
+        {
+            const float to = juce::jlimit (0.0f, 1.0f, lastBase + lastReach), f = a0 + (a1 - a0) * std::min (lastBase, to), e = a0 + (a1 - a0) * std::max (lastBase, to); juce::Path p; p.addCentredArc (r.getCentreX(), r.getCentreY(), radius, radius, 0, f, e, true);
+            g.setColour (stringColour (string)); g.strokePath (p, juce::PathStrokeType (4.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+            if (! calm::on()) { const float w = a0 + (a1 - a0) * juce::jlimit (0.0f, 1.0f, lastX); const juce::Point<float> q (r.getCentreX() + radius * std::sin (w), r.getCentreY() - radius * std::cos (w)); const auto b = juce::Rectangle<float> (9, 9).withCentre (q).constrainedWithin (r); g.setColour (colours::ink); g.fillEllipse (b); }
+        }
+        if (string < 0 && ! visible && ! isMouseOver()) return;
+        const auto b = juce::Rectangle<float> (d * 2, d * 2).withCentre (c).reduced (1.5f); g.setColour (string >= 0 ? stringColour (string) : colours::paper); g.fillEllipse (b); g.setColour (colours::ink); g.drawEllipse (b, 2.0f);
+    }
+    void mouseEnter (const juce::MouseEvent&) override { repaint(); }
+    void mouseExit (const juce::MouseEvent&) override { repaint(); }
+    void mouseDown (const juce::MouseEvent&) override { from = proc.tieOf (slot).reach.load(); dragged = false; }
+    void mouseDrag (const juce::MouseEvent& e) override { if (string < 0 || ! e.mouseWasDraggedSinceMouseDown()) return; dragged = true; proc.tie (slot, string, from - (float) e.getDistanceFromDragStartY() / 120.0f); update (true); }
+    void mouseUp (const juce::MouseEvent&) override { if (! dragged) showMenu(); }
+private:
+    float size() const { return getWidth() > 120 ? 10.0f : 7.0f; }
+    juce::Point<float> centre() const { return { (float) getWidth() * 0.5f, (float) getHeight() - size() - (getWidth() > 120 ? 8.0f : 1.0f) }; }
+    void showMenu()
+    {
+        juce::PopupMenu m; auto& b = strings::board(); const auto now = strings::clockNow(); m.addSectionHeader ("Which string moves this knob?"); m.addItem (1, "None", true, string < 0);
+        for (int k = 0; k < strings::kStrings; ++k) { const bool on = strings::pulled (b[k], now); juce::PopupMenu::Item i (juce::String (strings::nameOf (k)) + (on ? juce::String (" (") + strings::pullerOf (b[k].who.load()) + ")" : juce::String())); i.setID (10 + k); i.setTicked (k == string); i.setColour (on ? stringColour (k).darker (0.35f) : colours::mute); m.addItem (i); }
+        if (string >= 0) { m.addSectionHeader ("How far? You can also drag the dot."); static const char* n[] = { "Up a little", "Up half way", "Up all the way", "Down a little", "Down half way", "Down all the way" }; for (int k = 0; k < 6; ++k) m.addItem (30 + k, n[k], true, std::abs (proc.tieOf (slot).reach.load() - reachOf (k)) < 0.02f); }
+        juce::Component::SafePointer<StringDot> me (this);
+        m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this), [me] (int id) { if (me != nullptr) me->picked (id); });
+    }
+    static float reachOf (int k) { static const float r[] = { 0.2f, 0.5f, 1.0f, -0.2f, -0.5f, -1.0f }; return r[k]; }
+    void picked (int id)
+    {
+        if (id == 1) proc.tie (slot, -1, 0.5f);
+        else if (id >= 30) proc.tie (slot, string, reachOf (id - 30));
+        else if (id >= 10) proc.tie (slot, id - 10, string >= 0 ? proc.tieOf (slot).reach.load() : proc.parameterOf (slot)->getValue() > 0.5f ? -0.5f : 0.5f);
+        if (id > 0) { proc.updateHostDisplay (juce::AudioProcessor::ChangeDetails().withNonParameterStateChanged (true)); update (true); }
+    }
+    FxProcessor& proc; const int slot; int string = -1; bool visible = false, dragged = false; float lastX = 0, lastReach = 0, lastBase = 0, from = 0;
+};
+
 class FxContent : public juce::Component, private juce::Timer
 {
 public:
@@ -280,6 +381,7 @@ public:
         addAndMakeVisible (bigKnob);
         bigAttachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (proc.apvts, big.id, bigKnob);
         bigKnob.setDoubleClickReturnValue (true, big.defaultValue);
+        if (proc.canTie (0)) { bigDot = std::make_unique<StringDot> (proc, 0); addAndMakeVisible (*bigDot); dots.push_back (bigDot.get()); }
 
         surprise.onClick = [this] { proc.surpriseMe(); shownProgram = -1; };
         surprise.setTooltip ("Changes the knobs at random. Click until you like it.");
@@ -313,7 +415,7 @@ public:
     void resized() override
     {
         top.setBounds (0, 0, baseW, 76);
-        bigKnob.setBounds (330 / 2 - 90, 90, 180, 180);
+        bigKnob.setBounds (330 / 2 - 90, 90, 180, 180); if (bigDot != nullptr) bigDot->setBounds (bigKnob.getBounds().expanded (7));
         surprise.setBounds (16, baseH - 56, 296, 42); more.setBounds (surprise.getBounds());
         const bool fewer = calm::on() && ! showAll;
         auto right = juce::Rectangle<int> (350, 92, baseW - 350 - 14, baseH - 92 - 12);
@@ -396,7 +498,12 @@ private:
         std::unique_ptr<juce::Component> c;
         if (isSwitch (p)) c = std::make_unique<ToggleCell> (proc.apvts, p.id, p.name, p.description, "On", "Off");
         else if (! p.choices.empty()) c = std::make_unique<ChoiceCell> (proc.apvts, p.id, p.name, p.description);
-        else c = std::make_unique<KnobCell> (proc.apvts, p.id, p.name, p.description, p.defaultValue);
+        else
+        {
+            auto k = std::make_unique<KnobCell> (proc.apvts, p.id, p.name, p.description, p.defaultValue);
+            if (const int slot = proc.slotOf (p.id); proc.canTie (slot)) { auto d = std::make_unique<StringDot> (proc, slot); dots.push_back (d.get()); k->putOver (std::move (d)); }
+            c = std::move (k);
+        }
         pages[tab]->addAndMakeVisible (*c);
         cells.push_back ({ tab, std::move (c) });
     }
@@ -442,6 +549,8 @@ private:
         float peak = 0.0f; const int end = proc.scopePos.load (std::memory_order_relaxed);
         for (int i = 1; i <= 40; ++i) peak = std::max (peak, std::abs (proc.scope[(size_t) ((end - i + FxProcessor::kScope) % FxProcessor::kScope)].load (std::memory_order_relaxed)));
         slow += (peak - slow) * 0.06f;
+        bool any = false; const auto now = strings::clockNow(); for (int k = 0; k < strings::kStrings; ++k) any = any || strings::pulled (strings::board()[k], now);
+        for (auto* d : dots) d->update (any);
         repaint (pictureArea().toNearestInt());
     }
 
@@ -457,6 +566,8 @@ private:
     float slow = 0.0f;
     juce::OwnedArray<juce::Component> pages;
     std::vector<Cell> cells;
+    std::vector<StringDot*> dots;
+    std::unique_ptr<StringDot> bigDot;
     std::unique_ptr<juce::Component> extra;
     int shownProgram = -1;
     juce::TooltipWindow tooltips { this, 600 };

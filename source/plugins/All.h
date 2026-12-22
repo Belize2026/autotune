@@ -121,6 +121,16 @@
 #include "plugins/LineThemUp.h"
 #include "plugins/Synesthesia.h"
 #include "plugins/BodyDouble.h"
+#include "plugins/Ezempic.h"
+#include "plugins/PuppetStrings.h"
+#include "plugins/Copycat.h"
+#include "plugins/ChaosGoblin.h"
+#include "plugins/OneFinger.h"
+#include "plugins/GroupHug.h"
+#include "plugins/Jitters.h"
+#include "plugins/WashingMachine.h"
+#include "plugins/StaticShock.h"
+#include "plugins/LavaLamp.h"
 
 namespace msg::fx
 {
@@ -233,6 +243,16 @@ inline std::vector<Entry> allPlugins()
         entry<LineThemUp> ("LineThemUp"),
         entry<Synesthesia> ("Synesthesia"),
         entry<BodyDouble> ("BodyDouble"),
+        entry<Ezempic> ("Ezempic"),
+        entry<PuppetStrings> ("PuppetStrings"),
+        entry<Copycat> ("Copycat"),
+        entry<ChaosGoblin> ("ChaosGoblin"),
+        entry<OneFinger> ("OneFinger"),
+        entry<GroupHug> ("GroupHug"),
+        entry<Jitters> ("Jitters"),
+        entry<WashingMachine> ("WashingMachine"),
+        entry<StaticShock> ("StaticShock"),
+        entry<LavaLamp> ("LavaLamp"),
     };
 }
 } // namespace msg::fx
