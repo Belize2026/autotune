@@ -2,6 +2,7 @@
 // and writes WAV files and pictures of every window so a person can listen and look.
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <juce_audio_utils/juce_audio_utils.h>
+#include "Window.h"
 #include "vocal/VocalProcessor.h"
 #include "vocal/VocalEditor.h"
 #include "bass/BassProcessor.h"
@@ -249,7 +250,7 @@ static msg::Tabs* findTabs (juce::Component& c)
 
 static void snapshot (juce::AudioProcessor& p, const juce::File& f, int tab)
 {
-    std::unique_ptr<juce::AudioProcessorEditor> ed (p.createEditorAndMakeActive());
+    auto ed = openWindow (p);
     ed->setSize (1100, 740);
     if (tab > 0)
         if (auto* t = findTabs (*ed)) t->select (tab);

@@ -185,7 +185,7 @@ static void specific (const Entry& e)
         r.run (bassy); juce::String all; for (auto& t : mb.tips (-8.0f, 1)) { all << t.text << " | "; } std::cout << "        " << all << std::endl;
         check (all.contains ("Too much bass"), "too much bass is noticed"); check (all.contains ("clipping"), "clipping is noticed");
         r.run (song (6.0));
-        { std::unique_ptr<juce::AudioProcessorEditor> ed (r.proc.createEditorAndMakeActive()); check (ed != nullptr, "the window opens"); } snapshots (r);
+        { auto ed = openWindow (r.proc); check (ed != nullptr, "the window opens"); } snapshots (r);
     }
     if (k == "IdolSynth")
     {
@@ -327,7 +327,7 @@ static void specific (const Entry& e)
         sl.loadFile (outDir.getChildFile ("not there.wav")); sl.waitUntilReady(); check (sl.message().contains ("can not find"), "a missing file is explained");
         stress (e, file);
         { SampleLab quickClose; quickClose.loadFile (file); } check (true, "closing it while it works is safe");
-        Rig empty (e, false); empty.proc.setCurrentProgram (0); check (rms (empty.run (Buf (2, 48000))) < -100.0, "silent with no song"); auto ed = std::unique_ptr<juce::AudioProcessorEditor> (empty.proc.createEditorAndMakeActive()); ed->setSize (1100, 740); { auto f = outDir.getChildFile ("window Sample Lab empty.png"); f.deleteFile(); juce::FileOutputStream os (f); juce::PNGImageFormat().writeImageToStream (ed->createComponentSnapshot (ed->getLocalBounds()), os); }
+        Rig empty (e, false); empty.proc.setCurrentProgram (0); check (rms (empty.run (Buf (2, 48000))) < -100.0, "silent with no song"); auto ed = openWindow (empty.proc); ed->setSize (1100, 740); { auto f = outDir.getChildFile ("window Sample Lab empty.png"); f.deleteFile(); juce::FileOutputStream os (f); juce::PNGImageFormat().writeImageToStream (ed->createComponentSnapshot (ed->getLocalBounds()), os); }
     }
     if (k == "PixelCrush")
     {
@@ -662,8 +662,8 @@ static void specific (const Entry& e)
             pad.pickTool (NoteSurgeon::Panel::Move); { const auto a0 = pad.noteBox (9).getUnion (pad.noteBox (11)).expanded (3.0f); drag (a0.getTopLeft(), a0.getBottomRight() - a0.getTopLeft()); drag (spot (10, 0.5f), { 0, -row * 12 }); check (n (9).pitch > 60 && n (10).pitch > 60 && n (11).pitch > 60 && ! n (8).changed() && ! n (12).changed(), "a box picks a few notes and they move together"); }
             pad.mouseDoubleClick (event (spot (10, 0.5f), {}, false, 0, 2)); check (! n (10).changed() && n (9).changed(), "a double click puts a note back"); drag (spot (12, 0.5f), { 0, -row * 2.4f }, juce::ModifierKeys::altModifier); check (std::abs (n (12).pitch - std::round (n (12).pitch)) > 0.05f, "Alt moves freely"); z.edit ([] (std::vector<notes::Note>& x) { x[13].stutter = 4; x[14].mute = true; });
             const auto o = q.run (in); check (finite (o) && o.getMagnitude (0, o.getNumSamples()) < 1.5f, "all of that together still sounds safe"); writeWav (o, "NoteSurgeon edited");
-            std::unique_ptr<juce::AudioProcessorEditor> ed (q.proc.createEditorAndMakeActive()); ed->setSize (1400, 740); const auto image = ed->createComponentSnapshot (ed->getLocalBounds()); auto f = outDir.getChildFile ("window Note Surgeon 3.png"); f.deleteFile(); juce::FileOutputStream st (f); juce::PNGImageFormat().writeImageToStream (image, st);
-            Rig empty (e, false); std::unique_ptr<juce::AudioProcessorEditor> ed2 (empty.proc.createEditorAndMakeActive()); ed2->setSize (1400, 740); const auto image2 = ed2->createComponentSnapshot (ed2->getLocalBounds()); auto f2 = outDir.getChildFile ("window Note Surgeon 4.png"); f2.deleteFile(); juce::FileOutputStream st2 (f2); juce::PNGImageFormat().writeImageToStream (image2, st2);
+            auto ed = openWindow (q.proc); ed->setSize (1400, 740); const auto image = ed->createComponentSnapshot (ed->getLocalBounds()); auto f = outDir.getChildFile ("window Note Surgeon 3.png"); f.deleteFile(); juce::FileOutputStream st (f); juce::PNGImageFormat().writeImageToStream (image, st);
+            Rig empty (e, false); auto ed2 = openWindow (empty.proc); ed2->setSize (1400, 740); const auto image2 = ed2->createComponentSnapshot (ed2->getLocalBounds()); auto f2 = outDir.getChildFile ("window Note Surgeon 4.png"); f2.deleteFile(); juce::FileOutputStream st2 (f2); juce::PNGImageFormat().writeImageToStream (image2, st2);
         }
         {   // An "oo": the second overtone is much louder than the note itself. This fools simple tuners.
             Buf oo (2, (int) SR); for (int i = 0; i < oo.getNumSamples(); ++i) for (int ch = 0; ch < 2; ++ch) { const double w = 6.283185307 * 293.66 * i / SR; oo.setSample (ch, i, 0.2f * (float) (0.13 * std::sin (w) + std::sin (2 * w) + 0.07 * std::sin (4 * w) + 0.035 * std::sin (5 * w))); }

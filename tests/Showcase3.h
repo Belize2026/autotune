@@ -12,7 +12,7 @@ static void showcase3()
     for (auto& e : allPlugins()) if (juce::String (e.key) == "NoteSurgeon")
     {
         auto rig = [&] (const Buf& voice3, int preset, std::initializer_list<std::pair<const char*, float>> set, const std::function<void (NoteSurgeon&, FxProcessor&)>& edit) { Rig r (e, false); r.head.bpm = bpm; r.proc.setCurrentProgram (preset); for (auto& [id, v] : set) r.set (id, v); auto& s = dynamic_cast<NoteSurgeon&> (*r.proc.engine); s.songBpm = bpm; s.learnBuffer (voice3, SR); if (edit) edit (s, r.proc); auto out = r.run (voice3);
-            std::unique_ptr<juce::AudioProcessorEditor> ed (r.proc.createEditorAndMakeActive()); ed->setSize (1400, 740); auto f = outDir.getChildFile ("three window.png"); f.deleteFile(); juce::FileOutputStream st (f); juce::PNGImageFormat().writeImageToStream (ed->createComponentSnapshot (ed->getLocalBounds(), true, 2.0f), st);      // the last one stays
+            auto ed = openWindow (r.proc); ed->setSize (1400, 740); auto f = outDir.getChildFile ("three window.png"); f.deleteFile(); juce::FileOutputStream st (f); juce::PNGImageFormat().writeImageToStream (ed->createComponentSnapshot (ed->getLocalBounds(), true, 2.0f), st);      // the last one stays
             return out; };
         auto save = [&] (const Buf& v, const juce::String& name) { Buf out = add (v, band); const int fade = (int) (0.05 * SR); out.setSize (2, len, true); out.applyGainRamp (len - fade, fade, 1.0f, 0.0f); out.applyGain (0.9f / std::max (0.9f, out.getMagnitude (0, len))); writeWav (out, "three " + name); };
         juce::Random g (5);
