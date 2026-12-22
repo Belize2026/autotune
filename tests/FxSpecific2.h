@@ -16,10 +16,11 @@ static void specific2 (const Entry& e)
     auto dropped = [&] (Crate& c, const juce::File& f) { const auto before = c.folder().findChildFiles (juce::File::findFiles, false, "*.flac"); const bool ok = c.loadFile (f); for (auto& q : c.folder().findChildFiles (juce::File::findFiles, false, "*.flac")) if (! before.contains (q)) mine.add (q); return ok; };
     auto quietBut = [&] (std::initializer_list<const char*> off) { for (auto* q : off) r.set (q, 0); };
     auto still = [] (double sec) { Buf b (2, (int) (sec * SR)); b.clear(); return b; };
+    auto part = [] (const Buf& b, double from, double sec) { Buf o (2, (int) (sec * SR)); for (int c = 0; c < 2; ++c) o.copyFrom (c, 0, b, c, (int) (from * SR), o.getNumSamples()); return o; };
     // A note that is quiet for two seconds, then loud for two. gap() says how far apart they are after the plugin.
     auto steps = [] (double hz = 330) { auto b = sine (4, hz, 0.5f); for (int c = 0; c < 2; ++c) b.applyGain (c, 0, (int) (2 * SR), 0.1f); return b; };
     auto gap = [&] (double hz = 330) { const auto o = r.run (steps (hz)); return rms (o, 3.3, 3.9) - rms (o, 1.3, 1.9); };
-    juce::ignoreUnused (steps, gap, still, play, cents, hzOf, same, noteFile, dropped, quietBut);
+    juce::ignoreUnused (steps, gap, part, still, play, cents, hzOf, same, noteFile, dropped, quietBut);
 
     if (k == "RobotPopstar")
     {
@@ -262,6 +263,77 @@ static void specific2 (const Entry& e)
     {
         auto& b = dynamic_cast<SocialBattery&> (*r.proc.engine); const auto in = sine (8, 3000, 0.4f); r.set ("wobble", 0); r.set ("dull", 0); r.set ("runs", 70); auto o = r.run (in); check (rms (o, 7, 7.9) < rms (o, 0.1, 0.4) - 8 && b.left() < 0.2f, "loud sounds use up the battery (" + juce::String (rms (o, 7, 7.9) - rms (o, 0.1, 0.4), 1) + " dB)"); auto rest = in; for (int c = 0; c < 2; ++c) rest.applyGain (c, (int) (4 * SR), (int) (3 * SR), 0.0f); r.set ("charge", 90); o = r.run (rest); check (rms (o, 7.02, 7.3) > rms (o, 3.7, 3.95) + 6, "a rest charges it");
         r.set ("charge", 0); r.set ("every", 2); o = r.run (in); check (rms (o, 4.1, 4.3) > rms (o, 3.7, 3.95) + 5, "it is full again every 2 bars"); r.set ("every", 0); r.set ("empty", 1); r.set ("amount", 100); r.set ("runs", 90); check (rms (r.run (in), 5, 7) < -50, "it shuts down when it is empty");
+    }
+    if (k == "Masking")
+    {
+        for (auto* q : { "slips", "both", "wild" }) r.set (q, 0);
+        r.set ("polish", 90); r.set ("mask", 0); const double tidy = gap(); r.set ("mask", 100); const double raw = gap(); check (tidy < raw - 4 && raw > 18, "the mask makes everything even, and off is free (" + juce::String (tidy, 1) + " and " + juce::String (raw, 1) + " dB apart)");
+        const auto in = sine (4, 300, 0.3f); r.set ("wild", 100); r.set ("under", 3); const auto low = r.run (in); r.set ("under", 2); const auto high = r.run (in); check (tone (low, 150, 1, 3.5) > tone (low, 600, 1, 3.5) && tone (high, 600, 1, 3.5) > tone (high, 150, 1, 3.5) + 20, "Monster is an octave down and Sparkly an octave up"); r.set ("mask", 0); r.set ("slips", 80); r.set ("under", 3); r.set ("length", 2); const auto o = r.run (in); double a = 200, b = -200; for (double q = 0.25; q < 3.6; q += 0.5) { const double x = tone (o, 150, q, q + 0.2); a = std::min (a, x); b = std::max (b, x); } check (b > a + 15, "it slips by itself, in time");
+    }
+    if (k == "Echolalia")
+    {
+        // One word on a G, then silence.
+        auto in = still (5); for (int i = 0; i < (int) (0.45 * SR); ++i) { double x = 0; for (int h = 1; h < 8; ++h) x += std::sin (6.283185307 * 196.0 * h * i / SR) / h; for (int c = 0; c < 2; ++c) in.setSample (c, 9600 + i, (float) (0.25 * x * std::min (1.0, std::min (i, (int) (0.45 * SR) - i) / 500.0))); } r.set ("amount", 100); r.set ("room", 0); r.set ("fade", 0); r.set ("back", 0); r.set ("tune", 0);
+        auto o = r.run (in); check (rms (o, 1.0, 4.5) > -40 && std::abs (cents (o, 196, 1, 4.5)) < 12, "it says the word again on the same note (" + juce::String (rms (o, 1.0, 4.5), 1) + " dB)"); check (diffDb (part (in, 0, 0.6), part (o, 0, 0.6)) < -100, "it waits until you stop"); r.set ("fade", 80); check (rms (r.run (in), 3.5, 4.5) < -60, "Slowly forgets makes it stop");
+        r.set ("fade", 0); r.set ("tune", 2); r.set ("key", 0); r.set ("scale", 0); o = r.run (in); double in_ = -200, out_ = -200; for (double n : { 55, 57, 59, 60, 62, 64, 65, 67 }) in_ = std::max (in_, tone (o, hzOf ((int) n), 1, 4.5)); for (double n : { 56, 58, 61, 63, 66 }) out_ = std::max (out_, tone (o, hzOf ((int) n), 1, 4.5)); check (in_ > out_ + 6, "the climb stays in the key (" + juce::String (in_ - out_, 1) + " dB)");
+    }
+    if (k == "Infodump")
+    {
+        for (auto* q : { "skip", "layers", "pitch" }) r.set (q, 0);
+        // A pip on each beat. At twice the speed there are two pips for each beat.
+        auto in = still (6); for (int b = 0; b < 12; ++b) for (int i = 0; i < 3600; ++i) for (int c = 0; c < 2; ++c) in.setSample (c, b * 24000 + 200 + i, 0.4f * (float) (std::sin (0.0654498 * i) * std::exp (-i / 900.0))); r.set ("length", 2); r.set ("when", 0); r.set ("speed", 33.3333f); auto count = [&] (const Buf& o, double from, double to) { int n = 0; bool up = false; for (double q = from; q < to; q += 0.01) { const double x = rms (o, q, q + 0.01); if (! up && x > -28) { ++n; up = true; } else if (up && x < -42) up = false; } return n; };
+        const auto o = r.run (in); check (count (o, 2.98, 4.97) >= 7 && count (o, 2.98, 4.97) <= 10 && count (in, 2.98, 4.97) == 4, "it talks twice as fast (" + juce::String (count (o, 2.98, 4.97)) + " instead of 4)"); check (tone (o, 500, 3, 5) > tone (o, 1000, 3, 5) + 15, "the note stays the same"); r.set ("pitch", 100); const auto h = r.run (in); check (tone (h, 500, 3, 5) < tone (o, 500, 3, 5) - 6, "Voice goes up lifts it"); r.set ("pitch", 0); r.set ("when", 1); const auto e_ = r.run (in); check (diffDb (part (in, 2.02, 0.95), part (e_, 2.02, 0.95)) < -60, "in between you hear your own sound");
+    }
+    if (k == "Hyperfocus")
+    {
+        auto two = sine (4, 300, 0.2f); const auto top = sine (4, 4000, 0.1f); for (int c = 0; c < 2; ++c) two.addFrom (c, 0, top, c, 0, two.getNumSamples()); r.set ("focus", 100); r.set ("rest", 100); r.set ("far", 0); r.set ("glow", 0); r.set ("width", 30); r.set ("place", 4000); auto apart = [&] { const auto o = r.run (two); return tone (o, 4000, 2, 3.8) - tone (o, 300, 2, 3.8); }; const double a = apart(); r.set ("place", 300); const double b = apart(); check (a > 25 && b < -30, "only the thing in the light is left (" + juce::String (a, 1) + " and " + juce::String (b, 1) + " dB)"); r.set ("place", 9000); r.set ("lock", 1); check (apart() < -25, "it finds the loudest by itself"); r.set ("focus", 0); check (diffDb (two, r.run (two)) < -100, "at zero nothing changes");
+        r.set ("lock", 0); std::unique_ptr<juce::AudioProcessorEditor> ed (r.proc.createEditor()); check (dynamic_cast<Hyperfocus&> (*r.proc.engine).createExtra (r.proc) != nullptr, "it has a light to drag");
+    }
+    if (k == "TooManyTabs")
+    {
+        auto& t = dynamic_cast<TooManyTabs&> (*r.proc.engine); auto in = song (6); in.applyGain (0.5f); r.set ("order", 2); r.set ("lost", 0); r.set ("ping", 0); r.set ("speed", 1); r.set ("strong", 90); const auto o = r.run (in); int clean = 0, other = 0; for (int b = 0; b < 12; ++b) { const bool same_ = diffDb (part (in, b * 0.5 + 0.08, 0.38), part (o, b * 0.5 + 0.08, 0.38)) < -60; if (b & 1) other += ! same_; else clean += same_; } check (clean == 6 && other >= 5, "every second beat is your clean song, the others are not (" + juce::String (clean) + " and " + juce::String (other) + ")");
+        t.kinds[3] = AnyEffect::space; Rig z (e); check (same (*r.proc.engine, *z.proc.engine) && dynamic_cast<TooManyTabs&> (*z.proc.engine).kinds[3] == AnyEffect::space, "it remembers what is in each tab"); r.set ("open", 1); check (diffDb (in, r.run (in)) < -60, "with one tab open it is only your song"); r.set ("open", 4); r.set ("ping", 100); check (rms (r.run (still (4)), 0.4, 4) > -50, "pings can be heard");
+    }
+    if (k == "TimeBlindness")
+    {
+        using T = TimeBlindness; bool ok = true; for (int kind = 0; kind < 4; ++kind) for (float a : { 0.0f, 0.5f, 1.0f }) for (int bar = 0; bar < 5; ++bar) { double before = 0; for (int q = 0; q <= 1000; ++q) { const double x = std::min (0.999999, q / 1000.0), lag = T::behind (x, a, kind, (juce::uint32) bar); ok = ok && lag > -1e-9 && x - lag >= before - 1e-9; before = x - lag; } ok = ok && T::behind (0.0, a, kind, (juce::uint32) bar) < 1e-6 && T::behind (0.999999, a, kind, (juce::uint32) bar) < 1e-4; } check (ok, "it is always on time when it lands, and time never goes back");
+        auto in = song (6); in.applyGain (0.5f); r.set ("amount", 0); check (diffDb (in, r.run (in)) < -100, "at zero nothing changes"); const auto n = sine (6, 440, 0.3f); r.set ("amount", 80); r.set ("note", 0); r.set ("length", 2); const auto a = r.run (n); r.set ("note", 1); const auto b = r.run (n); check (tone (a, 440, 0.5, 5.5) > tone (b, 440, 0.5, 5.5) + 3 && std::abs (cents (a, 440, 0.5, 5.5)) < 6, "notes stay in tune, or bend like a tape");
+        auto click = still (6); for (int c = 0; c < 2; ++c) for (int i = 0; i < 300; ++i) click.setSample (c, 96000 * 2 - 24000 + i, 0.5f * (float) std::sin (0.3 * i)); r.set ("note", 1); const auto o = r.run (click); int at = 0; float big = 0; for (int i = 0; i < o.getNumSamples(); ++i) if (std::abs (o.getSample (0, i)) > big) { big = std::abs (o.getSample (0, i)); at = i; } const double late = (at - (96000 * 2 - 24000)) / SR; check (late > 0.1 && late < 0.5, "a sound on beat 4 comes late, but before the next bar (" + juce::String (late, 2) + " s, " + juce::String (rms (o), 1) + " dB, " + juce::String (rms (click), 1) + ")");
+    }
+    if (k == "SensoryOverload")
+    {
+        auto in = song (8); in.applyGain (0.4f); r.set ("ringing", 0); r.set ("amount", 90); r.set ("when", 1); const double bar = 4 * 60.0 / r.head.bpm; auto o = r.run (in); auto rise = [&] (const Buf& b) { return rms (b, bar * 1.7, bar * 1.85) - rms (in, bar * 1.7, bar * 1.85); }; const double safe = rise (o); check (rms (o, bar * 1.965, bar * 1.995) < -50 && rms (o, bar * 2.05, bar * 2.3) > -40, "it stops at the end of the bar and starts again"); check (safe < 4.0, "the ear guard keeps it safe (" + juce::String (safe, 1) + " dB louder)"); r.set ("guard", 0); check (rise (r.run (in)) > safe + 2, "and it is much louder without the guard (" + juce::String (rise (r.run (in)), 1) + " dB)");
+        r.set ("when", 5); r.set ("by", 0); r.set ("amount", 100); check (diffDb (in, r.run (in), r.proc.getLatencySamples()) < -80, "my own build at zero is just your song"); r.set ("by", 100); check (rms (r.run (in), 1, 7) < -60, "and full is quiet");
+    }
+    if (k == "SafePlace")
+    {
+        for (auto* q : { "sharp", "sudden", "warm", "room", "fan", "breath" }) r.set (q, 0);
+        r.set ("amount", 100); auto in = song (3); in.applyGain (0.4f); const auto same_ = r.run (in); check (diffDb (in, same_, r.proc.getLatencySamples()) < -60, "with everything down it changes nothing"); r.set ("sharp", 100); auto cut_ = [&] (double hz) { const auto b = sine (3, hz, 0.2f); return rms (r.run (b), 1.5, 2.8) - rms (b, 1.5, 2.8); }; check (cut_ (4400) < -8 && cut_ (400) > -2, "a sharp whistle is turned down, a soft note is not (" + juce::String (cut_ (4400), 1) + " and " + juce::String (cut_ (400), 1) + " dB)");
+        r.set ("sharp", 0); r.set ("sudden", 100); auto hit = still (3); const auto tn = sine (3, 300, 0.4f); for (int c = 0; c < 2; ++c) hit.copyFrom (c, (int) SR, tn, c, 0, (int) SR); const auto o = r.run (hit); check (rms (o, 1.004, 1.02) < rms (hit, 1.004, 1.02) - 8 && rms (o, 1.6, 1.9) > rms (hit, 1.6, 1.9) - 2, "a sudden sound starts softly"); r.set ("sudden", 0); r.set ("fan", 100); const double f = rms (r.run (still (4)), 2, 4); check (f > -52 && f < -25, "the fan is soft (" + juce::String (f, 1) + " dB)"); r.head.playing = false; check (rms (r.run (still (4)), 1, 4) < -80, "and it is off when the song stops");
+    }
+    if (k == "Dopamine")
+    {
+        r.set ("sparkle", 0); r.set ("rush", 0); r.set ("notes", 100); r.set ("chance", 100); r.set ("chase", 100); r.set ("amount", 100); r.set ("key", 2); r.set ("scale", 0); auto in = still (4); for (int q = 0; q < 6; ++q) for (int i = 0; i < 1200; ++i) for (int c = 0; c < 2; ++c) in.setSample (c, 2400 + q * 24000 + i, 0.5f * (float) (std::sin (0.012 * i) * std::exp (-i / 300.0) * std::min (1.0, i / 20.0))); auto o = r.run (in); auto best = [&] (double from) { int at = 0; double top = -200; for (int m = 70; m < 108; ++m) { const double x = tone (o, hzOf (m), from, from + 0.12); if (x > top) { top = x; at = m; } } return at; }; juce::String all; bool up = true, key = true; int before = 0; for (int q = 0; q < 6; ++q) { const int m = best (0.06 + q * 0.5); all << m << " "; up = up && m > before; key = key && juce::String ("2 4 6 9 11").contains (juce::String (m % 12)); before = m; } check (up && key, "the notes climb up in the key: " + all);
+        r.set ("notes", 0); r.set ("sparkle", 100); const auto s = sine (2, 4000, 0.2f); check (tone (r.run (s), 8000, 1, 1.9) > -40, "it makes new shine an octave up");
+    }
+    if (k == "HappyFlap")
+    {
+        for (auto* q : { "side", "bend", "bright", "free" }) r.set (q, 0);
+        r.set ("amount", 100); r.set ("speed", 2); const auto in = sine (4, 440, 0.3f); auto count = [&] (const Buf& o, double from, double to) { int n = 0; bool up = false; for (double q = from; q < to; q += 0.004) { const double x = rms (o, q, q + 0.004); if (! up && x > -16) { ++n; up = true; } else if (up && x < -24) up = false; } return n; }; const double beat = 60.0 / r.head.bpm; const int n = count (r.run (in), beat * 1.1, beat * 5.1); check (n >= 15 && n <= 17, "sixteen flaps in a bar of 1/16 (" + juce::String (n) + ")"); r.set ("bursts", 1); const auto o = r.run (in); check (diffDb (part (in, beat * 1.2, beat * 1.6), part (o, beat * 1.2 + r.proc.getLatencySamples() / SR, beat * 1.6)) < -40 && count (o, beat * 3.1, beat * 3.95) >= 3, "bursts come on the last beat only");
+        r.set ("bursts", 0); r.set ("speed", 0); r.set ("side", 100); const auto w = r.run (in); double a = 0; for (double q = beat; q < beat * 5; q += beat * 0.5) a = std::max (a, std::abs (rms (w, q - 0.03, q + 0.03, 0) - rms (w, q - 0.03, q + 0.03, 1))); check (a > 10, "it goes from side to side (" + juce::String (a, 1) + " dB)");
+    }
+    if (k == "ThreeAmThoughts")
+    {
+        // Three seconds of a note, then silence.
+        auto in = still (14); const auto s = sine (3, 440, 0.3f); for (int c = 0; c < 2; ++c) in.copyFrom (c, 0, s, c, 0, s.getNumSamples()); for (auto* q : { "slow", "dark", "worry", "far" }) r.set (q, 0); r.set ("amount", 100); r.set ("often", 100); auto o = r.run (in); check (diffDb (part (in, 0.1, 2.8), part (o, 0.1, 2.8)) < -60 && rms (o, 4.5, 14) > -40, "old bits come back in the quiet, and not before (" + juce::String (rms (o, 4.5, 14), 1) + " dB)"); r.set ("slow", 100); o = r.run (in); check (std::max (tone (o, 220, 4, 14), tone (o, 165, 4, 14)) > tone (o, 440, 4, 14) + 10, "slow is an octave deeper"); r.set ("how", 1); o = r.run (in); check (diffDb (part (in, 1.5, 1.4), part (o, 1.5, 1.4)) > -30, "it can think all the time");
+    }
+    if (k == "ZonedOut")
+    {
+        r.set ("float", 0); r.set ("bass", 0); r.set ("dull", 100); r.set ("amount", 100); r.set ("time", 1); auto in = still (6); const auto s = sine (3, 5000, 0.3f); for (int c = 0; c < 2; ++c) for (int q = 0; q < 2; ++q) in.copyFrom (c, (int) ((0.2 + 2.9 * q) * SR), s, c, 0, (int) (2.6 * SR)); const auto o = r.run (in); const double a = rms (o, 0.25, 0.4), b = rms (o, 2.5, 2.75), c2 = rms (o, 3.2, 3.3); check (b < a - 15 && c2 > a - 4, "a long note drifts away and a new one is close again (" + juce::String (a, 1) + ", " + juce::String (b, 1) + ", " + juce::String (c2, 1) + " dB)"); r.set ("dull", 0); const auto w = r.run (in); check (rms (w, 5.72, 5.9) > -60, "the dream rings on");
+    }
+    if (k == "NoEyeContact")
+    {
+        r.set ("deep", 0); r.set ("behind", 0); r.set ("middle", 0); r.set ("amount", 100); r.set ("move", 1); r.set ("quick", 100); const auto in = sine (6, 900, 0.3f); auto o = r.run (in); const double b = 30.0 / r.head.bpm; int left = 0, right = 0, mid = 0; for (int q = 1; q < 14; ++q) { const double x = rms (o, (q + 0.4) * b, (q + 0.95) * b, 0) - rms (o, (q + 0.4) * b, (q + 0.95) * b, 1); x > 6 ? ++left : x < -6 ? ++right : ++mid; } check (left > 2 && right > 2 && mid == 0, "it looks left and right and never at you (" + juce::String (left) + " left, " + juce::String (right) + " right)"); r.set ("deep", 100); const auto low = sine (3, 50, 0.3f); o = r.run (low); double apart = 0; for (double q = 1; q < 2.8; q += 0.2) apart = std::max (apart, std::abs (rms (o, q, q + 0.2, 0) - rms (o, q, q + 0.2, 1))); check (apart < 1.5, "the bass stays in the middle (" + juce::String (apart, 1) + " dB)"); r.set ("amount", 0); check (diffDb (in, r.run (in)) < -60, "at zero nothing changes");
     }
 //NEXT
     for (auto& f : mine) f.deleteFile();

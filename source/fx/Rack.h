@@ -23,11 +23,11 @@ public:
     void process (float* l, float* r, int n, int kind, float amount, const Transport& t)
     {
         if (fresh) { fresh = false; now = kind; fade = 1; a = amount; } if (now == nothing && kind == nothing) return; const float dt = 1.0f / (float) sr, goA = glideFor (sr, 12.0), goF = 1.0f / (float) (sr * 0.006);
-        const float x0 = a; if (now == muffle) for (auto& f : flt) f.set (sr, 18000.0f * std::pow (0.0095f, x0), 0.7f + 1.3f * x0); if (now == thin) for (auto& f : flt) f.set (sr, 25.0f * std::pow (200.0f, x0), 0.7f + 0.9f * x0);
+        auto tune = [this] { const float x0 = a; if (now == muffle) for (auto& f : flt) f.set (sr, 18000.0f * std::pow (0.0095f, x0), 0.7f + 1.3f * x0); if (now == thin) for (auto& f : flt) f.set (sr, 25.0f * std::pow (200.0f, x0), 0.7f + 0.9f * x0); }; tune();
         const float beat = (float) (1.0 / t.beatsPerSample), gap = std::min ((float) sr * 2.0f, beat * 0.75f);
         for (int i = 0; i < n; ++i)
         {
-            if (kind != now) { fade -= goF; if (fade <= 0) { fade = 0; now = kind; clear(); a = amount; } } else fade = std::min (1.0f, fade + goF); a += (amount - a) * goA; const float in[2] = { l[i], r[i] }; float o[2] = { in[0], in[1] }; const double b = t.ppq + t.beatsPerSample * i;
+            if (kind != now) { fade -= goF; if (fade <= 0) { fade = 0; now = kind; clear(); a = amount; tune(); } } else fade = std::min (1.0f, fade + goF); a += (amount - a) * goA; const float in[2] = { l[i], r[i] }; float o[2] = { in[0], in[1] }; const double b = t.ppq + t.beatsPerSample * i;
             switch (now)
             {
                 case muffle: case thin: { const float m = std::min (1.0f, a * 25.0f); for (int c = 0; c < 2; ++c) o[c] = lerp (in[c], now == muffle ? flt[c].lowpass (in[c]) : flt[c].highpass (in[c]), m); break; }

@@ -103,6 +103,19 @@
 #include "plugins/ComfortZone.h"
 #include "plugins/SafeFood.h"
 #include "plugins/SocialBattery.h"
+#include "plugins/Masking.h"
+#include "plugins/Echolalia.h"
+#include "plugins/Infodump.h"
+#include "plugins/Hyperfocus.h"
+#include "plugins/TooManyTabs.h"
+#include "plugins/TimeBlindness.h"
+#include "plugins/SensoryOverload.h"
+#include "plugins/SafePlace.h"
+#include "plugins/Dopamine.h"
+#include "plugins/HappyFlap.h"
+#include "plugins/ThreeAmThoughts.h"
+#include "plugins/ZonedOut.h"
+#include "plugins/NoEyeContact.h"
 
 namespace msg::fx
 {
@@ -197,6 +210,19 @@ inline std::vector<Entry> allPlugins()
         entry<ComfortZone> ("ComfortZone"),
         entry<SafeFood> ("SafeFood"),
         entry<SocialBattery> ("SocialBattery"),
+        entry<Masking> ("Masking"),
+        entry<Echolalia> ("Echolalia"),
+        entry<Infodump> ("Infodump"),
+        entry<Hyperfocus> ("Hyperfocus"),
+        entry<TooManyTabs> ("TooManyTabs"),
+        entry<TimeBlindness> ("TimeBlindness"),
+        entry<SensoryOverload> ("SensoryOverload"),
+        entry<SafePlace> ("SafePlace"),
+        entry<Dopamine> ("Dopamine"),
+        entry<HappyFlap> ("HappyFlap"),
+        entry<ThreeAmThoughts> ("ThreeAmThoughts"),
+        entry<ZonedOut> ("ZonedOut"),
+        entry<NoEyeContact> ("NoEyeContact"),
     };
 }
 } // namespace msg::fx
