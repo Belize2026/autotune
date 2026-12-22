@@ -1,12 +1,13 @@
 # MSG by autism idol
 
-MSG makes vocals sound finished. It is three plugins:
+MSG makes your music sound finished. It is four plugins:
 
 - **MSG** goes on your vocal track. It has the autotune built in, plus an EQ, a full vocal chain, effects and glitch effects.
 - **MSG Doubler** makes a double of your vocal. Use it on a copy of your vocal track, or record the double to a file and drag it onto its own track.
 - **Master Enhancer** goes last on your master track. It can also go on a stem (vocals, drums, 808, music or adlibs). It has an Auto EQ, an EQ, stem tools and loudness. It used to be called MSG Master. Old projects that use MSG Master open with Master Enhancer.
+- **Bass Enhancer** goes on your 808 or bass. It makes it deeper, louder and crunchier, helps phones play it, and makes space for the kick.
 
-All three work on Mac (AU and VST3) and Windows (VST3). They also build on Linux.
+All four work on Mac (AU and VST3) and Windows (VST3). They also build on Linux.
 
 MSG replaces the old AUTISMIDOL AUTOTUNE plugin. The same autotune is inside MSG, so you only need one plugin. Installing MSG does not remove the old plugin, so old projects that use it still open.
 
@@ -17,22 +18,22 @@ Get the installer from the **[latest release](https://github.com/Belize2026/auto
 - **Mac**: `MSG-Installer-macOS.pkg`
 - **Windows**: `MSG-Installer-Windows.exe`
 
-Each installer puts in all three plugins.
+Each installer puts in all four plugins.
 
 ### Mac (Logic Pro, Ableton, FL Studio and others)
 
 1. Download the `.pkg` file.
 2. **Right-click it and choose Open.** Double-clicking is blocked because the installer is not signed by Apple. If your Mac still says no, go to System Settings, then Privacy & Security, scroll down and click **Open Anyway**.
 3. Follow the steps. It asks for your password. It installs:
-   - `MSG.component`, `MSG Doubler.component` and `Master Enhancer.component` (AU, what Logic uses) into `/Library/Audio/Plug-Ins/Components`
-   - `MSG.vst3`, `MSG Doubler.vst3` and `Master Enhancer.vst3` into `/Library/Audio/Plug-Ins/VST3`
+   - `MSG.component`, `MSG Doubler.component`, `Master Enhancer.component` and `Bass Enhancer.component` (AU, what Logic uses) into `/Library/Audio/Plug-Ins/Components`
+   - `MSG.vst3`, `MSG Doubler.vst3`, `Master Enhancer.vst3` and `Bass Enhancer.vst3` into `/Library/Audio/Plug-Ins/VST3`
 4. Open your DAW. In Logic, find them under **Audio FX, Audio Units, AutismIdol**. If they do not show up, go to Logic Pro, Settings, Plug-in Manager, click **Reset & Rescan Selection**, then restart Logic.
 
 ### Windows
 
 1. Download the `.exe` file.
 2. If a blue SmartScreen box appears, click **More info**, then **Run anyway**. This happens because the installer is not signed.
-3. Follow the steps. It puts `MSG.vst3`, `MSG Doubler.vst3` and `Master Enhancer.vst3` into `C:\Program Files\Common Files\VST3`. Every VST3 DAW looks in this folder.
+3. Follow the steps. It puts `MSG.vst3`, `MSG Doubler.vst3`, `Master Enhancer.vst3` and `Bass Enhancer.vst3` into `C:\Program Files\Common Files\VST3`. Every VST3 DAW looks in this folder.
 4. Rescan plugins in your DAW, or restart it. You will find them under AutismIdol.
 
 The installers also remove old copies of MSG Master, so you do not end up with both.
@@ -207,6 +208,34 @@ Streaming sites turn every song down to about -14 LUFS, so louder is not always 
 
 The genre and stem targets are starting points based on how each style usually sounds. They are not measured from real songs, so always trust your ears.
 
+## How to use Bass Enhancer
+
+1. Put Bass Enhancer on your 808 or bass track.
+2. Pick a preset from the list at the top.
+3. Turn the big **MSG** knob to set how much you want.
+
+The left side helps you check two things:
+
+- **Your bass is playing** shows the note. It also tells you if your 808 is out of tune, and by how much. Check that the note is in your song's key.
+- **Can a phone play it?** shows how much of your bass a small speaker can play. If the bar is short, turn up **Phone bass**.
+
+The window has three tabs:
+
+- **Bass**: Weight, Sub octave, Phone bass, Growl, Clip, Punch, Length, Even out, Clean, Tight low end, Top width and Tone.
+- **EQ**: the same 6 band EQ as the other plugins, with tips for bass.
+- **Kick and pump**: Kick duck, Duck where, Duck speed, Phone check, Pump, Pump rate, Pump length and Output.
+
+There are two ways to make space for the kick:
+
+- **Pump** dips the bass on every beat by itself. It needs no setup.
+- **Kick duck** listens to your real kick. Send your kick to Bass Enhancer's **sidechain** input in your DAW first.
+
+**Phone check** lets you hear roughly what a phone plays. Turn it off before you export.
+
+You can put a Master Enhancer set to **808 / Bass** after Bass Enhancer. That one links to your drums by itself. Bass Enhancer does not use Link. If you use both, turn **Phone bass** down in one of them, or you will get it twice.
+
+Presets: Bass goodiser, Hyperpop 808, Scenecore Synth, Ravecore Pump, Digicore Crunch, Trap 808, Rage 808, Clean Sub, Phone Ready, Short and Punchy, Under the Kick and Lo-fi Bass.
+
 ## Good to know
 
 - MSG delays the sound by about 33 ms so the autotune has time to listen. MSG Doubler delays it by about 52 ms. Your DAW fixes this for you automatically.
@@ -226,11 +255,11 @@ Files you copy by hand get blocked by macOS the first time. Run this once in Ter
 
 ```sh
 cd "$HOME/Library/Audio/Plug-Ins"
-xattr -dr com.apple.quarantine "Components/MSG.component" "Components/MSG Doubler.component" "Components/Master Enhancer.component"
-xattr -dr com.apple.quarantine "VST3/MSG.vst3" "VST3/MSG Doubler.vst3" "VST3/Master Enhancer.vst3"
+xattr -dr com.apple.quarantine "Components/MSG.component" "Components/MSG Doubler.component" "Components/Master Enhancer.component" "Components/Bass Enhancer.component"
+xattr -dr com.apple.quarantine "VST3/MSG.vst3" "VST3/MSG Doubler.vst3" "VST3/Master Enhancer.vst3" "VST3/Bass Enhancer.vst3"
 ```
 
-On Windows, copy the three `.vst3` folders into `C:\Program Files\Common Files\VST3`.
+On Windows, copy the four `.vst3` folders into `C:\Program Files\Common Files\VST3`.
 
 ## Test builds (every push)
 
@@ -262,7 +291,7 @@ On Linux you need these packages first: `libasound2-dev libx11-dev libxext-dev l
 There are two test programs.
 
 - `HardTuneDspTests` checks the autotune engine on its own (pitch detection, snapping to the key, and pitch shifting).
-- `MSGTests` runs every preset of all three plugins on a made-up voice and song. It checks for clipping, broken numbers, timing, autotune accuracy, key and scale, transpose, retune speed, the EQ, tone match, every glitch type, glitch automation, chop timing, every More FX effect, the Doubler and its recording, the Auto EQ, the quick setup, every stem tool, sidechain ducking, Link (genre follow, linked Make room and Balance my stems), the ceiling, the loudness meter and saving settings. It also writes WAV files to listen to and pictures of every window and tab.
+- `MSGTests` runs every preset of all four plugins on a made-up voice, song and 808. It checks for clipping, broken numbers, timing, autotune accuracy, key and scale, transpose, retune speed, the EQ, tone match, every glitch type, glitch automation, chop timing, every More FX effect, the Doubler and its recording, the Auto EQ, the quick setup, every stem tool, sidechain ducking, Link (genre follow, linked Make room and Balance my stems), the ceiling, the loudness meter, every Bass Enhancer control, its note display, kick duck and pump, and saving settings. It also writes WAV files to listen to and pictures of every window and tab.
 
 ```sh
 cmake -B build -DCMAKE_BUILD_TYPE=Release -DMSG_BUILD_TESTS=ON
@@ -270,6 +299,8 @@ cmake --build build --parallel
 ctest --test-dir build
 ./build/MSGTests_artefacts/Release/MSGTests renders
 ```
+
+To test one plugin only, add its name at the end: `vocal`, `doubler`, `master` or `bass`.
 
 On Linux without a screen, run the last line with `xvfb-run -a` in front.
 
@@ -287,7 +318,8 @@ On Linux without a screen, run the last line with `xvfb-run -a` in front.
 | `source/doubler/` | MSG Doubler: settings, presets, sound, recording and window. |
 | `source/msg/VoxFx.h` | The More FX effects: vocoder, sub voice, ring mod, megaphone, whisper, flanger and the filter sweep. |
 | `source/master/` | Master Enhancer: genres, track types, stem tools, quick setup, sound and window. |
+| `source/bass/` | Bass Enhancer: settings, presets, bass tools, sound and window. |
 | `source/master/Link.h` | How the Master Enhancers talk to each other. |
 | `tests/DspTests.cpp` | Autotune engine tests. |
-| `tests/MsgTests.cpp` | Full tests for all three plugins. |
+| `tests/MsgTests.cpp` | Full tests for all four plugins. |
 | `installer/` | The Mac and Windows installer files. |

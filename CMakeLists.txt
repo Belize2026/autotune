@@ -116,7 +116,33 @@ target_sources(MasterEnhancer PRIVATE
     source/master/MasterEntry.cpp
 )
 
-foreach(target MSG MSGDoubler MasterEnhancer)
+# ------------------------------------------------------------------
+# Bass Enhancer: weight, crunch, phone bass, kick ducking and pump for 808s and basses
+# ------------------------------------------------------------------
+juce_add_plugin(BassEnhancer
+    PRODUCT_NAME                "Bass Enhancer"
+    COMPANY_NAME                "AutismIdol"
+    BUNDLE_ID                   "com.autismidol.bassenhancer"
+    PLUGIN_MANUFACTURER_CODE    Blze
+    PLUGIN_CODE                 Msgb
+    FORMATS                     VST3 AU Standalone
+    IS_SYNTH                    FALSE
+    NEEDS_MIDI_INPUT            FALSE
+    NEEDS_MIDI_OUTPUT           FALSE
+    IS_MIDI_EFFECT              FALSE
+    EDITOR_WANTS_KEYBOARD_FOCUS FALSE
+    COPY_PLUGIN_AFTER_BUILD     ${MSG_COPY_PLUGIN}
+    VST3_CATEGORIES             "Fx" "Distortion" "Dynamics"
+    AU_MAIN_TYPE                "kAudioUnitType_Effect"
+)
+
+target_sources(BassEnhancer PRIVATE
+    source/bass/BassProcessor.cpp
+    source/bass/BassEditor.cpp
+    source/bass/BassEntry.cpp
+)
+
+foreach(target MSG MSGDoubler MasterEnhancer BassEnhancer)
     target_include_directories(${target} PRIVATE source)
     target_compile_definitions(${target} PUBLIC ${MSG_DEFINES})
     target_link_libraries(${target}
@@ -142,7 +168,7 @@ target_include_directories(HardTuneDspTests PRIVATE source)
 target_compile_features(HardTuneDspTests PRIVATE cxx_std_17)
 add_test(NAME DspTests COMMAND HardTuneDspTests)
 
-# Full plugin tests: runs every preset of all three plugins and checks the sound.
+# Full plugin tests: runs every preset of every plugin and checks the sound.
 option(MSG_BUILD_TESTS "Build the MSG plugin test program" OFF)
 if(MSG_BUILD_TESTS)
     juce_add_console_app(MSGTests PRODUCT_NAME "MSGTests")
@@ -154,6 +180,8 @@ if(MSG_BUILD_TESTS)
         source/master/MasterEditor.cpp
         source/doubler/DoublerProcessor.cpp
         source/doubler/DoublerEditor.cpp
+        source/bass/BassProcessor.cpp
+        source/bass/BassEditor.cpp
     )
     target_include_directories(MSGTests PRIVATE source)
     target_compile_definitions(MSGTests PRIVATE ${MSG_DEFINES})

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Remove older copies of MSG, MSG Doubler, Master Enhancer and MSG Master
+# Remove older copies of MSG, MSG Doubler, Bass Enhancer, Master Enhancer and MSG Master
 # (the old name of Master Enhancer), in the system and per-user folders,
 # so updates never leave old versions behind or confuse DAW scans.
 # This does NOT remove AUTISMIDOL AUTOTUNE, so old projects that use it still open.
@@ -12,10 +12,12 @@ remove_msg() {
            "$base/Components/MSG Master.component" \
            "$base/Components/MSG Doubler.component" \
            "$base/Components/Master Enhancer.component" \
+           "$base/Components/Bass Enhancer.component" \
            "$base/VST3/MSG.vst3" \
            "$base/VST3/MSG Master.vst3" \
            "$base/VST3/MSG Doubler.vst3" \
-           "$base/VST3/Master Enhancer.vst3"
+           "$base/VST3/Master Enhancer.vst3" \
+           "$base/VST3/Bass Enhancer.vst3"
 }
 
 remove_msg "/Library/Audio/Plug-Ins"

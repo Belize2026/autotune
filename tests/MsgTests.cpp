@@ -4,6 +4,7 @@
 #include <juce_audio_utils/juce_audio_utils.h>
 #include "vocal/VocalProcessor.h"
 #include "vocal/VocalEditor.h"
+#include "bass/BassProcessor.h"
 #include "master/MasterProcessor.h"
 #include "master/MasterEditor.h"
 #include "doubler/DoublerProcessor.h"
@@ -1322,15 +1323,324 @@ static void testDoubler (const juce::File& outDir)
     snapshotAll (proc, outDir, "MSG Doubler", {});
 }
 
+//==============================================================================
+// Level in dB of one exact frequency.
+static double toneDb (const juce::AudioBuffer<float>& b, double hz, int start, int end, int ch = 0)
+{
+    double re = 0.0, im = 0.0;
+    for (int i = start; i < end; ++i)
+    {
+        const double w = 0.5 - 0.5 * std::cos (juce::MathConstants<double>::twoPi * (i - start) / (end - start));
+        const double a = juce::MathConstants<double>::twoPi * hz * i / SR;
+        re += w * b.getSample (ch, i) * std::cos (a); im += w * b.getSample (ch, i) * std::sin (a);
+    }
+    return 20.0 * std::log10 (4.0 * std::sqrt (re * re + im * im) / (end - start) + 1.0e-9);
+}
+
+// A made-up 808 line: a click, then a sine that fades.
+static juce::AudioBuffer<float> make808 (double seconds, std::vector<double> notes, double noteLen = 0.6, std::vector<float> levels = { 0.5f })
+{
+    juce::AudioBuffer<float> b (2, (int) (seconds * SR));
+    double phase = 0.0;
+    for (int i = 0; i < b.getNumSamples(); ++i)
+    {
+        const double t = i / SR, in = std::fmod (t, noteLen);
+        const auto idx = (size_t) (t / noteLen);
+        const double hz = notes[idx % notes.size()];
+        phase += hz * (1.0 + 1.5 * std::exp (-in * 60.0)) / SR;
+        const double env = std::min (1.0, in * 400.0) * std::exp (-in * 3.0) * std::min (1.0, (noteLen - in) * 200.0);
+        const float v = levels[idx % levels.size()] * (float) (env * std::sin (juce::MathConstants<double>::twoPi * phase));
+        b.setSample (0, i, v); b.setSample (1, i, v);
+    }
+    return b;
+}
+
+static void testBass (const juce::File& outDir)
+{
+    std::cout << "\n===== Bass Enhancer =====" << std::endl;
+    BassProcessor proc;
+    const auto line = make808 (7.2, { 41.2, 49.0, 55.0, 65.4 });
+    writeWav (line, outDir.getChildFile ("bass 00 original demo 808.wav"));
+    proc.setPlayConfigDetails (2, 2, SR, 512);
+    proc.prepareToPlay (SR, 512);
+    std::cout << "Latency reported: " << proc.getLatencySamples() << " samples" << std::endl;
+    const int S = (int) SR;
+    FakeHead head;
+
+    std::cout << "\nEvery preset:" << std::endl;
+    for (int i = 0; i < proc.getNumPrograms(); ++i)
+    {
+        proc.setCurrentProgram (i);
+        const auto out = run (proc, line, 2, 512, &head);
+        const float peak = out.getMagnitude (0, out.getNumSamples());
+        check (allFinite (out) && peak <= 0.8914f && rmsDb (out) > -30.0,
+               proc.getProgramName (i) + ": peak " + juce::String (peak, 3) + ", average " + juce::String (rmsDb (out), 1) + " dB");
+        writeWav (out, outDir.getChildFile ("bass " + juce::String (i + 1).paddedLeft ('0', 2) + " " + proc.getProgramName (i).replaceCharacter ('/', ' ') + ".wav"));
+    }
+
+    // Everything off, then one control at a time.
+    auto bare = [&] { proc.setCurrentProgram (0); for (auto& k : msg::bass::kKnobs) setParam (proc.apvts, k.id, 0.0f); };
+    auto with = [&] (const char* id, float value, const juce::AudioBuffer<float>& in)
+    {
+        bare();
+        setParam (proc.apvts, id, value);
+        return run (proc, in, 2, 512, &head);
+    };
+
+    std::cout << "\nTiming and formats:" << std::endl;
+    {
+        bare();
+        juce::AudioBuffer<float> click (2, S);
+        click.clear();
+        click.setSample (0, S / 2, 0.5f); click.setSample (1, S / 2, 0.5f);
+        const auto out = run (proc, click, 2);
+        int best = 0; float bestV = 0.0f;
+        for (int i = 0; i < out.getNumSamples(); ++i)
+            if (std::abs (out.getSample (0, i)) > bestV) { bestV = std::abs (out.getSample (0, i)); best = i; }
+        check (std::abs (best - S / 2 - proc.getLatencySamples()) <= 3, "click comes out " + juce::String (best - S / 2)
+                   + " samples later, reported " + juce::String (proc.getLatencySamples()));
+        const double change = toneDb (run (proc, sine (3.0, 100.0, 0.2f, 2), 2), 100.0, S, 3 * S) - toneDb (sine (3.0, 100.0, 0.2f, 2), 100.0, S, 3 * S);
+        check (std::abs (change) < 0.3, "with everything at 0 the level does not change (" + juce::String (change, 2) + " dB)");
+        proc.setCurrentProgram (presetIndex (proc, "Rage 808"));
+        const auto monoIn = run (proc, line, 1), odd = run (proc, line, 2, 37);
+        check (allFinite (monoIn) && rmsDb (monoIn) > -30.0 && allFinite (odd) && rmsDb (odd) > -30.0, "mono in, and blocks of 37 samples");
+        for (double rate : { 44100.0, 96000.0, 192000.0 })
+        {
+            proc.setPlayConfigDetails (2, 2, rate, 512);
+            proc.prepareToPlay (rate, 512);
+            juce::MidiBuffer midi;
+            juce::AudioBuffer<float> b (2, 512);
+            bool fine = true; double ph = 0.0;
+            for (int k = 0; k < (int) (rate / 512); ++k)
+            {
+                for (int i = 0; i < 512; ++i) { ph += 55.0 / rate; const float v = 0.3f * (float) std::sin (juce::MathConstants<double>::twoPi * ph); b.setSample (0, i, v); b.setSample (1, i, v); }
+                proc.processBlock (b, midi);
+                fine = fine && allFinite (b) && b.getMagnitude (0, 512) <= 0.8914f;
+            }
+            const double off = std::abs (cents (std::max (1.0f, proc.noteHz.load()), 55.0));
+            check (fine && off < 5.0, juce::String (rate / 1000.0, 1) + " kHz works, and the note is right (" + juce::String (off, 1) + " cents off)");
+        }
+    }
+
+    std::cout << "\nNote display:" << std::endl;
+    for (double hz : { 32.7, 41.2, 55.0, 82.4, 110.0, 146.8, 220.0 })
+    {
+        bare();
+        run (proc, sine (1.0, hz, 0.2f, 2), 2);
+        const double off = cents (std::max (1.0f, proc.noteHz.load()), hz);
+        check (std::abs (off) < 5.0, juce::String (hz, 1) + " Hz is read as " + juce::String (proc.noteHz.load(), 1) + " Hz");
+    }
+    {
+        // A richer bass with loud overtones must not be read an octave wrong.
+        juce::AudioBuffer<float> saw (2, S);
+        for (int i = 0; i < S; ++i)
+        {
+            float v = 0.0f;
+            for (int h = 1; h < 12; ++h) v += (float) std::sin (juce::MathConstants<double>::twoPi * 49.0 * h * i / SR) / (float) h;
+            saw.setSample (0, i, v * 0.2f); saw.setSample (1, i, v * 0.2f);
+        }
+        run (proc, saw, 2);
+        check (std::abs (cents (std::max (1.0f, proc.noteHz.load()), 49.0)) < 8.0, "a buzzy synth bass is read right too (" + juce::String (proc.noteHz.load(), 1) + " Hz, want 49)");
+        juce::AudioBuffer<float> quiet (2, S);
+        quiet.clear();
+        run (proc, quiet, 2);
+        check (proc.noteHz.load() <= 0.0f, "silence shows no note");
+    }
+
+    std::cout << "\nEach control:" << std::endl;
+    for (double hz : { 45.0, 110.0 })
+    {
+        const auto in = sine (3.0, hz, 0.1f, 2);
+        const double up = toneDb (with ("weight", 100.0f, in), hz, S, 3 * S) - toneDb (with ("weight", 0.0f, in), hz, S, 3 * S);
+        check (up > 7.0 && up < 10.0, "Weight follows the note: " + juce::String (hz, 0) + " Hz goes up " + juce::String (up, 1) + " dB");
+    }
+    {
+        const auto out = with ("suboct", 100.0f, sine (3.0, 110.0, 0.2f, 2));
+        const double sub = toneDb (out, 55.0, S, 3 * S), main = toneDb (out, 110.0, S, 3 * S), junk = toneDb (out, 165.0, S, 3 * S);
+        check (sub - main > -8.0 && sub - junk > 15.0, "Sub octave adds 55 Hz under 110 Hz (" + juce::String (sub - main, 1)
+                   + " dB next to the note, " + juce::String (sub - junk, 0) + " dB cleaner than the leftovers)");
+        const auto low = with ("suboct", 100.0f, sine (3.0, 40.0, 0.2f, 2));
+        check (toneDb (low, 20.0, S, 3 * S) - toneDb (low, 40.0, S, 3 * S) < -35.0, "Sub octave stays out of the way on an 808 that is already low");
+    }
+    for (auto* id : { "phone", "growl" })
+    {
+        const auto in = sine (3.0, 50.0, 0.25f, 2);
+        with (id, 0.0f, in);
+        const float before = proc.phoneShareDb.load();
+        const auto out = with (id, 100.0f, in);
+        const float after = proc.phoneShareDb.load();
+        const double low = toneDb (out, 50.0, S, 3 * S) - toneDb (in, 50.0, S, 3 * S);
+        check (after > before + 10.0f && after > -22.0f && low > -2.5, juce::String (id) + ": the part a phone can play goes from " + juce::String (before, 0)
+                   + " to " + juce::String (after, 0) + " dB, and the low end is kept (" + juce::String (low, 1) + " dB)");
+        double dc = 0.0;
+        for (int i = S; i < 3 * S; ++i) dc += out.getSample (0, i);
+        check (std::abs (dc / (2 * S)) < 0.003, juce::String (id) + ": the wave stays centred");
+    }
+    {
+        const auto in = sine (3.0, 50.0, 0.25f, 2);
+        const auto off = with ("clip", 0.0f, in), out = with ("clip", 100.0f, in);
+        const double louder = rmsDb (out, S) - rmsDb (off, S), crunch = toneDb (out, 150.0, S, 3 * S) - toneDb (out, 50.0, S, 3 * S);
+        double dc = 0.0;
+        for (int i = S; i < 3 * S; ++i) dc += out.getSample (0, i);
+        check (louder > 6.0 && crunch > -14.0 && std::abs (dc / (2 * S)) < 0.003, "Clip makes it " + juce::String (louder, 1) + " dB louder and adds crunch ("
+                   + juce::String (crunch, 1) + " dB)");
+    }
+    {
+        const auto hits = make808 (6.0, { 50.0 }, 1.0);
+        auto part = [&] (const juce::AudioBuffer<float>& b, double from, double to)
+        {
+            return rmsRange (b, 3 * S + (int) (from * SR), 3 * S + (int) (to * SR));
+        };
+        const auto off = with ("length", 0.0f, hits), longer = with ("length", 100.0f, hits), shorter = with ("length", -100.0f, hits);
+        const double up = part (longer, 0.6, 0.9) - part (off, 0.6, 0.9), down = part (shorter, 0.6, 0.9) - part (off, 0.6, 0.9);
+        check (up > 5.0 && down < -10.0, "Length: tails go " + juce::String (up, 1) + " dB up or " + juce::String (-down, 1) + " dB down");
+        check (std::abs (part (longer, 0.02, 0.08) - part (off, 0.02, 0.08)) < 2.0, "Length leaves the start of the note alone");
+        const auto hard = with ("punch", 100.0f, hits), soft = with ("punch", -100.0f, hits);
+        const double a = part (hard, 0.0, 0.05) - part (hard, 0.3, 0.5), z = part (soft, 0.0, 0.05) - part (soft, 0.3, 0.5);
+        check (a > z + 3.0, "Punch: the hit is " + juce::String (a - z, 1) + " dB stronger at full right than full left");
+
+        const auto uneven = make808 (6.0, { 50.0 }, 1.0, { 0.6f, 0.12f });
+        auto gap = [&] (const juce::AudioBuffer<float>& b) { return rmsRange (b, 2 * S, 2 * S + S / 2) - rmsRange (b, 3 * S, 3 * S + S / 2); };
+        const double g0 = gap (with ("even", 0.0f, uneven)), g1 = gap (with ("even", 100.0f, uneven));
+        check (g0 > 12.0 && g1 < g0 * 0.6, "Even out: loud and quiet notes are " + juce::String (g1, 1) + " dB apart instead of " + juce::String (g0, 1));
+    }
+    {
+        const double mud = toneDb (with ("clean", 100.0f, sine (3.0, 260.0, 0.1f, 2)), 260.0, S, 3 * S) + 20.0;
+        const double rumble = toneDb (with ("clean", 100.0f, sine (3.0, 12.0, 0.1f, 2)), 12.0, S, 3 * S) + 20.0;
+        const double body = toneDb (with ("clean", 100.0f, sine (3.0, 60.0, 0.1f, 2)), 60.0, S, 3 * S) + 20.0;
+        check (mud < -5.0 && rumble < -10.0 && body > -2.0, "Clean: mud " + juce::String (mud, 1) + ", rumble " + juce::String (rumble, 1)
+                   + ", but the bass itself only " + juce::String (body, 1) + " dB");
+        const auto top = sine (3.0, 3000.0, 0.1f, 2);
+        const double bright = toneDb (with ("tone", 100.0f, top), 3000.0, S, 3 * S) + 20.0, dark = toneDb (with ("tone", -100.0f, top), 3000.0, S, 3 * S) + 20.0;
+        check (bright > 6.0 && dark < -12.0, "Tone: " + juce::String (dark, 1) + " to +" + juce::String (bright, 1) + " dB at 3 kHz");
+    }
+    {
+        auto sideDb = [&] (const juce::AudioBuffer<float>& b)
+        {
+            juce::AudioBuffer<float> d (1, b.getNumSamples());
+            for (int i = 0; i < b.getNumSamples(); ++i) d.setSample (0, i, 0.5f * (b.getSample (0, i) - b.getSample (1, i)));
+            return rmsDb (d, S);
+        };
+        const auto wideLow = sine (3.0, 50.0, 0.1f, 2, true);
+        const double before = sideDb (with ("tight", 0.0f, wideLow)), after = sideDb (with ("tight", 100.0f, wideLow));
+        check (after < before - 20.0, "Tight low end takes the lowest part out of the sides (" + juce::String (after - before, 0) + " dB)");
+        const double wTop = sideDb (with ("width", 100.0f, sine (3.0, 1500.0, 0.1f, 2))), wLow = sideDb (with ("width", 100.0f, sine (3.0, 45.0, 0.1f, 2)));
+        check (wTop > -40.0 && wLow < wTop - 25.0, "Top width spreads 1.5 kHz (" + juce::String (wTop, 0) + " dB) but not the sub (" + juce::String (wLow, 0) + " dB)");
+    }
+
+    {
+        const auto in = sine (3.0, 50.0, 0.25f, 2);
+        with ("weight", 0.0f, in);
+        const float plain = proc.phoneShareDb.load();
+        proc.setCurrentProgram (presetIndex (proc, "Phone Ready"));
+        run (proc, in, 2);
+        const float ready = proc.phoneShareDb.load();
+        check (plain < -22.0f && ready > msg::bass::kPhoneOkDb, "Can a phone play it: a plain 808 says hardly (" + juce::String (plain, 1)
+                   + " dB), Phone Ready says yes (" + juce::String (ready, 1) + " dB)");
+    }
+
+    std::cout << "\nPump:" << std::endl;
+    {
+        bare();
+        setParam (proc.apvts, "pump", 100.0f);
+        head.bpm = 150.0;
+        const juce::int64 startAt = (juce::int64) (SR * 0.31);
+        const auto out = run (proc, sine (5.0, 100.0, 0.2f, 2), 2, 512, &head, startAt);
+        const int lat = proc.getLatencySamples();
+        double dip = 0.0, open = 0.0; int nd = 0, no = 0;
+        for (int i = S; i < out.getNumSamples(); ++i)
+        {
+            const double beat = (double) (i - lat + startAt) / SR * 150.0 / 60.0, ph = beat - std::floor (beat);
+            const double v = std::abs (out.getSample (0, i));
+            if (ph > 0.03 && ph < 0.1) { dip += v; ++nd; } else if (ph > 0.7 && ph < 0.98) { open += v; ++no; }
+        }
+        const double ratio = (dip / nd) / (open / no);
+        check (ratio < 0.12, "Pump dips right on each beat (level in the dip: " + juce::String (ratio * 100.0, 0) + "%)");
+        head.bpm = 120.0;
+        const auto check1 = with ("phonecheck", 1.0f, sine (3.0, 50.0, 0.3f, 2));
+        check (rmsDb (check1, S) < -50.0, "Phone check removes what a phone cannot play");
+    }
+
+    std::cout << "\nKick duck (sidechain):" << std::endl;
+    {
+        juce::AudioProcessor::BusesLayout layout;
+        layout.inputBuses.add (juce::AudioChannelSet::stereo());
+        layout.inputBuses.add (juce::AudioChannelSet::stereo());
+        layout.outputBuses.add (juce::AudioChannelSet::stereo());
+        check (proc.setBusesLayout (layout), "the host can turn on the sidechain input");
+        // Kick on for the first half of each second.
+        auto duckAt = [&] (double hz, float where)
+        {
+            bare();
+            setParam (proc.apvts, "duck", 100.0f);
+            setParam (proc.apvts, "duckwhere", where);
+            setParam (proc.apvts, "duckspeed", 20.0f);
+            proc.setRateAndBufferSizeDetails (SR, 512);
+            proc.prepareToPlay (SR, 512);
+            const auto in = sine (4.0, hz, 0.2f, 2);
+            juce::AudioBuffer<float> out (2, in.getNumSamples()), block (4, 512);
+            juce::MidiBuffer midi;
+            for (int st = 0; st + 512 <= in.getNumSamples(); st += 512)
+            {
+                for (int i = 0; i < 512; ++i)
+                {
+                    const bool on = ((st + i) % S) < S / 2;
+                    const float kick = on ? 0.6f * (float) std::sin (juce::MathConstants<double>::twoPi * 55.0 * (st + i) / SR) : 0.0f;
+                    for (int c = 0; c < 2; ++c) { block.setSample (c, i, in.getSample (c, st + i)); block.setSample (2 + c, i, kick); }
+                }
+                proc.processBlock (block, midi);
+                for (int c = 0; c < 2; ++c) out.copyFrom (c, st, block, c, 0, 512);
+            }
+            return rmsRange (out, 2 * S + S / 10, 2 * S + S * 4 / 10) - rmsRange (out, 2 * S + S * 8 / 10, 3 * S - S / 20);
+        };
+        const double low = duckAt (50.0, 0.0f), highLow = duckAt (2000.0, 0.0f), whole = duckAt (2000.0, 1.0f);
+        check (low < -15.0 && std::abs (highLow) < 1.0, "Low end: 50 Hz drops " + juce::String (-low, 1) + " dB under the kick, 2 kHz stays (" + juce::String (highLow, 1) + " dB)");
+        check (whole < -15.0, "Whole bass: 2 kHz drops " + juce::String (-whole, 1) + " dB under the kick");
+        juce::AudioProcessor::BusesLayout plain;
+        plain.inputBuses.add (juce::AudioChannelSet::stereo());
+        plain.inputBuses.add (juce::AudioChannelSet::disabled());
+        plain.outputBuses.add (juce::AudioChannelSet::stereo());
+        proc.setBusesLayout (plain);
+    }
+
+    std::cout << "\nSaving, repeat bounces and speed:" << std::endl;
+    {
+        proc.setCurrentProgram (presetIndex (proc, "Hyperpop 808"));
+        setParam (proc.apvts, "growl", 37.0f);
+        setParam (proc.apvts, "eq1f", 80.0f);
+        juce::MemoryBlock mb;
+        proc.getStateInformation (mb);
+        BassProcessor other;
+        other.setStateInformation (mb.getData(), (int) mb.getSize());
+        check (other.getCurrentProgram() == proc.getCurrentProgram() && std::abs (other.apvts.getRawParameterValue ("growl")->load() - 37.0f) < 0.2f,
+               "settings come back after reopening a project");
+        const auto a = run (proc, line, 2, 512, &head), b = run (proc, line, 2, 512, &head);
+        check (maxDiff (a, b, 0, a.getNumSamples()) < 1.0e-6f, "two bounces sound exactly the same");
+        const auto t0 = juce::Time::getMillisecondCounterHiRes();
+        run (proc, line, 2);
+        const double pct = (juce::Time::getMillisecondCounterHiRes() - t0) / 7200.0 * 100.0;
+        check (pct < 15.0, "uses " + juce::String (pct, 1) + "% of one CPU core");
+    }
+
+    proc.setCurrentProgram (presetIndex (proc, "Hyperpop 808"));
+    run (proc, make808 (1.0, { 50.2 }, 1.5), 2);
+    snapshotAll (proc, outDir, "Bass Enhancer", { "Bass", "EQ", "Kick and pump" });
+}
+
 int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI gui;
     const juce::File outDir = argc > 1 ? juce::File (juce::String (argv[1])) : juce::File::getCurrentWorkingDirectory().getChildFile ("renders");
     outDir.createDirectory();
 
-    testVocal (outDir);
-    testDoubler (outDir);
-    testMaster (outDir);
+    // Runs everything, or just one plugin: vocal, doubler, master or bass.
+    const juce::String only = argc > 2 ? juce::String (argv[2]) : juce::String();
+    const std::pair<const char*, void (*) (const juce::File&)> parts[] = { { "vocal", testVocal }, { "doubler", testDoubler },
+                                                                           { "master", testMaster }, { "bass", testBass } };
+    int ran = 0;
+    for (auto& [name, test] : parts)
+        if (only.isEmpty() || only == name) { test (outDir); ++ran; }
+    check (ran > 0, "there is a test called that");
 
     std::cout << "\n" << (failures == 0 ? "All checks passed." : juce::String (failures) + " check(s) failed.") << std::endl;
     return failures == 0 ? 0 : 1;
