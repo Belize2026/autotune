@@ -99,6 +99,61 @@ static Buf song (double sec, double rate = SR)
     return b;
 }
 
+// A made-up singer in A minor: three short lines with a breath, S sounds and a gap after each.
+static Buf voice (double sec, double rate = SR)
+{
+    Buf b (2, (int) (sec * rate)); juce::Random rng (21);
+    static const double notes[8] = { 220, 220, 261.6, 246.9, 220, 196, 174.6, 196 };
+    static const double mouths[4][3] = { { 730, 1090, 2440 }, { 300, 870, 2240 }, { 270, 2290, 3010 }, { 530, 1840, 2480 } };
+    double phase = 0.0; double s1[3] {}, s2[3] {}; float last = 0.0f;
+    for (int i = 0; i < b.getNumSamples(); ++i)
+    {
+        const double t = i / rate, line = std::fmod (t, 1.7), syl = std::fmod (line, 0.3); const int k = (int) (line / 0.3) + 4 * ((int) (t / 1.7) % 2);
+        const bool on = line < 1.2;
+        const double hz = notes[k % 8] * (1.0 + 0.008 * std::sin (t * 34.0)); phase = std::fmod (phase + hz / rate, 1.0);
+        const double g = on ? std::min (1.0, (syl - 0.05) * 60.0) * std::min (1.0, (0.3 - syl) * 40.0) * (0.45 + 0.55 * ((k * 5) % 4) / 3.0) : 0.0;
+        double x = (std::exp (-phase * 9.0) - 0.11) * std::max (0.0, g), y = 0.0;
+        for (int f = 0; f < 3; ++f)
+        {
+            const double w = std::tan (3.14159265 * mouths[(size_t) (k % 4)][f] / rate), q = 1.0 / (6.0 + 3.0 * f), a1 = 1.0 / (1.0 + w * (w + q)), v3 = x - s2[f], band = a1 * s1[f] + w * a1 * v3, low = s2[f] + w * band;
+            s1[f] = 2.0 * band - s1[f]; s2[f] = 2.0 * low - s2[f]; y += band * q * (f == 0 ? 2.2 : f == 1 ? 1.5 : 0.8);
+        }
+        const float nz = rng.nextFloat() * 2 - 1, hiss = nz - last; last = nz;
+        const float s = (on && syl < 0.05 && k % 2 == 0 ? 0.05f * hiss : 0.0f) + 0.0006f * nz + (line > 1.45 && line < 1.65 ? 0.004f * nz : 0.0f);
+        for (int c = 0; c < 2; ++c) b.setSample (c, i, (float) y * 0.9f + s);
+    }
+    return b;
+}
+// Somebody beatboxing at 120 bpm: kick, hat, snare, hat, and so on. k = kick, s = snare, h = hat.
+static Buf mouth (double sec, double rate = SR)
+{
+    Buf b (2, (int) (sec * rate)); b.clear(); juce::Random rng (5); const char* beat = "khshkkshkhshkhsh";
+    for (int q = 0; q * 0.25 < sec; ++q)
+    {
+        const char what = beat[q % 16]; double p = 0.0; float lp = 0.0f, lp2 = 0.0f;
+        for (int i = 0; i < (int) (0.12 * rate); ++i)
+        {
+            const int at = (int) (q * 0.25 * rate) + i; if (at >= b.getNumSamples()) break;
+            const double t = i / rate; const float nz = rng.nextFloat() * 2 - 1; lp += (nz - lp) * (what == 's' ? 0.3f : 0.55f); lp2 += (nz - lp2) * 0.12f; p += (75.0 + 90.0 * std::exp (-t * 60.0)) / rate;
+            const float x = what == 'k' ? (float) (std::sin (6.283185 * p) * std::exp (-t * 30.0)) * 0.6f + lp2 * 0.15f * (float) std::exp (-t * 200.0) : what == 's' ? (lp - lp2) * 0.5f * (float) std::exp (-t * 28.0) : (nz - lp) * 0.3f * (float) std::exp (-t * 60.0);
+            for (int c = 0; c < 2; ++c) b.addSample (c, at, x);
+        }
+    }
+    return b;
+}
+static bool singsOnly (const juce::String& key)
+{
+    static const juce::StringArray k { "HarmonySquad", "VoiceSwap", "ScreamMachine", "LevelBuddy", "LastWord", "ClickFixer", "PitchMirror", "HumSynth" };
+    return k.contains (key);
+}
+static Buf wavOf (const juce::String& key, double sec, double rate = SR) 
+{
+    if (key == "BeatboxBuddy") return mouth (sec, rate);
+    auto b = singsOnly (key) ? voice (sec, rate) : song (sec, rate);
+    if (key == "ClickFixer") for (int at = 5000; at < b.getNumSamples(); at += 7001) for (int c = 0; c < 2; ++c) b.addSample (c, at, 0.3f);
+    return b;
+}
+
 struct Rig
 {
     FxProcessor proc; Head head; double home = 0.0;
@@ -156,10 +211,10 @@ static void general (const Entry& e)
     const juce::String key (e.key);
     std::cout << "\n===== " << info.name << " =====" << std::endl;
     Rig rig (e);
-    const auto in = info.instrument ? Buf (2, (int) (4.0 * SR)) : song (4.0);
+    const auto in = info.instrument ? Buf (2, (int) (4.0 * SR)) : wavOf (key, 4.0);
     juce::MidiBuffer notes;
     if (info.instrument)
-        for (int k = 0; k < 8; ++k) { const int at = (int) (k * 0.5 * SR), note = 48 + (k * 5) % 24; notes.addEvent (juce::MidiMessage::noteOn (1, note, 0.8f), at); notes.addEvent (juce::MidiMessage::noteOff (1, note), at + (int) (0.4 * SR)); }
+        for (int k = 0; k < 8; ++k) { const int at = (int) (k * 0.5 * SR), note = 48 + (k * 5) % 24; notes.addEvent (juce::MidiMessage::noteOn (1, note, 0.8f), at); notes.addEvent (juce::MidiMessage::noteOff (1, note), at + (int) ((key == "Idol808" && k % 2 == 0 ? 0.6 : 0.4) * SR)); }
 
     if (key == "DropMaker") rig.home = 24.0;      // two bars before a new section
     for (int i = 0; i < rig.proc.getNumPrograms(); ++i)
@@ -180,7 +235,7 @@ static void general (const Entry& e)
     for (double rate : { 44100.0, 96000.0, 192000.0 })
     {
         juce::MidiBuffer m2; for (const auto n : notes) m2.addEvent (n.getMessage(), (int) (n.samplePosition * rate / SR));
-        const auto o = rig.run (info.instrument ? Buf (2, (int) rate) : song (1.0, rate), 512, rate, m2);
+        const auto o = rig.run (info.instrument ? Buf (2, (int) rate) : wavOf (key, 1.0, rate), 512, rate, m2);
         check (finite (o) && std::abs (rms (o, 0, 1.0e9, 0, rate) - rms (base, 0, 1.0)) < 6.0, juce::String (rate / 1000.0, 1) + " kHz sounds alike");
     }
 
@@ -216,6 +271,7 @@ static void general (const Entry& e)
         if (! works) dead.add (q.name);
     }
     if (key == "MixBuddy") { dead.removeString ("Loudness goal"); dead.removeString ("Genre"); }   // these only change the tips
+    if (key == "AcidIdol") dead.removeString ("Scale");      // only for the New line button, tested below
     check (dead.isEmpty(), dead.isEmpty() ? "every control changes the sound" : "these controls do nothing: " + dead.joinIntoString (", "));
 
     // Saving.

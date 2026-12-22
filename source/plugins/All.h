@@ -24,6 +24,27 @@
 #include "plugins/DropMaker.h"
 #include "plugins/HookMachine.h"
 #include "plugins/SampleLab.h"
+#include "plugins/HarmonySquad.h"
+#include "plugins/VoiceSwap.h"
+#include "plugins/RobotChoir.h"
+#include "plugins/ScreamMachine.h"
+#include "plugins/LevelBuddy.h"
+#include "plugins/LastWord.h"
+#include "plugins/OuchRemover.h"
+#include "plugins/ClickFixer.h"
+#include "plugins/HumSynth.h"
+#include "plugins/BeatboxBuddy.h"
+#include "plugins/SceneGuitar.h"
+#include "plugins/RaveBox.h"
+#include "plugins/Idol808.h"
+#include "plugins/AcidIdol.h"
+#include "plugins/ToyBox.h"
+#include "plugins/RubberToys.h"
+#include "plugins/FakeSinger.h"
+#include "plugins/BreakMachine.h"
+#include "plugins/ChordBuddy.h"
+#include "plugins/GameSounds.h"
+#include "plugins/PadLab.h"
 
 namespace msg::fx
 {
@@ -39,6 +60,27 @@ inline std::vector<Entry> allPlugins()
         entry<EchoIdol> ("EchoIdol"), entry<ChordGhost> ("ChordGhost"), entry<WideEyes> ("WideEyes"), entry<DrumEnhancer> ("DrumEnhancer"),
         entry<Maxxer> ("Maxxer"), entry<Dizzy> ("Dizzy"), entry<MixBuddy> ("MixBuddy"),
         entry<IdolSynth> ("IdolSynth"), entry<DrumLab> ("DrumLab"), entry<DropMaker> ("DropMaker"), entry<HookMachine> ("HookMachine"), entry<SampleLab> ("SampleLab"),
+        entry<HarmonySquad> ("HarmonySquad"),
+        entry<VoiceSwap> ("VoiceSwap"),
+        entry<RobotChoir> ("RobotChoir"),
+        entry<ScreamMachine> ("ScreamMachine"),
+        entry<LevelBuddy> ("LevelBuddy"),
+        entry<LastWord> ("LastWord"),
+        entry<OuchRemover> ("OuchRemover"),
+        entry<ClickFixer> ("ClickFixer"),
+        entry<HumSynth> ("HumSynth"),
+        entry<BeatboxBuddy> ("BeatboxBuddy"),
+        entry<SceneGuitar> ("SceneGuitar"),
+        entry<RaveBox> ("RaveBox"),
+        entry<Idol808> ("Idol808"),
+        entry<AcidIdol> ("AcidIdol"),
+        entry<ToyBox> ("ToyBox"),
+        entry<RubberToys> ("RubberToys"),
+        entry<FakeSinger> ("FakeSinger"),
+        entry<BreakMachine> ("BreakMachine"),
+        entry<ChordBuddy> ("ChordBuddy"),
+        entry<GameSounds> ("GameSounds"),
+        entry<PadLab> ("PadLab"),
     };
 }
 } // namespace msg::fx
