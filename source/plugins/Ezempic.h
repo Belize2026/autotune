@@ -77,10 +77,10 @@ public:
     static constexpr double kSeconds = 8.0;
     void startWeighing() { if (weighing.load() == 1) return; heavy.fill (0); heavySide = 0; heard = 0; progress = 0; weighing.store (1, std::memory_order_release); }
     struct Advice { float thick, where, boxy, narrow; };
-    // Compares your voice with an ordinary slim pop vocal.
+    // Compares your voice with ordinary recorded voices (measured with the same bands).
     Advice advice() const
     {
-        static const float slim[kBands] { -14, -7, -3, -1, -2, -3, -5, -8, -10, -12, -13, -15, -18, -21 }; std::array<float, kBands> e {}; double all = 0; for (double q : heavy) all += q; all = std::max (all, 1.0e-12); for (size_t k = 0; k < kBands; ++k) e[k] = 10.0f * (float) std::log10 (heavy[k] / all + 1.0e-7) - slim[k];
+        static const float slim[kBands] { -18, -16, -12, -10, -9, -8, -8, -10, -11.5f, -13.5f, -16, -20, -23, -26 }; std::array<float, kBands> e {}; double all = 0; for (double q : heavy) all += q; all = std::max (all, 1.0e-12); for (size_t k = 0; k < kBands; ++k) e[k] = 10.0f * (float) std::log10 (heavy[k] / all + 1.0e-7) - slim[k];
         float rest = 0; for (size_t k = 7; k < 12; ++k) rest += e[k] / 5.0f; size_t best = kFirstThick; for (size_t k = kFirstThick; k <= 5; ++k) if (e[k] > e[best]) best = k; float sum = 0, at = 0; for (size_t k = kFirstThick; k <= 5; ++k) { const float w = std::pow (10.0f, (e[k] - e[best]) / 6.0f); sum += w; at += w * (float) k; }
         const float over = e[best] - rest; return { juce::jlimit (15.0f, 100.0f, 30.0f + over * 5.0f), juce::jlimit (120.0f, 700.0f, hzOf (0) * std::exp2 (0.5f * at / sum)), juce::jlimit (10.0f, 90.0f, 30.0f + (e[5] - rest) * 5.0f), juce::jlimit (0.0f, 100.0f, 15.0f + 180.0f * (float) (heavySide / std::max (1.0, heard * sr))) };
     }
