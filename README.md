@@ -672,6 +672,30 @@ auval -v aumu Mgsl Blze
 
 On Linux you need these packages first: `libasound2-dev libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxinerama-dev libfreetype6-dev libfontconfig1-dev`.
 
+## Signing the installers
+
+A signed installer opens without the warning. The Mac part is ready and waits for your certificates. Until then everything works as before.
+
+**Mac, once a year:**
+
+1. Join the [Apple Developer Program](https://developer.apple.com/programs/) (99 US dollars a year). You can join as one person. Your legal name is shown as the maker.
+2. In your Apple developer account, make two certificates: **Developer ID Application** and **Developer ID Installer**. This is easiest on a Mac, in Xcode, under Settings, Accounts, Manage Certificates.
+3. In **Keychain Access**, select both certificates with their keys, choose **Export 2 items**, and save them as one `.p12` file with a password.
+4. On [account.apple.com](https://account.apple.com), make an **app-specific password**.
+5. In this repository on GitHub, open **Settings, Secrets and variables, Actions**, and add these five secrets:
+
+| Secret | What goes in |
+| --- | --- |
+| `MAC_CERTIFICATES_P12` | The `.p12` file as text. On a Mac this copies it: `base64 -i certificates.p12 \| pbcopy` |
+| `MAC_CERTIFICATES_PASSWORD` | The password of that file |
+| `APPLE_ID` | The email of your Apple account |
+| `APPLE_TEAM_ID` | The 10 letters and numbers on the Membership page |
+| `APPLE_APP_PASSWORD` | The app-specific password from step 4 |
+
+Never put these in a file, a chat or an email. The next release is then signed, checked by Apple and stamped by `installer/macos/sign.sh`. Builds that are not a release are never signed, and never touch the certificates.
+
+**Windows:** this needs a certificate from a company that checks who you are. New certificates can not be saved as a normal file any more, so the signing happens on the website of that company. The build step depends on which company you pick, so it is not made yet.
+
 ## Tests
 
 There are three test programs.

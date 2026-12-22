@@ -28,6 +28,9 @@ jobs:
             os: windows-2022
           - name: Linux
             os: ubuntu-24.04
+    env:
+      # Real signing only happens for a release, and only when the certificates are saved as GitHub secrets.
+      SIGN_MAC: ${{ secrets.MAC_CERTIFICATES_P12 != '' && (startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')) }}
 
     steps:
       - uses: actions/checkout@v4
@@ -96,6 +99,19 @@ jobs:
             codesign --force --deep -s - "build/${target}_artefacts/Release/VST3/${product}.vst3"
           done < build/plugins.txt
 
+      # With certificates, the plugins get a real signature instead.
+      - name: Sign with Developer ID (macOS)
+        if: runner.os == 'macOS' && env.SIGN_MAC == 'true'
+        env:
+          MAC_CERTIFICATES_P12: ${{ secrets.MAC_CERTIFICATES_P12 }}
+          MAC_CERTIFICATES_PASSWORD: ${{ secrets.MAC_CERTIFICATES_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+        run: |
+          installer/macos/sign.sh start
+          installer/macos/sign.sh plugins build/plugins.txt
+
       # Apple's own checker: the new instruments and a few effects must open and pass.
       - name: Check some AU plugins (macOS)
         if: runner.os == 'macOS'
@@ -107,7 +123,7 @@ jobs:
           killall -9 AudioComponentRegistrar 2>/dev/null || true
           sleep 5
           bad=0
-          for id in "aumu Mgsl" "aumu Mgis" "aumu Mgdl" "aumu Mgdm" "aumu Mghm" "aufx Mgnc" "aufx Mgdv" "aufx Mgmb" "aufx Mgtw" "aumu Mgpl" "aumu Mg88" "aumu Mgfs" "aumu Mgpn" "aumu Mgsp" "aufx Mghs" "aufx Mgmr" "aufx Mglp" "aufx Mgly" "aufx Mgns"; do
+          for id in "aumu Mgsl" "aufx Mg0z" "aumu Mgis" "aumu Mgdl" "aumu Mgdm" "aumu Mghm" "aufx Mgnc" "aufx Mgdv" "aufx Mgmb" "aufx Mgtw" "aumu Mgpl" "aumu Mg88" "aumu Mgfs" "aumu Mgpn" "aumu Mgsp" "aufx Mghs" "aufx Mgmr" "aufx Mglp" "aufx Mgly" "aufx Mgns"; do
             if auval -v $id Blze > auval.txt 2>&1; then echo "ok $id"; else echo "FAILED $id"; tail -30 auval.txt; bad=1; fi
           done
           exit $bad
@@ -203,6 +219,19 @@ jobs:
             args+=(--package "pkg-components/${slug}-AU.pkg" --package "pkg-components/${slug}-VST3.pkg")
           done < build/plugins.txt
           productbuild "${args[@]}" dist-installer/MSG-Installer-macOS.pkg
+
+      # Apple checks the installer. This takes from a few minutes up to an hour.
+      - name: Sign the installer (macOS)
+        if: runner.os == 'macOS' && env.SIGN_MAC == 'true'
+        env:
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+        run: installer/macos/sign.sh installer dist-installer/MSG-Installer-macOS.pkg
+
+      - name: Remove the certificates (macOS)
+        if: always() && runner.os == 'macOS' && env.SIGN_MAC == 'true'
+        run: installer/macos/sign.sh stop
 
       - name: Build installer (Windows)
         if: runner.os == 'Windows'
