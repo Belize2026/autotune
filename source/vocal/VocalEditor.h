@@ -1,6 +1,7 @@
 #pragma once
 #include "msg/EqPanel.h"
 #include "msg/Theme.h"
+#include "vocal/KeyFinder.h"
 #include "vocal/VocalProcessor.h"
 
 namespace msg::vocal
@@ -12,8 +13,10 @@ public:
     explicit KeyCard (juce::AudioProcessorValueTreeState&);
     void paint (juce::Graphics&) override;
     void resized() override;
+    std::function<void()> onFind;
 private:
     juce::OwnedArray<juce::TextButton> buttons;
+    juce::TextButton find { "Find my key" };
     std::unique_ptr<juce::ParameterAttachment> attachment;
 };
 
@@ -65,6 +68,8 @@ public:
     void paint (juce::Graphics&) override;
     void resized() override;
     void showPage (int index);
+    void showKeyFinder (bool);
+    KeyFinder& getKeyFinder() { return keyFinder; }
 private:
     void timerCallback() override;
 
@@ -76,6 +81,7 @@ private:
 
     juce::Component autotunePage, eqPage, vocalPage, fxPage, moreFxPage, glitchPage;
     juce::OwnedArray<juce::Component> autotuneCells, eqCells, vocalCells, fxCells, moreFxCells, glitchCells;
+    KeyFinder keyFinder;
     eq::EqGraph eqGraph;
     eq::EqBandCard eqBand;
 

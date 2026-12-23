@@ -1,4 +1,5 @@
 #pragma once
+#include "msg/Unlock.h"
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_dsp/juce_dsp.h>
 #include "master/Link.h"
@@ -43,6 +44,7 @@ public:
     msg::Curve currentTarget() const;
 
     juce::AudioProcessorValueTreeState apvts;
+    msg::unlock::Lock lock;
     msg::AutoEQ autoEq;
     msg::LoudnessMeter meter;
     msg::eq::SpectrumTap spectrum;

@@ -2,7 +2,7 @@
 
 MSG is a pack of 135 plugins that takes you from an empty project to a finished song. Every control has a short description under it, so you never have to guess.
 
-They all work on Mac (AU and VST3) and Windows (VST3). They also build on Linux.
+They all work on Mac (AU and VST3), Windows (VST3) and Linux (VST3).
 
 ## What is in the pack
 
@@ -217,6 +217,7 @@ Get the installer from the **[latest release](https://github.com/Belize2026/auto
 
 - **Mac**: `MSG-Installer-macOS.pkg`
 - **Windows**: `MSG-Installer-Windows.exe`
+- **Linux**: `MSG-Installer-Linux.run`
 
 Each installer puts in the whole pack.
 
@@ -238,15 +239,35 @@ Each installer puts in the whole pack.
 
 The installers also remove old copies of MSG Master, so you do not end up with both.
 
+### Linux
+
+1. Download the `.run` file.
+2. Open a terminal in that folder and type `bash MSG-Installer-Linux.run`. Do not use sudo.
+3. Read the licence and type `yes`. It puts all the plugins into `.vst3` in your home folder.
+4. Rescan plugins in your DAW, or restart it. You will find them under AutismIdol.
+
+### Your product key
+
+Copies from the shop ask for a key. It is in the email you get when you buy MSG.
+
+1. Open any MSG plugin. Press **Paste** or type your key, then press **Unlock**. You need internet for this one step.
+2. That is all. Every MSG plugin on that computer is unlocked, also without internet.
+
+- One key works on 3 computers. To move it, click the logo at the top left and press **Free up this computer**.
+- With no key you can still try everything. The sound goes quiet for a moment once a minute.
+- MSG sends only the key to the shop. It sends nothing else about you, your computer or your music.
+- Now and then it checks that your key is still good. If there is no internet, it just carries on.
+
 ### Uninstalling
 
 - **Mac**: delete the files from the two folders above.
 - **Windows**: Settings, Apps, Installed apps, MSG, Uninstall.
+- **Linux**: `bash MSG-Installer-Linux.run --uninstall`
 
 ## How to use MSG (vocal)
 
 1. Put MSG on your vocal track.
-2. Go to the **Autotune** tab. Pick the **Key** and **Scale** of your song.
+2. Go to the **Autotune** tab. Pick the **Key** and **Scale** of your song. Not sure? Press **Find my key** (see below).
 3. Pick a preset from the list at the top.
 4. Turn the big **MSG** knob to set how much of the preset you want. 0 is off, 100 is the full preset.
 5. Change anything you like. Every control has a short description under it.
@@ -261,6 +282,19 @@ The window has six tabs:
 - **Glitch**: the Glitch switch, Type, Rate, Glitch mix, Auto glitch, Auto length, Glitch pitch, Glitch filter, Crush, Chop, Chop rate and Tape wobble.
 
 The yellow box on the left shows the note you are being tuned to. The bar under it shows how hard the autotune is pulling. Green means you were nearly in tune. Red means it had to move you a lot.
+
+### Find my key
+
+It works out the key of your song and sets the autotune for you. The button is in the **Key** box on the **Autotune** tab.
+
+1. **Drop your beat** on the box, or press **Open a beat**. This is the best way. Any MP3 or WAV works.
+2. **Or just sing.** Press **Listen to me**, press play, and sing for about 15 seconds.
+3. Read the answer. It says if it is sure or if it is a best guess.
+4. Press **Use**. It sets Key and Scale. Nothing changes until you press it.
+
+If it sounds wrong, press **Try** for the next best answer. If Key Buddy is on your beat, what it heard shows up here too.
+
+Your beat is only read on your own computer. It is never sent anywhere.
 
 ### Ezempic boost
 
@@ -648,7 +682,7 @@ On Windows, copy the `.vst3` folders into `C:\Program Files\Common Files\VST3`.
 
 ## Test builds (every push)
 
-Every push builds everything on GitHub. Go to the repo, then **Actions**, then the latest **Build plugins** run, then **Artifacts**. You need to be signed in to GitHub, and these files are deleted after 90 days. Pushing a version tag such as `v1.0.0` makes a proper release with permanent download links.
+While this repository is public, every push builds everything on GitHub. When it is private, a push only builds and tests the Linux version, because GitHub charges for private builds. To get all three installers, go to **Actions**, **Build plugins**, **Run workflow**. To find the files, go to the repo, then **Actions**, then the latest **Build plugins** run, then **Artifacts**. You need to be signed in to GitHub, and these files are deleted after 90 days. Pushing a version tag such as `v1.0.0` makes a proper release with permanent download links.
 
 ## Building it yourself
 
@@ -670,7 +704,19 @@ auval -v aufx Msgm Blze
 auval -v aumu Mgsl Blze
 ```
 
-On Linux you need these packages first: `libasound2-dev libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxinerama-dev libfreetype6-dev libfontconfig1-dev`.
+On Linux you need these packages first: `libasound2-dev libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxinerama-dev libfreetype6-dev libfontconfig1-dev libcurl4-openssl-dev`.
+
+## Selling it with a product key
+
+The key system works with [Payhip](https://payhip.com). A normal build never asks for a key, so your own copy is always unlocked. Do not share that one.
+
+1. In Payhip, make a digital product and turn on **license keys** for it.
+2. Payhip shows a **product secret key** for that product. In this repository on GitHub, open **Settings, Secrets and variables, Actions**. Save it as a **secret** called `MSG_SHOP_SECRET`. Never put it in a file, a chat or an email.
+3. On the same page, under **Variables**, save the web address of your product as `MSG_SHOP_PAGE`. The **Buy a key** button opens it.
+4. Go to **Actions**, **Build plugins**, **Run workflow**, tick the shop box and run it. The installers that ask for a key have `-shop` in their name.
+5. Try one with a real key before you sell it.
+
+A key stops most copying, but no lock is perfect. Somebody who is good at taking programs apart can get around any of them.
 
 ## Signing the installers
 
@@ -703,6 +749,8 @@ There are three test programs.
 - `HardTuneDspTests` checks the autotune engine on its own (pitch detection, snapping to the key, and pitch shifting).
 - `MSGTests` runs every preset of MSG, MSG Doubler, Master Enhancer and Bass Enhancer on a made-up voice, song and 808. It checks for clipping, broken numbers, timing, autotune accuracy, key and scale, transpose, retune speed, the EQ, tone match, every glitch type, glitch automation, chop timing, every More FX effect, the Doubler and its recording, the Auto EQ, the quick setup, every stem tool, sidechain ducking, Link (genre follow, linked Make room and Balance my stems), the ceiling, the loudness meter, every Bass Enhancer control, its note display, kick duck and pump, and saving settings. It also writes WAV files to listen to and pictures of every window and tab.
 
+  It also checks Find my key in all 24 keys, and the product key with a pretend shop: wrong keys, no internet, copied files and moving to another computer.
+
 - `FxTests` does the same for the other 131 plugins. For each one it checks every preset, that every control changes the sound, saving, 44.1 to 192 kHz, and that it does what it says. For Sample Lab it also checks finding the speed and key, splitting, stretching, and copying a melody.
 
 ```sh
@@ -713,7 +761,7 @@ ctest --test-dir build
 ./build/FxTests_artefacts/Release/FxTests renders
 ```
 
-To test one plugin only, add its name at the end: `vocal`, `doubler`, `master` or `bass` for MSGTests, or a name such as `SampleLab` for FxTests (`list` shows them all).
+To test one plugin only, add its name at the end: `vocal`, `doubler`, `master`, `bass`, `key` or `unlock` for MSGTests, or a name such as `SampleLab` for FxTests (`list` shows them all).
 
 On Linux without a screen, run the last line with `xvfb-run -a` in front.
 
@@ -728,6 +776,8 @@ On Linux without a screen, run the last line with `xvfb-run -a` in front.
 | `source/msg/Glitch.h` | The glitch engine, crush, chop and tape wobble. |
 | `source/msg/Theme.h` | The look: colours, knobs, cards, the top bar and the tabs. |
 | `source/vocal/` | The MSG vocal plugin: settings, presets, sound and window. |
+| `source/vocal/KeyFinder.h`, `KeyEar.h` | Find my key. `source/msg/HeardKey.h` is how Key Buddy passes its answer on. |
+| `source/msg/Unlock.h`, `KeyPanel.h` | The product key and its window. |
 | `source/doubler/` | MSG Doubler: settings, presets, sound, recording and window. |
 | `source/fx/` | The shared base for the 131 smaller plugins: controls, presets, window, filters, delays and pitch tools. |
 | `source/plugins/` | The 131 smaller plugins, one file each. |
@@ -744,7 +794,7 @@ On Linux without a screen, run the last line with `xvfb-run -a` in front.
 | `tests/MsgTests.cpp` | Full tests for MSG, MSG Doubler, Master Enhancer and Bass Enhancer. |
 | `tests/FxTests.cpp`, `FxSpecific.h`, `FxSpecific2.h` | Tests for the other 131. |
 | `tests/Showcase.h`, `Showcase2.h`, `Showcase4.h` | Make three short demo songs using only these plugins (`FxTests renders showcase`, `showcase2` and `showcase4`). |
-| `installer/` | The Mac and Windows installer files. |
+| `installer/` | The Mac, Windows and Linux installer files. |
 
 ## Licence
 

@@ -1,4 +1,5 @@
 #pragma once
+#include "msg/Unlock.h"
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_dsp/juce_dsp.h>
 
@@ -12,6 +13,7 @@
 #include "msg/MsgDSP.h"
 #include "msg/VoxFx.h"
 #include "fx/Tools.h"
+#include "vocal/KeyEar.h"
 #include "vocal/VocalParams.h"
 #include "vocal/VocalPresets.h"
 
@@ -47,11 +49,13 @@ public:
     void setStateInformation (const void* data, int sizeInBytes) override;
 
     juce::AudioProcessorValueTreeState apvts;
+    msg::unlock::Lock lock;
 
     // Live readouts for the window.
     std::atomic<float> detectedHz { 0.0f };    // 0 = no pitch right now
     std::atomic<float> targetHz { 0.0f };
     std::atomic<bool> glitching { false };
+    msg::vocal::KeyEar keyEar;                  // Find my key listens to your notes here
     msg::AutoEQ toneEq;                         // Tone match analysis and gains
     msg::eq::SpectrumTap spectrum;              // after the EQ, for the EQ picture
     double getSampleRateForUi() const { return sr; }

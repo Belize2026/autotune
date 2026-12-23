@@ -359,6 +359,7 @@ void VocalProcessor::updateFilters (const float* v, float fxTone)
 void VocalProcessor::runDetection (bool tuneOn)
 {
     const auto result = detector.detect();
+    keyEar.heard (result.voiced, result.voiced ? hardtune::Quantizer::frequencyToMidi (result.frequencyHz) : 0.0f, (double) detectionHop / sr);
     const double transposeRatio = std::exp2 ((double) transposeParam->load() / 12.0);
 
     if (! tuneOn)
@@ -522,6 +523,7 @@ float VocalProcessor::tuneSample (float x, bool on, bool shifting, float formant
 void VocalProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
 {
     juce::ScopedNoDenormals noDenormals;
+    const msg::unlock::Lock::Quiet quiet (lock, buffer, *this);
     const int numIn = getTotalNumInputChannels();
     const int numOut = getTotalNumOutputChannels();
     const int n = buffer.getNumSamples();

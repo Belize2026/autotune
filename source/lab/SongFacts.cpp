@@ -38,33 +38,13 @@ void newSound (const juce::AudioBuffer<float>& b, std::vector<float>& all, std::
         }
     }
 }
-} // namespace
-
-void findKey (const juce::AudioBuffer<float>& b, int& key, bool& minor)
+// Compares 12 notes with all 24 keys. Time spent outside the key (from share) is a minus.
+void judge (const std::array<double, 12>& chroma, double outside, const std::array<double, 12>& share, KeyGuess& out)
 {
-    static constexpr int order = 13, size = 1 << order;
-    juce::dsp::FFT fft (order);
-    std::vector<float> work ((size_t) size * 2);
-    std::array<double, 12> chroma {};
-    juce::dsp::WindowingFunction<float> window ((size_t) size, juce::dsp::WindowingFunction<float>::hann, false);
-    const int n = b.getNumSamples(), hop = std::max (size / 2, n / 1500);
-    for (int at = 0; at + size <= n; at += hop)
-    {
-        for (int i = 0; i < size; ++i) work[(size_t) i] = mono (b, at + i);
-        std::fill (work.begin() + size, work.end(), 0.0f);
-        window.multiplyWithWindowingTable (work.data(), (size_t) size);
-        fft.performFrequencyOnlyForwardTransform (work.data(), true);
-        for (int k = (int) (60.0 * size / kRate); k < (int) (2000.0 * size / kRate); ++k)
-        {
-            const float m = work[(size_t) k], l = work[(size_t) k - 1], r = work[(size_t) k + 1];
-            if (m < l || m < r || m < 0.5f) continue;
-            const double exact = k + 0.5 * (l - r) / (l - 2.0 * m + r + 1.0e-9), note = 69.0 + 12.0 * std::log2 (exact * kRate / size / 440.0);
-            chroma[(size_t) (((int) std::lround (note) % 12) + 12) % 12] += std::sqrt ((double) m);
-        }
-    }
     static const double maj[12] = { 6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88 }, mn[12] = { 6.33, 2.68, 3.52, 5.38, 2.60, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17 };
-    double best = -10.0, mean = 0.0;
+    double mean = 0.0;
     for (double c : chroma) mean += c / 12.0;
+    std::array<double, 24> score {};
     for (int m = 0; m < 2; ++m)
         for (int k = 0; k < 12; ++k)
         {
@@ -72,9 +52,80 @@ void findKey (const juce::AudioBuffer<float>& b, int& key, bool& minor)
             double pm = 0.0, dot = 0.0, a = 0.0, c = 0.0;
             for (int i = 0; i < 12; ++i) pm += p[i] / 12.0;
             for (int i = 0; i < 12; ++i) { const double x = chroma[(size_t) ((i + k) % 12)] - mean, y = p[i] - pm; dot += x * y; a += x * x; c += y * y; }
-            const double score = dot / std::sqrt (a * c + 1.0e-12);
-            if (score > best) { best = score; key = k; minor = m == 1; }
+            double wrong = 0.0;
+            if (outside > 0.0) for (int i : { 1, 3, 6, 8, 10 }) wrong += share[(size_t) ((i + k + (m ? 3 : 0)) % 12)];
+            score[(size_t) (m * 12 + k)] = dot / std::sqrt (a * c + 1.0e-12) - outside * wrong;
         }
+    const int best = (int) (std::max_element (score.begin(), score.end()) - score.begin());
+    out.ok = true; out.key = best % 12; out.minor = best >= 12;
+    // The relative key has the same seven notes, so it is not a wrong answer for an autotune.
+    const int twin = out.minor ? (out.key + 3) % 12 : 12 + (out.key + 9) % 12;
+    int next = -1;
+    for (int k = 0; k < 24; ++k) if (k != best && k != twin && (next < 0 || score[(size_t) k] > score[(size_t) next])) next = k;
+    out.nextKey = next % 12; out.nextMinor = next >= 12;
+    out.lead = (float) (score[(size_t) best] - score[(size_t) next]);
+    out.fit = (float) score[(size_t) best];
+}
+} // namespace
+
+KeyGuess guessKey (const juce::AudioBuffer<float>& b, double rate)
+{
+    KeyGuess out;
+    static constexpr int order = 13, size = 1 << order;
+    const int n = b.getNumSamples();
+    if (n < size) return out;
+    juce::dsp::FFT fft (order);
+    std::vector<float> work ((size_t) size * 2);
+    juce::dsp::WindowingFunction<float> window ((size_t) size, juce::dsp::WindowingFunction<float>::hann, false);
+    struct Peak { float note, weight; };
+    std::vector<Peak> peaks;
+    std::complex<double> lean;
+    const int hop = std::max (size / 2, n / 1500);
+    for (int at = 0; at + size <= n; at += hop)
+    {
+        for (int i = 0; i < size; ++i) work[(size_t) i] = mono (b, at + i);
+        std::fill (work.begin() + size, work.end(), 0.0f);
+        window.multiplyWithWindowingTable (work.data(), (size_t) size);
+        fft.performFrequencyOnlyForwardTransform (work.data(), true);
+        for (int k = (int) (60.0 * size / rate); k < (int) (2000.0 * size / rate); ++k)
+        {
+            const float m = work[(size_t) k], l = work[(size_t) k - 1], r = work[(size_t) k + 1];
+            if (m < l || m < r || m < 0.5f) continue;
+            const double exact = k + 0.5 * (l - r) / (l - 2.0 * m + r + 1.0e-9), note = 69.0 + 12.0 * std::log2 (exact * rate / size / 440.0);
+            peaks.push_back ({ (float) note, std::sqrt (m) });
+            // Low notes are too blurry to say how the song is tuned.
+            if (note > 57.0) lean += std::polar (std::sqrt ((double) m), 2.0 * juce::MathConstants<double>::pi * note);
+        }
+    }
+    if (peaks.empty()) return out;
+    // Sped up songs often sit between two piano notes. Move the grid to where the song is.
+    const double off = std::arg (lean) / (2.0 * juce::MathConstants<double>::pi);
+    out.cents = (float) (off * 100.0);
+    std::array<double, 12> chroma {};
+    for (const auto& p : peaks) chroma[(size_t) (((int) std::lround (p.note - off) % 12) + 12) % 12] += p.weight;
+
+    judge (chroma, 0.0, chroma, out);
+    return out;
+}
+
+KeyGuess guessKey (const std::array<float, 12>& notes)
+{
+    KeyGuess out;
+    double all = 0.0;
+    std::array<double, 12> soft {}, share {};
+    for (float n : notes) all += n;
+    if (all <= 0.0) return out;
+    // A few long notes must not decide everything, so the time counts less and less.
+    for (size_t i = 0; i < 12; ++i) { share[i] = notes[i] / all; soft[i] = std::sqrt (share[i]); }
+    // Singing notes outside the key counts against it.
+    judge (soft, 3.0, share, out);
+    return out;
+}
+
+void findKey (const juce::AudioBuffer<float>& b, int& key, bool& minor)
+{
+    const auto g = guessKey (b, kRate);
+    if (g.ok) { key = g.key; minor = g.minor; }
 }
 
 juce::String keyName (int key, bool minor)

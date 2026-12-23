@@ -333,6 +333,8 @@ static void general (const Entry& e)
 
 int main (int argc, char** argv)
 {
+    heardkey::keepPrivate = true;
+    unlock::shop().secret = {};       // a shop build has a lock, and the tests listen for longer than a minute
     strings::keepPrivate = true;      // the tests leave the real strings alone
     juce::ScopedJuceInitialiser_GUI gui;
     outDir = juce::File::getCurrentWorkingDirectory().getChildFile (argc > 1 ? argv[1] : "fx-renders");

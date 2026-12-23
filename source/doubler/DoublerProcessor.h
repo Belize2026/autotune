@@ -1,4 +1,5 @@
 #pragma once
+#include "msg/Unlock.h"
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_dsp/juce_dsp.h>
 
@@ -45,6 +46,7 @@ public:
     int getTakeNumber() const { return take.load(); }
 
     juce::AudioProcessorValueTreeState apvts;
+    msg::unlock::Lock lock;
     msg::doubler::Capture capture;
     std::atomic<float> outputLevel { 0.0f };
     double getSampleRateForUi() const { return sr; }

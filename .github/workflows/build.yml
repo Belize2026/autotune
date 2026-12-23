@@ -10,6 +10,11 @@ on:
         description: "Publish a release with this tag (e.g. v1.0.0); leave empty to just build"
         required: false
         default: ""
+      shop:
+        description: "Make the installers for the shop. These ask for a product key."
+        type: boolean
+        required: false
+        default: false
 
 env:
   MSG_VERSION: "1.0.0"
@@ -20,14 +25,11 @@ jobs:
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
+      # GitHub charges for builds in a private repo, and Mac is the most expensive.
+      # So a private repo builds only Linux by itself. All three are built for a version tag,
+      # or when somebody presses "Run workflow" on the Actions page.
       matrix:
-        include:
-          - name: macOS
-            os: macos-15
-          - name: Windows
-            os: windows-2022
-          - name: Linux
-            os: ubuntu-24.04
+        include: ${{ fromJSON((github.event.repository.private && github.event_name == 'push' && !startsWith(github.ref, 'refs/tags/v')) && '[{"name":"Linux","os":"ubuntu-24.04"}]' || '[{"name":"macOS","os":"macos-15"},{"name":"Windows","os":"windows-2022"},{"name":"Linux","os":"ubuntu-24.04"}]') }}
     env:
       # Real signing only happens for a release, and only when the certificates are saved as GitHub secrets.
       SIGN_MAC: ${{ secrets.MAC_CERTIFICATES_P12 != '' && (startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')) }}
@@ -42,12 +44,20 @@ jobs:
           sudo apt-get install -y --no-install-recommends \
             libasound2-dev libx11-dev libxext-dev libxrandr-dev \
             libxcursor-dev libxinerama-dev libfreetype6-dev libfontconfig1-dev \
-            xvfb xauth
+            libcurl4-openssl-dev xvfb xauth
 
       # The full sound tests run on Linux only (they need a screen for the window pictures).
       - name: Configure
         shell: bash
+        env:
+          # Without these the plugins never ask for a key. The secret is saved in the repo settings, never in a file.
+          MSG_SHOP_SECRET: ${{ inputs.shop && secrets.MSG_SHOP_SECRET || '' }}
+          MSG_SHOP_PAGE: ${{ inputs.shop && vars.MSG_SHOP_PAGE || '' }}
         run: |
+          if [ "${{ inputs.shop }}" = "true" ] && [ -z "$MSG_SHOP_SECRET" ]; then
+            echo "Save MSG_SHOP_SECRET in the repo settings first, or the shop copies would not ask for a key." >&2
+            exit 1
+          fi
           TESTS=OFF
           if [ "$RUNNER_OS" = "Linux" ]; then TESTS=ON; fi
           cmake -B build -DCMAKE_BUILD_TYPE=Release -DMSG_COPY_PLUGIN=OFF -DMSG_BUILD_TESTS=$TESTS
@@ -73,7 +83,7 @@ jobs:
           FX="$(find build -name FxTests -type f -perm -u+x | head -1)"
           # One part per line, a few at a time. Any failure fails the step.
           {
-            for part in vocal doubler master bass; do echo "$MSG $part"; done
+            for part in vocal doubler master bass key unlock; do echo "$MSG $part"; done
             for part in $("$FX" test-renders list); do echo "$FX $part"; done
           } > parts.txt
           set +e
@@ -263,11 +273,18 @@ jobs:
         run: |
           & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" /O"dist-installer" "/DAppVersion=$env:MSG_VERSION" installer\windows\MSG.iss
 
+      # One file that copies all the plugins into ~/.vst3. It is tried out in an empty home folder.
+      - name: Build installer (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          mkdir dist-installer
+          installer/linux/make.sh stage "$MSG_VERSION" dist-installer/MSG-Installer-Linux.run
+          installer/linux/test.sh dist-installer/MSG-Installer-Linux.run stage
+
       - name: Upload installer
-        if: runner.os != 'Linux'
         uses: actions/upload-artifact@v4
         with:
-          name: MSG-Installer-${{ matrix.name }}
+          name: MSG-Installer-${{ matrix.name }}${{ inputs.shop && '-shop' || '' }}
           path: dist-installer/
           if-no-files-found: error
 
@@ -279,7 +296,7 @@ jobs:
   # ------------------------------------------------------------------
   release:
     name: Publish release
-    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '' && !inputs.shop)
     needs: build
     runs-on: ubuntu-24.04
     permissions:
@@ -295,6 +312,7 @@ jobs:
           cp artifacts/MSG-Installer-macOS/MSG-Installer-macOS.pkg release/
           cp artifacts/MSG-Installer-Windows/MSG-Installer-Windows.exe release/
           cp artifacts/MSG-macOS/*.zip release/
+          cp artifacts/MSG-Installer-Linux/MSG-Installer-Linux.run release/
           cp artifacts/MSG-Windows/*.zip release/
           cp artifacts/MSG-Linux/*.zip release/
           ls -l release
@@ -329,6 +347,9 @@ jobs:
             It installs every VST3 plugin into `C:\Program Files\Common Files\VST3`.
             Then rescan your plugins in your DAW.
 
+            **Linux:** download `MSG-Installer-Linux.run`, open a terminal in that folder and type
+            `bash MSG-Installer-Linux.run`. It installs every VST3 plugin into `~/.vst3`.
+
             The zip files are the plugins on their own, if you prefer to copy them in yourself.
             The README says where they go.
 
@@ -346,9 +367,10 @@ jobs:
 
       # Check the download links actually work before calling it done.
       - name: Verify download links
+        if: ${{ !github.event.repository.private }}
         run: |
           sleep 15
-          for file in MSG-Installer-macOS.pkg MSG-Installer-Windows.exe; do
+          for file in MSG-Installer-macOS.pkg MSG-Installer-Windows.exe MSG-Installer-Linux.run; do
             code=$(curl -s -o /dev/null -w "%{http_code}" -L \
               "https://github.com/${{ github.repository }}/releases/latest/download/$file")
             echo "$file -> HTTP $code"

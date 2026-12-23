@@ -192,6 +192,7 @@ void FxProcessor::prepareToPlay (double sampleRate, int)
 void FxProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
 {
     juce::ScopedNoDenormals noDenormals;
+    const msg::unlock::Lock::Quiet quiet (lock, buffer, *this);
     const int n = buffer.getNumSamples();
     if (buffer.getNumChannels() < 2) return;
     if (info.instrument)

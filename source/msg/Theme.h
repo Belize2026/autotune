@@ -367,6 +367,8 @@ public:
     }
 
     std::function<void()> onPresetChosen;
+    std::function<void()> onLogo;               // your product key lives behind the logo
+    void mouseUp (const juce::MouseEvent& e) override { if (onLogo && e.mouseWasClicked() && e.x < 160) onLogo(); }
 
 private:
     void choose (int index)
@@ -427,6 +429,12 @@ inline void layoutGrid (juce::Array<juce::Component*> items, juce::Rectangle<int
         items[i]->setBounds (area.getX() + (i % cols) * (cw + gap), area.getY() + (i / cols) * (ch + gap), cw, ch);
 }
 
+} // namespace msg
+
+#include "msg/KeyPanel.h"
+
+namespace msg
+{
 // Scales a fixed-size layout to whatever size the plugin window is.
 template <typename ContentType>
 class ScaledEditor : public juce::AudioProcessorEditor
@@ -438,6 +446,12 @@ public:
     {
         setLookAndFeel (&look);
         addAndMakeVisible (content);
+        if (unlock::needsKey())
+        {
+            keyPanel = std::make_unique<KeyPanel>();
+            addAndMakeVisible (*keyPanel);
+            for (auto* c : content.getChildren()) if (auto* bar = dynamic_cast<TopBar*> (c)) bar->onLogo = [this] { keyPanel->show(); };
+        }
         calm::windows().add (this);
         sendLookAndFeelChange();
         setResizable (true, true);
@@ -453,14 +467,17 @@ public:
     {
         content.setTransform (juce::AffineTransform::scale ((float) getWidth() / (float) content.baseW));
         content.setBounds (0, 0, content.baseW, content.baseH);
+        if (keyPanel != nullptr) { keyPanel->setTransform (content.getTransform()); keyPanel->setBounds (content.getBounds()); }
     }
     void paint (juce::Graphics& g) override { g.fillAll (colours::ink); }
 
     ContentType& getContent() { return content; }
+    KeyPanel* getKeyPanel() { return keyPanel.get(); }      // only when this copy needs a key
 
 private:
     struct Start { Start() { calm::load(); } } start;     // first, so everything is made in the right colours
     Look look;
     ContentType content;
+    std::unique_ptr<KeyPanel> keyPanel;
 };
 } // namespace msg

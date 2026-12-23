@@ -1,4 +1,5 @@
 #pragma once
+#include "msg/Unlock.h"
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_dsp/juce_dsp.h>
 #include "bass/BassDSP.h"
@@ -38,6 +39,7 @@ public:
     void setStateInformation (const void* data, int sizeInBytes) override;
 
     juce::AudioProcessorValueTreeState apvts;
+    msg::unlock::Lock lock;
     msg::eq::SpectrumTap spectrum;
     std::atomic<float> noteHz { 0.0f };          // the note being played, 0 if none
     std::atomic<float> phoneShareDb { -100.0f }; // how loud the part a phone can play is, next to the whole bass

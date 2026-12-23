@@ -584,7 +584,7 @@ t: Leave *Off when exporting* on. Nobody wants their song to sound like a kitche
 w: Put it on a beat and it tells you the key, the speed and which notes are safe to sing. It also says what to choose in your autotune.
 1: Put it on the beat and press play.
 2: Wait a moment. Read the big answer.
-3: Copy the key and scale into MSG.
+3: Open MSG, press *Find my key* and press *Use*. Key Buddy already told it the answer.
 t: Turn up *Hum* and it hums the key quietly, so you can find your first note. Turn it off before you export.
 @Song Map
 w: You have 8 bars and you love them. This turns them into a song. It shows what comes next and makes the drop hit.

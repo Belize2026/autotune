@@ -41,10 +41,14 @@ KeyCard::KeyCard (juce::AudioProcessorValueTreeState& state)
             buttons[k]->setToggleState (k == sel, juce::dontSendNotification);
     });
     attachment->sendInitialUpdate();
+    find.setTooltip ("Works out the key of your song from your beat or your voice.");
+    find.onClick = [this] { if (onFind) onFind(); };
+    addAndMakeVisible (find);
 }
 
 void KeyCard::resized()
 {
+    find.setBounds (getWidth() - 20 - 116, 8, 116, 27);
     const int x0 = 14, y0 = 40, gap = 6;
     const int bw = (getWidth() - 34 - gap * 5) / 6, bh = 34;
     for (int k = 0; k < 12; ++k)
@@ -56,7 +60,7 @@ void KeyCard::paint (juce::Graphics& g)
     drawCard (g, getLocalBounds().toFloat());
     g.setColour (colours::ink);
     g.setFont (font (18.0f, true));
-    g.drawText ("Key", 14, 10, getWidth() - 28, 24, juce::Justification::left);
+    g.drawText ("Key", 14, 10, 90, 24, juce::Justification::left);
     g.setColour (colours::mute);
     g.setFont (font (14.5f));
     g.drawFittedText (kKeyDesc, 14, 120, getWidth() - 32, getHeight() - 128, juce::Justification::topLeft, 3, 1.0f);
@@ -154,6 +158,7 @@ void GlitchCard::paint (juce::Graphics& g)
 VocalContent::VocalContent (VocalProcessor& p)
     : proc (p),
       top (p, loadLogo(), "MSG"),
+      keyFinder (p.apvts, p.keyEar),
       eqGraph (p.apvts, p.spectrum, [&p] { return p.getSampleRateForUi(); }),
       eqBand (p.apvts)
 {
@@ -240,6 +245,9 @@ VocalContent::VocalContent (VocalProcessor& p)
         }
 
     for (auto* c : autotuneCells) autotunePage.addAndMakeVisible (c);
+    autotunePage.addChildComponent (keyFinder);
+    if (auto* k = dynamic_cast<KeyCard*> (autotuneCells[1])) k->onFind = [this] { showKeyFinder (true); };
+    keyFinder.onClose = [this] { showKeyFinder (false); };
     eqPage.addAndMakeVisible (eqGraph);
     eqPage.addAndMakeVisible (eqBand);
     for (auto* c : eqCells) eqPage.addAndMakeVisible (c);
@@ -259,6 +267,13 @@ void VocalContent::showPage (int index)
 {
     int i = 0;
     for (auto* pg : { &autotunePage, &eqPage, &vocalPage, &fxPage, &moreFxPage, &glitchPage }) pg->setVisible (index == i++);
+}
+
+// The key finder takes the place of the Autotune page until you close it.
+void VocalContent::showKeyFinder (bool wanted)
+{
+    for (auto* c : autotuneCells) c->setVisible (! wanted);
+    keyFinder.setVisible (wanted);
 }
 
 void VocalContent::timerCallback()
@@ -295,6 +310,7 @@ void VocalContent::resized()
     const auto area = page.withZeroOrigin();
     const int gap = 10;
 
+    keyFinder.setBounds (area);
     // Autotune: switch, key, scale and Ezempic boost on top; four knobs; four harmony voices.
     {
         const int w = area.getWidth();

@@ -1,5 +1,6 @@
 // Runs every preset of MSG, MSG Doubler and Master Enhancer on made-up audio, checks the results,
 // and writes WAV files and pictures of every window so a person can listen and look.
+#include <juce_cryptography/juce_cryptography.h>
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <juce_audio_utils/juce_audio_utils.h>
 #include "Window.h"
@@ -1702,17 +1703,223 @@ static void boostDemo (const juce::File& outDir, const juce::File& voiceFile)
     }
 }
 
+//==============================================================================
+// Sings a tune in a key. Home and the fifth are longest, like in most songs. Every note is a bit out of tune.
+static juce::AudioBuffer<float> singIn (int key, bool minor, float sloppy)
+{
+    static const int major[] = { 0, 2, 4, 5, 7, 9, 11 }, minorNotes[] = { 0, 2, 3, 5, 7, 8, 10 };
+    static const int tune[] = { 0, 2, 4, 3, 1, 0, 4, 5, 4, 2, 6, 0, 2, 1, 0, 4, 2, 0 };
+    static const double length[] = { 1.2, 0.7, 1.1, 0.6, 0.6, 1.2, 0.9, 0.6, 1.0, 0.8, 0.5, 1.3, 0.8, 0.6, 1.1, 1.0, 0.8, 1.6 };
+    juce::AudioBuffer<float> all (1, (int) (17.0 * SR)); all.clear();
+    juce::Random dice (key * 2 + (minor ? 1 : 0)); int at = 0;
+    for (int i = 0; i < 18; ++i)
+    {
+        const int note = 48 + key + (minor ? minorNotes : major)[tune[i]];
+        const auto v = makeVoice (length[i] - 0.06, sloppy * (dice.nextFloat() * 2.0f - 1.0f), true, note);
+        const int len = std::min (v.getNumSamples(), all.getNumSamples() - at); if (len <= 0) break;
+        all.copyFrom (0, at, v, 0, 0, len); at += (int) (length[i] * SR);
+    }
+    return all;
+}
+
+// A small beat: four chords, a bass and some noise for the drums.
+static juce::AudioBuffer<float> beatIn (int key, bool minor, float cents)
+{
+    static const int major[] = { 0, 2, 4, 5, 7, 9, 11 }, minorNotes[] = { 0, 2, 3, 5, 7, 8, 10 };
+    static const int walk[2][4] = { { 0, 4, 5, 3 }, { 0, 5, 2, 6 } };
+    juce::AudioBuffer<float> b (2, (int) (16.0 * SR)); b.clear(); juce::Random noise (5);
+    double phase[4] {};
+    for (int i = 0; i < b.getNumSamples(); ++i)
+    {
+        const double t = i / SR; const int step = walk[minor ? 1 : 0][(int) (t / 2.0) % 4]; float x = 0.0f;
+        for (int v = 0; v < 4; ++v)
+        {
+            const int d = v == 3 ? step : step + v * 2, note = key + (minor ? minorNotes : major)[d % 7] + 12 * (d / 7) + (v == 3 ? 36 : 60);
+            phase[v] += 440.0 * std::pow (2.0, (note + cents / 100.0 - 69.0) / 12.0) / SR; phase[v] -= std::floor (phase[v]);
+            x += (float) (2.0 * phase[v] - 1.0) * (v == 3 ? 0.2f : 0.1f);
+        }
+        const double beat = std::fmod (t, 0.5); x += (noise.nextFloat() - 0.5f) * 0.5f * (float) std::exp (-beat * 40.0);
+        b.setSample (0, i, x); b.setSample (1, i, x);
+    }
+    return b;
+}
+
+// Find my key, the key finder on the Autotune page.
+static void testKey (const juce::File& outDir)
+{
+    using namespace msg;
+    std::cout << "\n===== Find my key =====" << std::endl;
+    auto notesOf = [] (int key, bool minor) { return minor ? (key + 3) % 12 : key; };      // relative keys share their notes
+    {
+        int right = 0, same = 0, close = 0;
+        for (int k = 0; k < 24; ++k) { const auto g = lab::guessKey (beatIn (k % 12, k > 11, 0.0f), SR); right += g.ok && g.key == k % 12 && g.minor == (k > 11); same += g.ok && notesOf (g.key, g.minor) == notesOf (k % 12, k > 11); }
+        check (same == 24, "a beat in every key: right notes in " + juce::String (same) + " of 24, exact name in " + juce::String (right));
+        same = 0;
+        for (int k = 0; k < 24; ++k) { const auto g = lab::guessKey (beatIn (k % 12, k > 11, 38.0f), SR); same += g.ok && notesOf (g.key, g.minor) == notesOf (k % 12, k > 11); close += std::abs (g.cents - 38.0f) < 6.0f; }
+        check (same == 24 && close == 24, "a sped up beat, tuned 38 cents high: right notes in " + juce::String (same) + " of 24, tuning seen in " + juce::String (close));
+    }
+    auto sing = [&] (const juce::AudioBuffer<float>& in, bool tuneOn, int preset)
+    {
+        VocalProcessor p; p.setPlayConfigDetails (1, 2, SR, 512); p.prepareToPlay (SR, 512); p.setCurrentProgram (preset); setParam (p.apvts, "power", tuneOn ? 1.0f : 0.0f);
+        p.keyEar.start(); run (p, in, 1); return std::make_pair (lab::guessKey (p.keyEar.notes()), p.keyEar.seconds());
+    };
+    {
+        int same = 0; double least = 100.0;
+        for (int k = 0; k < 24; ++k) { const auto [g, secs] = sing (singIn (k % 12, k > 11, 30.0f), k % 2 == 0, k % 5); same += g.ok && notesOf (g.key, g.minor) == notesOf (k % 12, k > 11); least = std::min (least, secs); }
+        check (same == 24, "a singer in every key, up to 30 cents out of tune: right notes in " + juce::String (same) + " of 24"); check (least > 8.0, "it counts the singing: at least " + juce::String (least, 1) + " seconds");
+    }
+    {
+        const auto in = singIn (9, true, 0.0f); VocalProcessor a, b; for (auto* p : { &a, &b }) { p->setPlayConfigDetails (1, 2, SR, 512); p->prepareToPlay (SR, 512); } b.keyEar.start();
+        const auto x = run (a, in, 1), y = run (b, in, 1); float most = 0.0f; for (int i = 0; i < x.getNumSamples(); ++i) most = std::max (most, std::abs (x.getSample (0, i) - y.getSample (0, i)));
+        check (most == 0.0f, "listening does not change your sound"); check (a.keyEar.seconds() == 0.0, "it only listens when you ask");
+        juce::AudioBuffer<float> hush (1, (int) (3.0 * SR)); juce::Random r (3); for (int i = 0; i < hush.getNumSamples(); ++i) hush.setSample (0, i, (r.nextFloat() - 0.5f) * 0.2f);
+        VocalProcessor c; c.setPlayConfigDetails (1, 2, SR, 512); c.prepareToPlay (SR, 512); c.keyEar.start(); run (c, hush, 1); check (c.keyEar.seconds() < 0.3, "noise is not singing");
+    }
+    {
+        const auto song = outDir.getChildFile ("key beat in D# minor.wav"); writeWav (beatIn (3, true, 0.0f), song);
+        VocalProcessor p; p.setPlayConfigDetails (1, 2, SR, 512); p.prepareToPlay (SR, 512); auto ed = openWindow (p); ed->setSize (1100, 740);
+        auto& page = dynamic_cast<VocalEditor&> (*ed).getContent(); auto& finder = page.getKeyFinder();
+        auto shot = [&] (const char* name) { auto img = ed->createComponentSnapshot (ed->getLocalBounds()); auto f = outDir.getChildFile (juce::String ("window MSG key ") + name + ".png"); f.deleteFile(); juce::FileOutputStream os (f); juce::PNGImageFormat().writeImageToStream (img, os); };
+        page.showKeyFinder (true); check (finder.isVisible(), "it opens"); shot ("1 start");
+        const auto reading = vocal::KeyFinder::readBeat (song); finder.show (song.getFileName(), reading); check (notesOf (reading.guess.key, reading.guess.minor) == notesOf (3, true), "it reads a beat file in D# minor (same notes as F# major): " + lab::keyName (reading.guess.key, reading.guess.minor)); shot ("2 beat");
+        finder.choose (3, true);
+        check (juce::roundToInt (p.apvts.getRawParameterValue ("key")->load()) == 3 && juce::String (vocal::kScaleNames[(size_t) p.apvts.getRawParameterValue ("scale")->load()]) == "Minor", "and sets the autotune to D# minor"); shot ("3 chosen");
+        finder.choose (7, false); check (juce::roundToInt (p.apvts.getRawParameterValue ("key")->load()) == 7 && juce::String (vocal::kScaleNames[(size_t) p.apvts.getRawParameterValue ("scale")->load()]) == "Major", "or to G major");
+        const auto broken = outDir.getChildFile ("key broken.wav"); broken.replaceWithText ("this is not a song"); const auto bad = vocal::KeyFinder::readBeat (broken); check (! bad.opened, "a broken file is refused"); finder.show (broken.getFileName(), bad); shot ("4 broken"); broken.deleteFile();
+        finder.listen (true); run (p, singIn (9, true, 20.0f), 1); finder.refresh(); check (finder.answer().ok && notesOf (finder.answer().key, finder.answer().minor) == 0, "it hears A minor in a voice (same notes as C major): " + lab::keyName (finder.answer().key, finder.answer().minor)); shot ("5 voice");
+        page.showKeyFinder (false); check (! p.keyEar.listening(), "closing it stops the listening");
+    }
+    {
+        const auto real = heardkey::file(); const bool was = heardkey::keepPrivate; heardkey::file() = outDir.getChildFile ("heard key.txt"); heardkey::keepPrivate = false;
+        heardkey::write (10, true); auto n = heardkey::read(); check (n.ok && n.key == 10 && n.minor && n.minutesAgo == 0, "Key Buddy can pass its key on");
+        heardkey::file().setLastModificationTime (juce::Time::getCurrentTime() - juce::RelativeTime::hours (13)); check (! heardkey::read().ok, "an old one is ignored");
+        heardkey::file().replaceWithText ("99 minor"); check (! heardkey::read().ok, "a broken one is ignored"); heardkey::file().replaceWithText (""); check (! heardkey::read().ok, "an empty one too");
+        heardkey::file().deleteFile(); heardkey::file() = real; heardkey::keepPrivate = was;
+    }
+}
+
+//==============================================================================
+// Lets the window do its waiting work. Only used in these tests, and they only run on Linux.
+namespace juce::detail { bool dispatchNextMessageOnSystemQueue (bool returnIfNoPendingMessages); }
+
+// A pretend shop that answers like the real one, so the tests need no internet and no account.
+struct PretendShop : juce::Thread
+{
+    PretendShop() : juce::Thread ("shop") { for (port = 38211; port < 38300 && ! ear.createListener (port, "127.0.0.1"); ++port) {} startThread(); }
+    ~PretendShop() override { signalThreadShouldExit(); ear.close(); stopThread (4000); }
+    void run() override
+    {
+        while (! threadShouldExit())
+        {
+            std::unique_ptr<juce::StreamingSocket> s (ear.waitForNextConnection()); if (s == nullptr) continue;
+            juce::String text; char c[2048];
+            auto whole = [&] { const int cut = text.indexOf ("\r\n\r\n"); return cut >= 0 && text.length() - cut - 4 >= text.fromFirstOccurrenceOf ("Content-Length:", false, true).getIntValue(); };
+            while (! whole()) { if (s->waitUntilReady (true, 2000) != 1) break; const int n = s->read (c, 2047, false); if (n <= 0) break; text << juce::String::fromUTF8 (c, n); }
+            const juce::ScopedLock l (lock); seen.add (text); ++asked;
+            const auto first = text.upToFirstOccurrenceOf ("\r\n", false, false), sent = first + "\n" + text.fromFirstOccurrenceOf ("\r\n\r\n", false, false);
+            const auto asks = juce::URL::removeEscapeChars (sent.fromFirstOccurrenceOf ("license_key=", false, false).upToFirstOccurrenceOf (" ", false, false).trim());
+            juce::String body = "{\"error\":\"no such key\"}"; int code = broken ? 503 : 404;
+            const bool allowed = text.containsIgnoreCase ("product-secret-key: test secret");
+            if (! broken && allowed && asks == "AAAA-BBBB")
+            {
+                if (first.startsWith ("PUT /usage")) ++uses; if (first.startsWith ("PUT /decrease")) uses = std::max (0, uses - 1);
+                code = 200; body = "{\"data\":{\"enabled\":" + juce::String (enabled ? "true" : "false") + ",\"license_key\":\"AAAA-BBBB\",\"uses\":" + juce::String (uses) + "}}";
+            }
+            const auto out = "HTTP/1.1 " + juce::String (code) + " X\r\nContent-Type: application/json\r\nConnection: close\r\nContent-Length: " + juce::String (body.length()) + "\r\n\r\n" + body;
+            s->write (out.toRawUTF8(), (int) out.getNumBytesAsUTF8());
+        }
+    }
+    juce::StreamingSocket ear; int port = 0; juce::CriticalSection lock; juce::StringArray seen; int asked = 0, uses = 0; bool enabled = true, broken = false;
+};
+
+// The product key.
+static void testUnlock (const juce::File& outDir)
+{
+    using namespace msg;
+    std::cout << "\n===== Product key =====" << std::endl;
+    check (! unlock::needsKey(), "a normal build never asks for a key");
+    juce::AudioBuffer<float> tone (2, (int) (62.0 * SR)); for (int i = 0; i < tone.getNumSamples(); ++i) for (int c = 0; c < 2; ++c) tone.setSample (c, i, 0.25f * std::sin ((float) i * 0.05f));
+    // Plays a tone through a plugin as if the song starts at `from` seconds, and says how loud 58 seconds and the rest are.
+    auto listen = [&] (juce::AudioProcessor& p, double from, juce::AudioBuffer<float>& out) { FakeHead head; out = run (p, tone, 2, 512, &head, (juce::int64) (from * SR)); };
+    auto level = [&] (const juce::AudioBuffer<float>& b, double at) { return b.getMagnitude (0, (int) (at * SR), (int) (0.5 * SR)); };
+    juce::AudioBuffer<float> plain, out;
+    { VocalProcessor p; listen (p, 0.0, plain); check (level (plain, 57.8) > 0.02f, "and never goes quiet"); auto ed = openWindow (p); check (dynamic_cast<VocalEditor&> (*ed).getKeyPanel() == nullptr, "and has no key window"); }
+
+    const auto old = unlock::shop(); PretendShop server; auto& s = unlock::shop();
+    s.secret = "test secret"; s.page = "https://example.com"; s.server = "http://127.0.0.1:" + juce::String (server.port) + "/"; s.file = outDir.getChildFile ("test key.txt"); s.computer = "computer one"; s.file.deleteFile(); unlock::look();
+    check (unlock::needsKey() && ! unlock::unlocked(), "a shop build starts locked");
+    {
+        VocalProcessor p; listen (p, 0.0, out); check (level (out, 57.8) == 0.0f, "without a key it goes quiet for a moment"); float most = 0.0f; for (int i = 0; i < (int) (56.9 * SR); ++i) most = std::max (most, std::abs (out.getSample (0, i) - plain.getSample (0, i))); check (most == 0.0f, "and the rest is exactly the same sound"); check (level (out, 59.5) > 0.02f, "and it comes back");
+        float jump = 0.0f, usual = 0.0f; for (int i = 1; i < out.getNumSamples(); ++i) { jump = std::max (jump, std::abs (out.getSample (0, i) - out.getSample (0, i - 1))); usual = std::max (usual, std::abs (plain.getSample (0, i) - plain.getSample (0, i - 1))); } check (jump <= usual * 1.05f, "without a click");
+        DoublerProcessor d; listen (d, 30.0, out); check (level (out, 27.8) == 0.0f && level (out, 40.0) > 0.0f, "it follows the song, not the clock");
+        MasterProcessor m; listen (m, 0.0, out); check (level (out, 57.8) == 0.0f, "Master Enhancer too"); BassProcessor b; listen (b, 0.0, out); check (level (out, 57.8) == 0.0f, "Bass Enhancer too");
+    }
+    auto says = [] (const unlock::Answer& a, bool ok, const char* what) { check (a.ok == ok && a.words.isNotEmpty(), juce::String (what) + ": " + a.words); };
+    says (unlock::enter ("  "), false, "nothing typed"); says (unlock::enter ("WRONG-KEY"), false, "a wrong key"); check (! unlock::unlocked() && server.uses == 0, "a wrong key unlocks nothing");
+    server.broken = true; says (unlock::enter ("AAAA-BBBB"), false, "the shop is down"); server.broken = false;
+    { const auto real = s.server; s.server = "http://127.0.0.1:1/"; says (unlock::enter ("AAAA-BBBB"), false, "no internet"); s.server = real; }
+    server.enabled = false; says (unlock::enter ("AAAA-BBBB"), false, "a key that was switched off"); server.enabled = true; check (! unlock::unlocked() && ! s.file.existsAsFile() && server.uses == 0, "still locked, and no computer was counted");
+    says (unlock::enter (" AAAA-BBBB\n"), true, "the right key, copied with a space"); check (unlock::unlocked() && server.uses == 1, "unlocked, and one computer is counted");
+    says (unlock::enter ("AAAA-BBBB"), true, "the same key again"); check (server.uses == 1, "is not counted twice");
+    { VocalProcessor p; listen (p, 0.0, out); float most = 0.0f; for (int i = 0; i < out.getNumSamples(); ++i) most = std::max (most, std::abs (out.getSample (0, i) - plain.getSample (0, i))); check (most == 0.0f, "with a key the sound is exactly the same as ours"); }
+    { bool leak = false; for (const auto& t : server.seen) leak = leak || t.contains (juce::SystemStats::getLogonName() + "@") || t.contains (juce::SystemStats::getComputerName()) || t.contains ("computer one"); check (! leak, "nothing about you or your computer is sent"); }
+
+    const auto file = s.file.loadFileAsString(); const int before = server.asked;
+    check (! unlock::checkIsDue(), "it does not ask the shop again for two weeks"); unlock::checkAgain(); check (server.asked == before, "so it works with no internet");
+    s.computer = "computer two"; unlock::look(); check (! unlock::unlocked() && unlock::savedKey() == "AAAA-BBBB", "a copied key file does not unlock another computer"); s.computer = "computer one"; unlock::look(); check (unlock::unlocked(), "but still unlocks its own");
+    for (const auto& bad : { juce::String(), juce::String ("AAAA-BBBB"), juce::String ("AAAA-BBBB\n99999999999999\n") + file.fromLastOccurrenceOf ("\n", false, false), file.replace ("AAAA", "CCCC") }) { s.file.replaceWithText (bad); unlock::look(); check (! unlock::unlocked(), "a changed file does not unlock"); }
+    // An old file: signed the right way, but last checked three weeks ago.
+    auto age = [&] (int days) { const auto when = juce::String (juce::Time::currentTimeMillis() - (juce::int64) days * 86400000); const auto all = "AAAA-BBBB|" + when + "|computer one|test secret"; s.file.replaceWithText ("AAAA-BBBB\n" + when + "\n" + juce::SHA256 (all.toRawUTF8(), all.getNumBytesAsUTF8()).toHexString() + "\n"); unlock::look(); };
+    age (21); check (unlock::unlocked() && unlock::checkIsDue(), "after three weeks it wants to ask again"); server.broken = true; unlock::checkAgain(); check (unlock::unlocked(), "a broken shop never locks you out"); server.broken = false;
+    unlock::checkAgain(); check (unlock::unlocked() && ! unlock::checkIsDue(), "a good key stays good"); age (21); server.enabled = false; unlock::checkAgain(); check (! unlock::unlocked(), "a switched off key stops"); server.enabled = true;
+
+    // The window
+    auto wait = [] (KeyPanel& k) { for (int i = 0; i < 100 && k.isBusy(); ++i) { juce::Thread::sleep (50); while (juce::detail::dispatchNextMessageOnSystemQueue (true)) {} } };
+    VocalProcessor p; p.setPlayConfigDetails (2, 2, SR, 512); p.prepareToPlay (SR, 512); server.uses = 0;
+    {
+        auto ed = openWindow (p); ed->setSize (1100, 740); auto* k = dynamic_cast<VocalEditor&> (*ed).getKeyPanel(); check (k != nullptr && k->isFull(), "a locked plugin shows the key window");
+        auto shot = [&] (const char* name) { auto img = ed->createComponentSnapshot (ed->getLocalBounds()); auto f = outDir.getChildFile (juce::String ("window MSG unlock ") + name + ".png"); f.deleteFile(); juce::FileOutputStream os (f); juce::PNGImageFormat().writeImageToStream (img, os); };
+        shot ("1 locked"); k->shut(); check (! k->hitTest (700, 400) && k->hitTest (60, 95), "you can close it and use the plugin"); shot ("2 closed"); k->show();
+        k->type ("WRONG"); k->pressUnlock(); wait (*k); check (k->getWords().contains ("do not know"), "it says when a key is wrong"); shot ("3 wrong"); k->type ("AAAA-BBBB"); k->pressUnlock(); wait (*k); check (unlock::unlocked(), "it unlocks from the window"); shot ("4 unlocked");
+        k->pressFreeUp(); check (unlock::unlocked(), "Free up asks if you are sure"); k->pressFreeUp(); wait (*k); check (! unlock::unlocked() && server.uses == 0, "and gives the place back"); shot ("5 freed");
+    }
+    { auto ed = openWindow (p); check (! dynamic_cast<VocalEditor&> (*ed).getKeyPanel()->isFull(), "the next window does not ask again"); }
+    server.uses = 3; says (unlock::enter ("AAAA-BBBB"), false, "a fourth computer"); check (! unlock::unlocked(), "stays locked");
+    s.file.deleteFile(); s = old; unlock::look();
+}
+
+// MSGTests <folder> hearkey <voice.wav>...: what the key finder makes of real singing, 20 seconds at a time.
+static void hearKey (const juce::File& f)
+{
+    juce::AudioFormatManager m; m.registerBasicFormats(); std::unique_ptr<juce::AudioFormatReader> r (m.createReaderFor (f)); if (r == nullptr) { std::cout << "no voice" << std::endl; return; }
+    std::cout << f.getParentDirectory().getFileName() << ":";
+    const double rate = r->sampleRate; const int len = (int) (20.0 * rate);
+    for (juce::int64 at = 0; at + len <= r->lengthInSamples; at += len / 2)
+    {
+        juce::AudioBuffer<float> in (1, len); r->read (&in, 0, len, at, true, false);
+        VocalProcessor p; p.setPlayConfigDetails (1, 2, rate, 512); p.prepareToPlay (rate, 512); p.keyEar.start();
+        juce::MidiBuffer none; juce::AudioBuffer<float> block (2, 512);
+        for (int i = 0; i + 512 <= len; i += 512) { block.clear(); block.copyFrom (0, 0, in, 0, i, 512); p.processBlock (block, none); }
+        const auto g = msg::lab::guessKey (p.keyEar.notes());
+        if (p.keyEar.seconds() >= 6.0) std::cout << " " << msg::lab::keyName (g.key, g.minor).replace (" ", "_") << "/" << juce::String (g.lead, 2) << "/" << (int) p.keyEar.seconds();
+    }
+    std::cout << std::endl;
+}
+
 int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI gui;
     const juce::File outDir = argc > 1 ? juce::File (juce::String (argv[1])) : juce::File::getCurrentWorkingDirectory().getChildFile ("renders");
     outDir.createDirectory();
+    msg::heardkey::keepPrivate = true;
+    msg::unlock::shop().secret = {};     // a shop build has a lock, and only the unlock test wants one
 
-    // Runs everything, or just one plugin: vocal, doubler, master or bass.
+    // Runs everything, or just one part: vocal, doubler, master, bass, key or unlock.
     const juce::String only = argc > 2 ? juce::String (argv[2]) : juce::String();
     const std::pair<const char*, void (*) (const juce::File&)> parts[] = { { "vocal", testVocal }, { "doubler", testDoubler },
-                                                                           { "master", testMaster }, { "bass", testBass } };
+                                                                           { "master", testMaster }, { "bass", testBass }, { "key", testKey }, { "unlock", testUnlock } };
     if (only == "boost" && argc > 3) { boostDemo (outDir, juce::File (juce::String (argv[3]))); return 0; }
+    if (only == "hearkey") { for (int i = 3; i < argc; ++i) hearKey (juce::File (juce::String (argv[i]))); return 0; }
     int ran = 0;
     for (auto& [name, test] : parts)
         if (only.isEmpty() || only == name) { test (outDir); ++ran; }

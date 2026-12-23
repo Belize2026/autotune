@@ -56,7 +56,7 @@ FetchContent_Declare(
 FetchContent_MakeAvailable(Eigen)
 
 # JUCE_ASIO stays off: the ASIO files inside JUCE have a stricter licence.
-set(MSG_DEFINES JUCE_ASIO=0 JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0 JUCE_USE_MP3AUDIOFORMAT=1)
+set(MSG_DEFINES JUCE_ASIO=0 JUCE_WEB_BROWSER=0 JUCE_VST3_CAN_REPLACE_VST2=0 JUCE_USE_MP3AUDIOFORMAT=1)
 
 # ------------------------------------------------------------------
 # MSG: autotune plus the vocal chain
@@ -83,6 +83,7 @@ juce_add_plugin(MSG
 target_sources(MSG PRIVATE
     source/vocal/VocalProcessor.cpp
     source/vocal/VocalEditor.cpp
+    source/vocal/KeyFinder.cpp
     source/vocal/VocalEntry.cpp
 )
 
@@ -170,12 +171,13 @@ target_sources(BassEnhancer PRIVATE
 # ------------------------------------------------------------------
 # JUCE is built once here and shared by every plugin. Otherwise each plugin would build its own copy.
 # ------------------------------------------------------------------
-add_library(MsgShared STATIC source/fx/Fx.cpp)
+add_library(MsgShared STATIC source/fx/Fx.cpp source/msg/Unlock.cpp)
 target_include_directories(MsgShared PUBLIC source)
 target_link_libraries(MsgShared
     PRIVATE
         MsgAssets
         juce::juce_audio_utils
+        juce::juce_cryptography
         juce::juce_dsp
     PUBLIC
         juce::juce_recommended_config_flags
@@ -186,11 +188,26 @@ target_compile_definitions(MsgShared
     INTERFACE $<TARGET_PROPERTY:MsgShared,COMPILE_DEFINITIONS>
 )
 target_include_directories(MsgShared INTERFACE $<TARGET_PROPERTY:MsgShared,INCLUDE_DIRECTORIES>)
+# The product key. With no shop secret in the environment, the plugins never ask for a key. That is what we use ourselves.
+# The secret must never be written into a file in this repo.
+if(NOT "$ENV{MSG_SHOP_SECRET}" STREQUAL "")
+    message(STATUS "This build asks for a product key")
+    set_source_files_properties(source/msg/Unlock.cpp PROPERTIES COMPILE_DEFINITIONS
+        "MSG_SHOP_SECRET=\"$ENV{MSG_SHOP_SECRET}\";MSG_SHOP_PAGE=\"$ENV{MSG_SHOP_PAGE}\"")
+endif()
 # Move JUCE's source files into MsgShared, so linking a JUCE module elsewhere only brings in its headers.
 foreach(module juce_audio_basics juce_audio_devices juce_audio_formats juce_audio_processors juce_audio_utils juce_core
-               juce_data_structures juce_dsp juce_events juce_graphics juce_gui_basics juce_gui_extra)
+               juce_cryptography juce_data_structures juce_dsp juce_events juce_graphics juce_gui_basics juce_gui_extra)
     get_target_property(module_files ${module} INTERFACE_SOURCES)
     target_sources(MsgShared PRIVATE ${module_files})
+    # Only the product key goes on the internet. On Linux that needs curl, which is loaded when it is needed.
+    if(module STREQUAL "juce_core")
+        if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+            set_source_files_properties(${module_files} PROPERTIES COMPILE_DEFINITIONS "JUCE_USE_CURL=1;JUCE_LOAD_CURL_SYMBOLS_LAZILY=1")
+        else()
+            set_source_files_properties(${module_files} PROPERTIES COMPILE_DEFINITIONS "JUCE_USE_CURL=0")
+        endif()
+    endif()
     set_target_properties(${module} PROPERTIES INTERFACE_SOURCES "")
 endforeach()
 set_target_properties(MsgShared PROPERTIES POSITION_INDEPENDENT_CODE TRUE VISIBILITY_INLINES_HIDDEN TRUE
@@ -392,6 +409,7 @@ msg_add_fx(WashingMachine   "Washing Machine"   Mg0w fx Modulation)
 msg_add_fx(StaticShock      "Static Shock"      Mg0s fx Distortion)
 msg_add_fx(LavaLamp         "Lava Lamp"         Mg0l fx Modulation)
 target_link_libraries(SampleLab PRIVATE MsgLab)
+target_link_libraries(MSG PRIVATE MsgLab)
 target_link_libraries(KeyBuddy PRIVATE MsgLab)
 target_link_libraries(FlipIt PRIVATE MsgLab)
 target_link_libraries(LyricPad PRIVATE MsgWords)
@@ -458,6 +476,7 @@ if(MSG_BUILD_TESTS)
         tests/MsgTests.cpp
         source/vocal/VocalProcessor.cpp
         source/vocal/VocalEditor.cpp
+        source/vocal/KeyFinder.cpp
         source/master/MasterProcessor.cpp
         source/master/MasterEditor.cpp
         source/doubler/DoublerProcessor.cpp
@@ -465,7 +484,7 @@ if(MSG_BUILD_TESTS)
         source/bass/BassProcessor.cpp
         source/bass/BassEditor.cpp
     )
-    target_link_libraries(MSGTests PRIVATE MsgShared MsgAssets)
+    target_link_libraries(MSGTests PRIVATE MsgLab MsgShared MsgAssets)
 
     # Every plugin built on source/fx, one test program for all of them.
     juce_add_console_app(FxTests PRODUCT_NAME "FxTests")

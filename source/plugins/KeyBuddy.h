@@ -1,6 +1,7 @@
 #pragma once
 #include "fx/Parts.h"
 #include "lab/SongFacts.h"
+#include "msg/HeardKey.h"
 #include "msg/Theme.h"
 
 namespace msg::fx
@@ -95,7 +96,7 @@ private:
     private:
         void timerCallback() override
         {
-            const double s = engine.heardSeconds(); if (! busy && s >= kNeed && ++wait > (engine.known && s < kHear - 0.1 ? 24 : engine.known ? 48 : 0)) { wait = 0; busy = true; const juce::Component::SafePointer<Panel> me (this); pool.addJob ([this, me] { const auto a = engine.think(); juce::MessageManager::callAsync ([safe_ = me, a] { if (safe_ != nullptr) { if (a.ok) safe_->answer = a; safe_->busy = false; safe_->repaint(); } }); }); }
+            const double s = engine.heardSeconds(); if (! busy && s >= kNeed && ++wait > (engine.known && s < kHear - 0.1 ? 24 : engine.known ? 48 : 0)) { wait = 0; busy = true; const juce::Component::SafePointer<Panel> me (this); pool.addJob ([this, me] { const auto a = engine.think(); juce::MessageManager::callAsync ([safe_ = me, a] { if (safe_ != nullptr) { if (a.ok) { safe_->answer = a; heardkey::write (a.key, a.minor); } safe_->busy = false; safe_->repaint(); } }); }); }
             repaint();
         }
         static constexpr double kNeed = 8.0; KeyBuddy& engine; FxProcessor& proc; juce::TextButton redo { "Listen again" }; Answer answer; bool busy = false; int wait = 0; juce::ThreadPool pool { 1 };

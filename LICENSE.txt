@@ -17,6 +17,7 @@ Make music with it. Keep the money. Do not copy it or sell it.
 - Use MSG in any song, beat, video, game, show or other project.
 - Sell or release what you make with it. You keep all the money.
 - Do paid work for other people with it.
+- If your copy came with a product key, use that key on up to 3 of your own computers.
 
 You do not have to pay anything extra. You do not have to say you used MSG, but it is
 nice if you do.
@@ -30,11 +31,15 @@ Unless autism idol says yes in writing first, do not:
 
 - Give, lend, rent or sell copies of MSG to anybody.
 - Put MSG on another website, or in another pack.
+- Share your product key, or get around it.
 - Change MSG, or use its code or pictures in your own product.
 - Take MSG apart to copy how it works, unless the law says you can.
 - Say you made MSG, or take away the name, the logo or this licence.
 
 If a friend wants it, please send them the link.
+
+MSG only uses the internet to check your product key. It sends the key and nothing else about
+you, your computer or your music.
 
 
 3. IF YOU CAN SEE THE CODE

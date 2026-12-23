@@ -191,6 +191,7 @@ void BassProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
 void BassProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
 {
     juce::ScopedNoDenormals noDenormals;
+    const msg::unlock::Lock::Quiet quiet (lock, buffer, *this);
     const int n = buffer.getNumSamples();
     if (n == 0 || buffer.getNumChannels() < 2) return;
 

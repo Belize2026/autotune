@@ -1,4 +1,5 @@
 #pragma once
+#include "msg/Unlock.h"
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <juce_dsp/juce_dsp.h>
 #include "msg/MsgDSP.h"
@@ -129,6 +130,7 @@ public:
     const Info& info;
     std::unique_ptr<Engine> engine;
     juce::AudioProcessorValueTreeState apvts;
+    msg::unlock::Lock lock;
     juce::MidiKeyboardState keyboard;   // the on-screen keys
 
     // For the picture: a short history of the output.
