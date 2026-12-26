@@ -1,4 +1,6 @@
 #pragma once
+#include "msg/GlideFilter.h"
+#include "msg/Safe.h"
 #include "msg/Unlock.h"
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_dsp/juce_dsp.h>
@@ -74,6 +76,8 @@ private:
     int currentProgram = 0;
 
     // parameters
+    msg::HeldParams held;       // what the pointers below read
+    msg::Smoother jumps;
     std::atomic<float>* tuneOnParam = nullptr;
     std::atomic<float>* keyParam = nullptr;
     std::atomic<float>* scaleParam = nullptr;
@@ -106,7 +110,7 @@ private:
     // tempo and position
     double bpm = 120.0, beatsPerSample = 0.0, freePpq = 0.0;
 
-    using Filter = juce::dsp::IIR::Filter<float>;
+    using Filter = msg::GlideFilter;
     using Coefs = juce::dsp::IIR::ArrayCoefficients<float>;
 
     // ---- Before the autotune ----
@@ -129,7 +133,12 @@ private:
     int currentNote = -1, pendingNote = -1, pendingCount = 0;
     int lastKey = -1, lastScale = -1;
     // Keeps total delay the same whatever the Cronk setting, so the vocal stays in time.
-    std::vector<float> pad;
+    std::vector<float> pad, plainPad, tunedPad;
+    bool tuneReady = false;
+    int formantWait = 0;
+    double shiftLate = 0.0;
+    float shiftMix = 0.0f, formantMix = 0.0f;
+    std::array<float, msg::vocal::kNumHarmonies> harmGain {};
     int padPos = 0, maxTuneLatency = 0;
     bool smoothersPrimed = false;
 
@@ -192,7 +201,7 @@ private:
     juce::AudioBuffer<float> mono, wide, verb, duck;
 
     std::array<float, msg::vocal::kVocal.size()> lastV {};
-    float lastFxTone = 0.0f;
+    float lastFxTone = 0.0f, radioMix = 0.0f;
     bool filtersReady = false;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (VocalProcessor)

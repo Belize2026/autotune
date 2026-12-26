@@ -57,7 +57,7 @@ BassProcessor::BassProcessor()
                           .withInput ("Sidechain", juce::AudioChannelSet::stereo(), false)),
       apvts (*this, nullptr, "MSGBass", createLayout())
 {
-    auto raw = [this] (const char* id) { return apvts.getRawParameterValue (id); };
+    auto raw = [this] (const char* id) { return held.add (apvts.getRawParameterValue (id), dynamic_cast<juce::AudioParameterFloat*> (apvts.getParameter (id)) == nullptr); };
     amountParam = raw (kAmount.id);
     for (size_t i = 0; i < kKnobs.size(); ++i) knobParams[i] = raw (kKnobs[i].id);
     duckParam = raw (kDuck.id);
@@ -89,6 +89,7 @@ void BassProcessor::setCurrentProgram (int index)
 {
     index = juce::jlimit (0, (int) kPresets.size() - 1, index);
     currentProgram = index;
+    held.presetStarts();
     for (auto* p : getParameters())
         if (auto* rp = dynamic_cast<juce::RangedAudioParameter*> (p))
             if (! presetLeavesAlone (rp->getParameterID()))
@@ -96,6 +97,7 @@ void BassProcessor::setCurrentProgram (int index)
     for (auto& s : kPresets[(size_t) index].settings)
         if (auto* p = apvts.getParameter (s.id))
             p->setValueNotifyingHost (p->convertTo0to1 (s.value));
+    held.presetDone();
 }
 
 const juce::String BassProcessor::getProgramName (int index)
@@ -134,7 +136,7 @@ void BassProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     juce::dsp::ProcessSpec mono { sr, (juce::uint32) maxChunk, 1 };
     juce::dsp::ProcessSpec stereo { sr, (juce::uint32) maxChunk, 2 };
 
-    auto set = [] (Filter& f, const std::array<float, 6>& c) { f.coefficients = new juce::dsp::IIR::Coefficients<float> (c); f.reset(); };
+    auto set = [this] (Filter& f, const std::array<float, 6>& c) { f.prepare (sr); f.snap (c); };
     const auto flat = Coefs::makePeakFilter (sr, 1000.0f, 1.0f, 1.0f);
     for (int c = 0; c < 2; ++c) { set (rumble[c], flat); set (mud[c], flat); set (toneShelf[c], flat); }
     lastClean = -1.0f; lastTone = -2.0f;
@@ -185,6 +187,8 @@ void BassProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
 
     driveLatency = (int) std::round (oversampler.getLatencyInSamples());
     setLatencySamples (driveLatency + limiter.latencySamples());
+    held.prepare (sr, getLatencySamples());
+    jumps.prepare (sr);
 }
 
 //==============================================================================
@@ -192,6 +196,7 @@ void BassProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBu
 {
     juce::ScopedNoDenormals noDenormals;
     const msg::unlock::Lock::Quiet quiet (lock, buffer, *this);
+    msg::cleanInput (buffer);
     const int n = buffer.getNumSamples();
     if (n == 0 || buffer.getNumChannels() < 2) return;
 
@@ -233,31 +238,33 @@ void BassProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBu
     if (! playing) ppq = freePpq;
     freePpq = ppq + beatsPerSample * n;
 
-    for (int start = 0; start < n; start += maxChunk)
+    for (int start = 0; start < n; start += msg::HeldParams::kStep)
         processChunk (buffer.getWritePointer (0, start), buffer.getWritePointer (1, start),
-                      hasSc ? sidechain.data() + start : nullptr, std::min (maxChunk, n - start), ppq + beatsPerSample * start);
+                      hasSc ? sidechain.data() + start : nullptr, std::min (msg::HeldParams::kStep, n - start), ppq + beatsPerSample * start);
 }
 
 void BassProcessor::processChunk (float* L, float* R, const float* sc, int n, double ppqStart)
 {
+    const bool fresh = held.update();
+    if (held.listJumped()) jumps.jump();
     const float amount = amountParam->load() / 100.0f;
     float k[kKnobs.size()];
     for (size_t i = 0; i < kKnobs.size(); ++i)
         k[i] = juce::jlimit (-1.0f, 1.0f, knobParams[i]->load() / 100.0f * amount);
 
-    eq.update();
+    if (fresh) eq.update();
     if (std::abs (k[kClean] - lastClean) > 0.001f)
     {
         lastClean = k[kClean];
         const auto hp = Coefs::makeHighPass (sr, 12.0f + lastClean * 18.0f, 0.7071f);
         const auto cut = Coefs::makePeakFilter (sr, 260.0f, 0.9f, dbToGain (-7.0f * lastClean));
-        for (int c = 0; c < 2; ++c) { *rumble[c].coefficients = hp; *mud[c].coefficients = cut; }
+        for (int c = 0; c < 2; ++c) { rumble[c].set (hp); mud[c].set (cut); }
     }
     if (std::abs (k[kTone] - lastTone) > 0.001f)
     {
         lastTone = k[kTone];
         const auto shelf = Coefs::makeHighShelf (sr, 900.0f, 0.6f, dbToGain (lastTone * (lastTone > 0.0f ? 9.0f : 18.0f)));
-        for (auto& f : toneShelf) *f.coefficients = shelf;
+        for (auto& f : toneShelf) f.set (shelf);
     }
     const bool evenOn = k[kEven] > 0.001f;
     even.threshold = -14.0f - k[kEven] * 14.0f;
@@ -420,6 +427,8 @@ void BassProcessor::processChunk (float* L, float* R, const float* sc, int n, do
         L[i] = juce::jlimit (-0.8913f, 0.8913f, l);
         R[i] = juce::jlimit (-0.8913f, 0.8913f, r);
     }
+    jumps.process (L, R, n);
+    held.fade (L, R, n);
     duckDb.store (maxDuck, std::memory_order_relaxed);
 }
 

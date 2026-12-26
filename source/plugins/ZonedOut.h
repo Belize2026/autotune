@@ -8,6 +8,7 @@ class ZonedOut : public Engine
 {
 public:
     enum { amount, time, size, dull, back, float_, bass };
+    float louder (const float* v) const override { return 3.0f * v[amount] / 100.0f; }
     static const Info& info()
     {
         static const Info i {
@@ -23,11 +24,11 @@ public:
             },
             {
                 { "Looking Out The Window", "Long notes drift away.", {} },
-                { "Sorry, What Did You Say", "Drifts fast, wakes fast.", { { "time", 0.4f }, { "amount", 85 }, { "size", 45 } } },
-                { "Long Bus Ride", "Slow, big and dreamy.", { { "time", 4 }, { "size", 95 }, { "amount", 90 }, { "float", 60 } } },
-                { "Drift Every Bar", "A wave that starts again each bar.", { { "back", 2 }, { "time", 1.8f }, { "amount", 85 } } },
-                { "Never Came Back", "Always far away.", { { "back", 3 }, { "amount", 100 }, { "size", 85 }, { "dull", 80 } } },
-                { "Clear Words", "Every word starts close and ends far.", { { "time", 0.7f }, { "dull", 35 }, { "amount", 60 }, { "bass", 80 } } },
+                { "Sorry, What Did You Say", "Drifts fast, wakes fast.", { { "time", 0.4f }, { "amount", 85 }, { "size", 45 }, { "output", -3.5f } } },
+                { "Long Bus Ride", "Slow, big and dreamy.", { { "time", 4 }, { "size", 95 }, { "amount", 90 }, { "float", 60 }, { "output", 1 } } },
+                { "Drift Every Bar", "A wave that starts again each bar.", { { "back", 2 }, { "time", 1.8f }, { "amount", 85 }, { "output", -1.5f } } },
+                { "Never Came Back", "Always far away.", { { "back", 3 }, { "amount", 100 }, { "size", 85 }, { "dull", 80 }, { "output", -6 } } },
+                { "Clear Words", "Every word starts close and ends far.", { { "time", 0.7f }, { "dull", 35 }, { "amount", 60 }, { "bass", 80 }, { "output", -1 } } },
             } };
         return i;
     }

@@ -214,7 +214,7 @@ public:
         g.setFont (font (descSize));
         const int dy = std::max (12 + k + 8, 72);
         g.drawFittedText (description, 14, dy, getWidth() - 28, getHeight() - dy - 8,
-                          juce::Justification::topLeft, 6, 1.0f);
+                          juce::Justification::topLeft, 7, 1.0f);
     }
 
     void setDescriptionSize (float s) { descSize = s; repaint(); }
@@ -244,7 +244,7 @@ public:
 
     juce::ComboBox& getBox() { return box; }
 
-    void resized() override { box.setBounds (14, 42, getWidth() - 34, 36); }
+    void resized() override { box.setBounds (14, getHeight() < 130 ? 38 : 42, getWidth() - 34, getHeight() < 130 ? 32 : 36); }
 
     void paint (juce::Graphics& g) override
     {
@@ -254,7 +254,7 @@ public:
         g.drawText (name, 14, 12, getWidth() - 28, 24, juce::Justification::left);
         g.setColour (colours::mute);
         g.setFont (font (descSize));
-        g.drawFittedText (description, 14, 86, getWidth() - 28, getHeight() - 94, juce::Justification::topLeft, 6, 1.0f);
+        g.drawFittedText (description, 14, getHeight() < 130 ? 74 : 86, getWidth() - 28, getHeight() - (getHeight() < 130 ? 80 : 94), juce::Justification::topLeft, 7, 1.0f);
     }
 
     void setDescriptionSize (float s) { descSize = s; repaint(); }
@@ -283,7 +283,7 @@ public:
         button.setButtonText (button.getToggleState() ? textOn : textOff);
     }
 
-    void resized() override { button.setBounds (14, 42, getWidth() - 34, 36); }
+    void resized() override { button.setBounds (14, getHeight() < 130 ? 38 : 42, getWidth() - 34, getHeight() < 130 ? 32 : 36); }
 
     void paint (juce::Graphics& g) override
     {
@@ -293,7 +293,7 @@ public:
         g.drawText (name, 14, 12, getWidth() - 28, 24, juce::Justification::left);
         g.setColour (colours::mute);
         g.setFont (font (descSize));
-        g.drawFittedText (description, 14, 86, getWidth() - 28, getHeight() - 94, juce::Justification::topLeft, 6, 1.0f);
+        g.drawFittedText (description, 14, getHeight() < 130 ? 74 : 86, getWidth() - 28, getHeight() - (getHeight() < 130 ? 80 : 94), juce::Justification::topLeft, 7, 1.0f);
     }
 
     void setDescriptionSize (float s) { descSize = s; repaint(); }

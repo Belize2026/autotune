@@ -25,12 +25,12 @@ public:
                 { "room", "Room", "Puts it in a space.", 0, 100, 25, "", {}, 1 },
             },
             {
-                { "All In A Row", "A happy little tune.", {} },
-                { "Sorted", "Small to big. Perfect.", { { "order", 1 }, { "straight", 100 } } },
-                { "By Colour", "First all the ducks, then all the cars.", { { "order", 4 }, { "straight", 95 }, { "second", 0 } } },
-                { "Up And Down", "Fast and sparkly.", { { "order", 3 }, { "speed", 3 }, { "ring", 25 }, { "second", 60 } } },
-                { "Someone Moved One", "Crooked on purpose.", { { "straight", 0 }, { "scale", 1 }, { "ring", 60 } } },
-                { "Bedroom Floor", "Slow and dreamy.", { { "speed", 0 }, { "ring", 95 }, { "room", 70 }, { "scale", 1 }, { "second", 50 } } },
+                { "All In A Row", "A happy little tune.", { { "output", -3.5f } } },
+                { "Sorted", "Small to big. Perfect.", { { "order", 1 }, { "straight", 100 }, { "output", -4 } } },
+                { "By Colour", "First all the ducks, then all the cars.", { { "order", 4 }, { "straight", 95 }, { "second", 0 }, { "output", -3.5f } } },
+                { "Up And Down", "Fast and sparkly.", { { "order", 3 }, { "speed", 3 }, { "ring", 25 }, { "second", 60 }, { "output", -4.5f } } },
+                { "Someone Moved One", "Crooked on purpose.", { { "straight", 0 }, { "scale", 1 }, { "ring", 60 }, { "output", -2 } } },
+                { "Bedroom Floor", "Slow and dreamy.", { { "speed", 0 }, { "ring", 95 }, { "room", 70 }, { "scale", 1 }, { "second", 50 }, { "output", -8.5f } } },
             }, { "Toys", "Notes" }, true, 0, 196 };
         return i;
     }

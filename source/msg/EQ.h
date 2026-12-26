@@ -1,4 +1,5 @@
 #pragma once
+#include "msg/GlideFilter.h"
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_dsp/juce_dsp.h>
 #include "msg/AutoEQ.h"
@@ -156,8 +157,8 @@ public:
             for (auto& band : filters[c])
                 for (auto& f : band)
                 {
-                    f.coefficients = new juce::dsp::IIR::Coefficients<float> (flat);
-                    f.reset();
+                    f.prepare (sr);
+                    f.snap (flat);
                 }
         ready = false;
     }
@@ -167,21 +168,18 @@ public:
         if (state == nullptr) return;
         const auto now = Settings::read (*state);
         if (ready && now == current) return;
+        // A band that is switched off fades to flat, so there is no click. The first time, everything goes straight to its place.
         for (int i = 0; i < kNumEqBands; ++i)
         {
-            active[(size_t) i] = now.bandActive (i);
-            if (! active[(size_t) i]) continue;
+            const bool on = now.bandActive (i), was = ready && current.bandActive (i);
+            if (on) active[(size_t) i] = true;
+            if (! on && ! was) { if (! ready) active[(size_t) i] = false; continue; }
             for (int st = 0; st < Settings::stages (i); ++st)
             {
-                const auto c = now.coefficients (i, st, sr);
-                for (int ch = 0; ch < 2; ++ch) *filters[ch][(size_t) i][(size_t) st].coefficients = c;
+                const auto c = on ? now.coefficients (i, st, sr) : std::array<float, 6> { 1, 0, 0, 1, 0, 0 };
+                for (int ch = 0; ch < 2; ++ch) { auto& f = filters[ch][(size_t) i][(size_t) st]; if (ready) f.set (c); else f.snap (c); }
             }
         }
-        // Reset bands that just switched on so they start clean.
-        for (int i = 0; i < kNumEqBands; ++i)
-            if (active[(size_t) i] && ready && ! current.bandActive (i))
-                for (int ch = 0; ch < 2; ++ch)
-                    for (auto& f : filters[ch][(size_t) i]) f.reset();
         current = now;
         ready = true;
     }
@@ -203,7 +201,7 @@ private:
     Settings current;
     bool ready = false;
     std::array<bool, kNumEqBands> active {};
-    std::array<std::array<juce::dsp::IIR::Filter<float>, 2>, kNumEqBands> filters[2];
+    std::array<std::array<msg::GlideFilter, 2>, kNumEqBands> filters[2];
 };
 
 //==============================================================================

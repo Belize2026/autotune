@@ -38,11 +38,12 @@ DoublerProcessor::DoublerProcessor()
                           .withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
       apvts (*this, nullptr, "MSGDoubler", createLayout())
 {
-    levelParam = apvts.getRawParameterValue (kLevel.id);
-    voicesParam = apvts.getRawParameterValue (kVoicesId);
-    octaveParam = apvts.getRawParameterValue (kOctaveId);
-    listenParam = apvts.getRawParameterValue (kListenId);
-    for (size_t i = 0; i < kKnobs.size(); ++i) knobParams[i] = apvts.getRawParameterValue (kKnobs[i].id);
+    auto raw = [this] (const juce::String& id) { return held.add (apvts.getRawParameterValue (id), dynamic_cast<juce::AudioParameterFloat*> (apvts.getParameter (id)) == nullptr); };
+    levelParam = raw (kLevel.id);
+    voicesParam = raw (kVoicesId);
+    octaveParam = raw (kOctaveId);
+    listenParam = raw (kListenId);
+    for (size_t i = 0; i < kKnobs.size(); ++i) knobParams[i] = raw (kKnobs[i].id);
     setCurrentProgram (0);
 }
 
@@ -58,12 +59,14 @@ void DoublerProcessor::setCurrentProgram (int index)
 {
     index = juce::jlimit (0, (int) kPresets.size() - 1, index);
     currentProgram = index;
+    held.presetStarts();
     for (auto* p : getParameters())
         if (auto* rp = dynamic_cast<juce::RangedAudioParameter*> (p))
             rp->setValueNotifyingHost (rp->getDefaultValue());
     for (auto& s : kPresets[(size_t) index].settings)
         if (auto* p = apvts.getParameter (s.id))
             p->setValueNotifyingHost (p->convertTo0to1 (s.value));
+    held.presetDone();
 }
 
 const juce::String DoublerProcessor::getProgramName (int index)
@@ -146,8 +149,8 @@ void DoublerProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     for (int c = 0; c < 2; ++c)
         for (auto* f : { &lowCut[c], &toneLow[c], &toneHigh[c] })
         {
-            f->coefficients = new C (flat);
-            f->reset();
+            f->prepare (sr);
+            f->snap (flat);
         }
     lastLowCut = -1.0f; lastTone = -2.0f;
 
@@ -157,17 +160,16 @@ void DoublerProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     capR.assign ((size_t) std::max (1, samplesPerBlock), 0.0f);
     reseedRequest = true;
     setLatencySamples (latency);
+    driftNow = -1.0;
+    held.prepare (sr, getLatencySamples());
+    jumps.prepare (sr);
 }
 
-void DoublerProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
+// Makes the double for a short piece. The second pair gets only the double, for the recording.
+float DoublerProcessor::processChunk (float* L, float* R, float* onlyL, float* onlyR, int n, bool stereoIn)
 {
-    juce::ScopedNoDenormals noDenormals;
-    const msg::unlock::Lock::Quiet quiet (lock, buffer, *this);
-    const int n = buffer.getNumSamples();
-    if (n == 0 || buffer.getNumChannels() < 2) return;
-    const bool stereoIn = getTotalNumInputChannels() > 1;
-    if (reseedRequest.exchange (false)) reseed();
-
+    held.update();
+    if (held.listJumped()) jumps.jump();
     using A = juce::dsp::IIR::ArrayCoefficients<float>;
     float k[kKnobs.size()];
     for (size_t i = 0; i < kKnobs.size(); ++i) k[i] = knobParams[i]->load();
@@ -176,7 +178,7 @@ void DoublerProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
     {
         lastLowCut = k[kLowCut];
         const auto c = A::makeHighPass (sr, 20.0f * std::pow (30.0f, lastLowCut / 100.0f), 0.7071f);
-        for (auto& f : lowCut) *f.coefficients = c;
+        for (auto& f : lowCut) f.set (c);
     }
     if (std::abs (k[kTone] - lastTone) > 0.05f)
     {
@@ -184,8 +186,8 @@ void DoublerProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
         const float t = lastTone / 100.0f;
         const auto lo = A::makeLowShelf (sr, 300.0f, 0.7071f, dbToGain (-t * 4.0f));
         const auto hi = A::makeHighShelf (sr, std::min (4000.0f, (float) sr * 0.45f), 0.7071f, dbToGain (t * 8.0f));
-        for (auto& f : toneLow) *f.coefficients = lo;
-        for (auto& f : toneHigh) *f.coefficients = hi;
+        for (auto& f : toneLow) f.set (lo);
+        for (auto& f : toneHigh) f.set (hi);
     }
 
     const int numVoices = kVoicesCount[(size_t) juce::jlimit (0, 2, (int) voicesParam->load())];
@@ -209,21 +211,23 @@ void DoublerProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
 
     // Each copy gets its own place in the stereo picture.
     static const float spread[4][4] = { { 0.0f, 0, 0, 0 }, { -1.0f, 1.0f, 0, 0 }, { -1.0f, 1.0f, 0, 0 }, { -1.0f, 1.0f, -0.45f, 0.45f } };
-    for (int v = 0; v < numVoices; ++v)
+    const float voiceGain = 1.0f / std::sqrt ((float) numVoices);
+    for (int v = 0; v < (int) voices.size(); ++v)
     {
+        auto& vc = voices[(size_t) v];
+        if (v >= numVoices) { vc.wantL = vc.wantR = 0.0f; continue; }
         const float p = juce::jlimit (-1.0f, 1.0f, spread[numVoices - 1][v] * width + pan);
         const float angle = (p + 1.0f) * juce::MathConstants<float>::pi * 0.25f;
-        voices[(size_t) v].panL = std::cos (angle);
-        voices[(size_t) v].panR = std::sin (angle);
+        vc.wantL = std::cos (angle) * voiceGain;
+        vc.wantR = std::sin (angle) * voiceGain;
     }
-    const float voiceGain = 1.0f / std::sqrt ((float) numVoices);
+    if (driftNow < 0.0) { driftNow = maxDrift; for (auto& vc : voices) { vc.panL = vc.wantL; vc.panR = vc.wantR; vc.waking = 0; } }
+    const float voiceGlide = 1.0f - std::exp (-1.0f / (float) (sr * 0.012));      // copies fade in and out
+    const double driftGlide = 1.0 - std::exp (-1.0 / (sr * 0.2));
     const int retargetEvery = (int) (sr * 0.12);
     const double follow = 1.0 - std::exp (-1.0 / (sr * 0.25));
     float peak = 0.0f;
 
-    float* L = buffer.getWritePointer (0);
-    float* R = buffer.getWritePointer (1);
-    if ((int) capL.size() < n) { capL.resize ((size_t) n); capR.resize ((size_t) n); } // only if the host breaks its block size promise
     for (int i = 0; i < n; ++i)
     {
         const float x = stereoIn ? 0.5f * (L[i] + R[i]) : L[i];
@@ -238,9 +242,13 @@ void DoublerProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
         }
 
         float dl = 0.0f, dr = 0.0f;
-        for (int v = 0; v < numVoices; ++v)
+        driftNow += (maxDrift - driftNow) * driftGlide;
+        for (auto& vc : voices)
         {
-            auto& vc = voices[(size_t) v];
+            const bool wanted = vc.wantL + vc.wantR > 0.0f;
+            if (! wanted && vc.panL + vc.panR < 1.0e-4f) { vc.panL = vc.panR = 0.0f; vc.waking = (int) (sr * 0.06); continue; }
+            if (wanted && vc.waking > 0) --vc.waking;
+            else { vc.panL += (vc.wantL - vc.panL) * voiceGlide; vc.panR += (vc.wantR - vc.panR) * voiceGlide; }
             if (--vc.untilNewTarget <= 0)
             {
                 vc.untilNewTarget = retargetEvery + vc.rng.nextInt (retargetEvery * 3);
@@ -251,7 +259,7 @@ void DoublerProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
             vc.cents += (vc.centsTarget - vc.cents) * follow;
 
             // read the input a little early or late
-            const double d = juce::jlimit (1.0, (double) historyMask - 2.0, baseDelay + vc.timing * maxDrift);
+            const double d = juce::jlimit (1.0, (double) historyMask - 2.0, baseDelay + vc.timing * driftNow);
             double rp = (double) historyPos - d;
             if (rp < 0.0) rp += (double) (historyMask + 1);
             const int i0 = (int) rp;
@@ -259,7 +267,7 @@ void DoublerProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
             const float a = history[(size_t) (i0 & historyMask)], b = history[(size_t) ((i0 + 1) & historyMask)];
             const float late = a + (b - a) * f;
 
-            const float y = vc.shifter.process (late, std::exp2 (vc.cents * maxCents / 1200.0), period) * voiceGain;
+            const float y = vc.shifter.process (late, std::exp2 (vc.cents * maxCents / 1200.0), period);
             dl += y * vc.panL;
             dr += y * vc.panR;
         }
@@ -285,13 +293,34 @@ void DoublerProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
 
         const float g = sLevel.getNextValue();
         dl *= g; dr *= g;
-        capL[(size_t) i] = dl; capR[(size_t) i] = dr; // the recording is always the double on its own
+        onlyL[i] = dl; onlyR[i] = dr; // the recording is always the double on its own
         L[i] = doubleOnly ? dl : dry + dl;
         R[i] = doubleOnly ? dr : dry + dr;
         peak = std::max (peak, std::max (std::abs (L[i]), std::abs (R[i])));
 
         historyPos = (historyPos + 1) & historyMask;
     }
+    jumps.process (L, R, n);
+    held.fade (L, R, n);
+    return peak;
+}
+
+void DoublerProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
+{
+    juce::ScopedNoDenormals noDenormals;
+    const msg::unlock::Lock::Quiet quiet (lock, buffer, *this);
+    msg::cleanInput (buffer);
+    const int n = buffer.getNumSamples();
+    if (n == 0 || buffer.getNumChannels() < 2) return;
+    const bool stereoIn = getTotalNumInputChannels() > 1;
+    if (reseedRequest.exchange (false)) reseed();
+
+    if ((int) capL.size() < n) { capL.resize ((size_t) n); capR.resize ((size_t) n); } // only if the host breaks its block size promise
+    float* L = buffer.getWritePointer (0);
+    float* R = buffer.getWritePointer (1);
+    float peak = 0.0f;
+    for (int start = 0; start < n; start += msg::HeldParams::kStep)
+        peak = std::max (peak, processChunk (L + start, R + start, capL.data() + start, capR.data() + start, std::min (msg::HeldParams::kStep, n - start), stereoIn));
     outputLevel.store (peak, std::memory_order_relaxed);
 
     // Recording for drag-and-drop

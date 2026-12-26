@@ -24,11 +24,11 @@ public:
             {
                 { "Snappy Drums", "Every hit jumps.", {} },
                 { "Nothing Sudden", "Soft starts. Kind to sensitive ears.", { { "jump", -80 }, { "body", 25 } } },
-                { "Jump Scare", "You never know which hit.", { { "scare", 90 }, { "jump", 35 }, { "body", -30 } } },
+                { "Jump Scare", "You never know which hit.", { { "scare", 90 }, { "jump", 35 }, { "body", -30 }, { "output", -2.5f } } },
                 { "Tight And Dry", "Short and punchy.", { { "jump", 45 }, { "body", -75 } } },
                 { "Longer Tails", "Rooms and cymbals ring out.", { { "jump", 0 }, { "body", 75 } } },
                 { "Only The Kick", "A bigger kick in a finished loop.", { { "where", 1 }, { "jump", 90 }, { "length", 30 } } },
-                { "Plucky Synth", "Turns chords into plucks.", { { "jump", 80 }, { "body", -90 }, { "length", 45 } } },
+                { "Plucky Synth", "Turns chords into plucks.", { { "jump", 80 }, { "body", -90 }, { "length", 45 }, { "output", -4.5f } } },
             }, { "Controls" }, false, 1, 190 };
         return i;
     }

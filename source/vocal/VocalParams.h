@@ -22,7 +22,7 @@ inline constexpr const char* kKeyId = "key";
 inline constexpr const char* kKeyDesc = "The key of your song. The autotune only snaps to notes in this key.";
 inline constexpr std::array<const char*, 12> kKeyNames { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
 inline constexpr const char* kScaleId = "scale";
-inline constexpr const char* kScaleDesc = "Which notes of the key are allowed. Chromatic allows every note. Minor suits most dark hyperpop and rap.";
+inline constexpr const char* kScaleDesc = "Which notes are allowed. Chromatic is every note. Minor suits dark hyperpop and rap.";
 inline constexpr std::array<const char*, 8> kScaleNames { "Chromatic", "Major", "Minor", "Minor Pentatonic",
                                                           "Major Pentatonic", "Harmonic Minor", "Dorian", "Phrygian" };
 
@@ -128,7 +128,7 @@ inline constexpr KnobInfo kOutput { "output", "Output", -12, 12, 0, "dB",
 
 //------------------------------------------------------------------ Glitch
 inline constexpr const char* kGlitchId = "glitch";
-inline constexpr const char* kGlitchDesc = "Hold to glitch, or click Stay on. For exact moments, draw the Glitch switch in an automation lane.";
+inline constexpr const char* kGlitchDesc = "Hold to glitch, or click Stay on. You can also draw it in an automation lane.";
 inline constexpr const char* kGlitchTypeId = "gtype";
 inline constexpr const char* kGlitchTypeDesc = "What the glitch does. Stutter repeats, Reverse plays backwards, Tape stop slows to a halt.";
 inline constexpr std::array<const char*, 6> kGlitchTypeNames { "Stutter", "Reverse", "Tape stop", "Scramble", "Half speed", "Roll up" };

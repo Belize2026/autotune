@@ -10,6 +10,7 @@ class Maxxer : public Engine
 public:
     enum { amount, up, down, speed, low, mid, high, drive, loud };
 
+    float louder (const float* v) const override { return 6.0f * v[amount] * v[amount] / 10000.0f; }
     static const Info& info()
     {
         static const Info i {
@@ -27,9 +28,9 @@ public:
             },
             {
                 { "Shiny", "Bright and loud, still clean.", {} },
-                { "Full Hyperpop", "Everything at the front.", { { "amount", 80 }, { "high", 3 }, { "speed", 70 }, { "loud", 5 }, { "drive", 25 } } },
-                { "Vocal Maxx", "Every breath is loud.", { { "amount", 50 }, { "low", -3 }, { "high", 1 }, { "up", 85 }, { "speed", 60 } } },
-                { "Synth Glue", "Slow and smooth.", { { "amount", 45 }, { "speed", 20 }, { "drive", 0 } } },
+                { "Full Hyperpop", "Everything at the front.", { { "amount", 80 }, { "high", 3 }, { "speed", 70 }, { "loud", 5 }, { "drive", 25 }, { "output", -1 } } },
+                { "Vocal Maxx", "Every breath is loud.", { { "amount", 50 }, { "low", -3 }, { "high", 1 }, { "up", 85 }, { "speed", 60 }, { "output", 1.5f } } },
+                { "Synth Glue", "Slow and smooth.", { { "amount", 45 }, { "speed", 20 }, { "drive", 0 }, { "output", 1 } } },
                 { "Angry Bass", "For growly basses.", { { "amount", 90 }, { "low", 2 }, { "mid", 3 }, { "high", 2 }, { "drive", 55 }, { "speed", 85 } } },
                 { "Just a Touch", "Light enough for a whole song.", { { "amount", 18 }, { "loud", 1 }, { "drive", 0 }, { "speed", 35 } } },
             } };

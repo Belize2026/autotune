@@ -10,6 +10,7 @@ class SceneAmp : public Engine
 public:
     enum { gain, amp, cab, tight, bass, middle, treble, gateAmt, twin, trem, room };
 
+    float louder (const float*) const override { return 2.5f; }
     static const Info& info()
     {
         static const Info i {
@@ -32,7 +33,7 @@ public:
                 { "Clean And Sad", "For soft picking.", { { "amp", 0 }, { "gain", 30 }, { "cab", 1 }, { "room", 45 }, { "gate", 0 }, { "twin", 50 }, { "tight", 20 } } },
                 { "Pop Punk", "Crunchy and bright.", { { "amp", 1 }, { "gain", 65 }, { "middle", 65 }, { "treble", 60 }, { "twin", 60 } } },
                 { "Fuzz Wall", "Thick and rude.", { { "amp", 3 }, { "gain", 80 }, { "tight", 10 }, { "twin", 80 }, { "room", 25 } } },
-                { "Bass Rig", "Big round bass with teeth.", { { "amp", 4 }, { "gain", 50 }, { "tight", 0 }, { "bass", 65 }, { "treble", 40 } } },
+                { "Bass Rig", "Big round bass with teeth.", { { "amp", 4 }, { "gain", 50 }, { "tight", 0 }, { "bass", 65 }, { "treble", 40 }, { "output", 2.5f } } },
                 { "Synth Killer", "Put a synth lead through this.", { { "amp", 2 }, { "gain", 45 }, { "cab", 1 }, { "gate", 10 }, { "twin", 100 } } },
                 { "Tiny Radio", "A small broken speaker.", { { "amp", 5 }, { "cab", 3 }, { "gain", 60 } } },
             } };

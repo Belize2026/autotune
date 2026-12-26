@@ -32,7 +32,7 @@ public:
                 { "Bass Growl", "Dirty middle, clean sub.", { { "heat", 70 }, { "flavour", 4 }, { "low", 0 }, { "split1", 130 }, { "mid", 100 }, { "high", 40 } } },
                 { "Tape Drums", "Glues and rounds a drum loop.", { { "flavour", 1 }, { "heat", 55 }, { "low", 80 }, { "squash", 45 } } },
                 { "Vocal Grit", "Attitude without losing the words.", { { "heat", 40 }, { "flavour", 0 }, { "mid", 80 }, { "high", 30 }, { "low", 0 }, { "bias", 45 } } },
-                { "Deep Fried", "Do not turn this up in headphones.", { { "heat", 100 }, { "flavour", 7 }, { "low", 100 }, { "mid", 100 }, { "high", 100 }, { "squash", 80 } } },
+                { "Deep Fried", "Do not turn this up in headphones.", { { "heat", 100 }, { "flavour", 7 }, { "low", 100 }, { "mid", 100 }, { "high", 100 }, { "squash", 80 }, { "output", -2 } } },
                 { "Robot Blood", "Cold digital steps.", { { "flavour", 5 }, { "heat", 65 }, { "tone", 20 }, { "wide", 40 } } },
             } };
         return i;

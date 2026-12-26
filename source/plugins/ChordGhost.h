@@ -29,10 +29,10 @@ public:
             {
                 { "Haunted Drums", "Put it on a drum loop.", {} },
                 { "Talking Harp", "Speak and hear strings.", { { "ring", 2500 }, { "bright", 40 }, { "chord", 2 }, { "octave", 2 } } },
-                { "Hyperpop Metal", "Short, bright and robotic.", { { "ring", 250 }, { "bright", 95 }, { "octave", 2 }, { "amount", 80 }, { "chord", 5 } } },
+                { "Hyperpop Metal", "Short, bright and robotic.", { { "ring", 250 }, { "bright", 95 }, { "octave", 2 }, { "amount", 80 }, { "chord", 5 }, { "output", -3 } } },
                 { "Noise to Pad", "Turns hiss or rain into a chord.", { { "soft", 85 }, { "ring", 6000 }, { "chord", 3 }, { "bright", 35 }, { "amount", 85 } } },
-                { "Song Writer", "Moves through a pop chord pattern.", { { "moves", 1 }, { "chord", 1 }, { "key", 0 }, { "ring", 2000 } } },
-                { "Sub Ghost", "Low and scary.", { { "octave", 0 }, { "ring", 3000 }, { "bright", 25 }, { "chord", 5 } } },
+                { "Song Writer", "Moves through a pop chord pattern.", { { "moves", 1 }, { "chord", 1 }, { "key", 0 }, { "ring", 2000 }, { "output", -1.5f } } },
+                { "Sub Ghost", "Low and scary.", { { "octave", 0 }, { "ring", 3000 }, { "bright", 25 }, { "chord", 5 }, { "output", -2 } } },
             }, { "Controls" }, false, 0 };
         return i;
     }

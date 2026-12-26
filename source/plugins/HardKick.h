@@ -9,6 +9,7 @@ class HardKick : public Engine
 public:
     enum { amount, type, tok, body, tail, screech, rumble, low, top };
 
+    float louder (const float*) const override { return 2.5f; }
     static const Info& info()
     {
         static const Info i {
@@ -27,8 +28,8 @@ public:
             {
                 { "Rave Kick", "Loud with a clear knock.", {} },
                 { "Hardstyle", "Long tail and a big tok.", { { "amount", 80 }, { "tok", 75 }, { "tail", 80 }, { "body", 210 }, { "screech", 25 } } },
-                { "Hardcore", "Brutal. For ravecore and gabber.", { { "amount", 100 }, { "type", 3 }, { "tail", 90 }, { "body", 260 }, { "top", 12000 } } },
-                { "Donk", "Short, hollow and bouncy.", { { "type", 2 }, { "body", 420 }, { "tail", 5 }, { "tok", 60 }, { "screech", 45 } } },
+                { "Hardcore", "Brutal. For ravecore and gabber.", { { "amount", 100 }, { "type", 3 }, { "tail", 90 }, { "body", 260 }, { "top", 12000 }, { "output", 2.5f } } },
+                { "Donk", "Short, hollow and bouncy.", { { "type", 2 }, { "body", 420 }, { "tail", 5 }, { "tok", 60 }, { "screech", 45 }, { "output", 2.5f } } },
                 { "Techno Rumble", "A round kick with a rolling low end.", { { "amount", 35 }, { "type", 0 }, { "rumble", 70 }, { "tail", 15 }, { "top", 6000 } } },
                 { "Hyperpop Thud", "Short and loud.", { { "amount", 75 }, { "tail", 20 }, { "tok", 55 }, { "low", 3 } } },
             } };

@@ -1,4 +1,6 @@
 #pragma once
+#include "msg/GlideFilter.h"
+#include "msg/Safe.h"
 #include "msg/Unlock.h"
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_dsp/juce_dsp.h>
@@ -51,6 +53,8 @@ private:
     void processChunk (float* l, float* r, const float* sc, int n, double ppqStart);
 
     int currentProgram = 0;
+    msg::HeldParams held;       // what the pointers below read
+    msg::Smoother jumps;
     std::atomic<float>* amountParam = nullptr;
     std::array<std::atomic<float>*, msg::bass::kKnobs.size()> knobParams {};
     std::atomic<float>* duckParam = nullptr;
@@ -66,7 +70,7 @@ private:
     int maxChunk = 512, driveLatency = 0;
     std::vector<float> sidechain;
 
-    using Filter = juce::dsp::IIR::Filter<float>;
+    using Filter = msg::GlideFilter;
     using Coefs = juce::dsp::IIR::ArrayCoefficients<float>;
 
     msg::bass::BassTracker tracker;

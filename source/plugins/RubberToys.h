@@ -31,11 +31,11 @@ public:
                 { "Bubble Pop", "Round, wet and happy.", {} },
                 { "Latex", "Stretchy and shiny.", { { "thing", 1 }, { "stretch", 90 }, { "length", 65 }, { "squeak", 45 }, { "dirt", 40 } } },
                 { "Car Factory", "Bent steel, very loud.", { { "thing", 2 }, { "metal", 85 }, { "dirt", 65 }, { "stretch", -30 }, { "room", 35 }, { "length", 55 } } },
-                { "Balloon Animal", "Squeaks in pain.", { { "thing", 3 }, { "squeak", 85 }, { "length", 70 }, { "stretch", 70 } } },
+                { "Balloon Animal", "Squeaks in pain.", { { "thing", 3 }, { "squeak", 85 }, { "length", 70 }, { "stretch", 70 }, { "output", -5.5f } } },
                 { "Ping Pong Panic", "Drops and bounces away.", { { "thing", 7 }, { "bounce", 90 }, { "stretch", 20 }, { "room", 25 } } },
                 { "Laser Gun", "Pew.", { { "thing", 5 }, { "stretch", -95 }, { "dirt", 35 }, { "length", 45 }, { "squish", 10 } } },
                 { "Slime Bass", "Play low keys.", { { "thing", 6 }, { "length", 75 }, { "squish", 85 }, { "dirt", 50 } } },
-                { "Doorstop", "Boioioing.", { { "thing", 4 }, { "length", 85 }, { "stretch", 40 }, { "metal", 35 } } },
+                { "Doorstop", "Boioioing.", { { "thing", 4 }, { "length", 85 }, { "stretch", 40 }, { "metal", 35 }, { "output", -4 } } },
             }, { "Controls" }, true, 0 };
         return i;
     }

@@ -36,7 +36,7 @@ public:
                 { "Frozen Moment", "One moment held for ever.", { { "drift", 0 }, { "spray", 3 }, { "cloud", 90 }, { "sparkle", 10 }, { "back", 50 } } },
                 { "Broken Radio", "Small pieces with holes.", { { "cloud", 20 }, { "grain", 45 }, { "spray", 100 }, { "back", 60 }, { "detune", 50 }, { "attack", 5 }, { "release", 400 }, { "echo", 45 } } },
                 { "Angel Machine", "High and shiny.", { { "sparkle", 90 }, { "tone", 100 }, { "room", 85 }, { "grain", 260 } } },
-                { "Buzzing Swarm", "Tiny pieces make their own tone.", { { "grain", 14 }, { "cloud", 100 }, { "spray", 40 }, { "attack", 10 }, { "room", 20 }, { "drift", 40 } } },
+                { "Buzzing Swarm", "Tiny pieces make their own tone.", { { "grain", 14 }, { "cloud", 100 }, { "spray", 40 }, { "attack", 10 }, { "room", 20 }, { "drift", 40 }, { "output", 3 } } },
                 { "Rewind Dream", "Walks backwards through your sound.", { { "drift", -60 }, { "back", 100 }, { "grain", 300 }, { "place", 80 } } },
             }, { "Sound", "Cloud" }, true, 0, 262, 0 };
         return i;

@@ -28,11 +28,11 @@ public:
             },
             {
                 { "Gang Vocals", "For the shouted part of a scene song.", {} },
-                { "Rave Crowd", "Everybody in the warehouse.", { { "people", 14 }, { "sloppy", 80 }, { "hall", 80 }, { "shout", 60 } } },
+                { "Rave Crowd", "Everybody in the warehouse.", { { "people", 14 }, { "sloppy", 80 }, { "hall", 80 }, { "shout", 60 }, { "crew", 55 } } },
                 { "Three Best Friends", "Small and tight.", { { "people", 3 }, { "sloppy", 20 }, { "hall", 10 }, { "shout", 20 } } },
                 { "Tiny Army", "Little cartoon people.", { { "who", 90 }, { "people", 12 }, { "sizes", 70 } } },
-                { "Football Fans", "Big, loud and late.", { { "who", -60 }, { "people", 14 }, { "sloppy", 95 }, { "hall", 60 }, { "low", 35 }, { "shout", 70 } } },
-                { "Boss And Minions", "One giant with small helpers.", { { "low", 90 }, { "who", 70 }, { "people", 7 }, { "hall", 40 } } },
+                { "Football Fans", "Big, loud and late.", { { "who", -60 }, { "people", 14 }, { "sloppy", 95 }, { "hall", 60 }, { "low", 35 }, { "shout", 70 }, { "crew", 60 } } },
+                { "Boss And Minions", "One giant with small helpers.", { { "low", 90 }, { "who", 70 }, { "people", 7 }, { "hall", 40 }, { "crew", 60 } } },
             }, { "Controls" }, false, 0 };
         return i;
     }

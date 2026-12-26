@@ -37,7 +37,7 @@ public:
                 { "Hyperpop Shine", "Thin and glittery.", { { "lowcut", 160 }, { "mud", -4 }, { "voice", 2 }, { "bite", 4 }, { "air", 8 } } },
                 { "Big 808", "Deep, with less mud.", { { "boom", 5 }, { "mud", -4 }, { "body", 2 }, { "highcut", 9000 } } },
                 { "Softer", "Takes the pain out of harsh sounds.", { { "bite", -4 }, { "ess", -5 }, { "warmth", 2 } } },
-                { "Old Phone", "Only the middle is left.", { { "lowcut", 400 }, { "highcut", 3200 }, { "voice", 6 }, { "body", 4 } } },
+                { "Old Phone", "Only the middle is left.", { { "lowcut", 400 }, { "highcut", 3200 }, { "voice", 6 }, { "body", 4 }, { "output", -2 } } },
             }, { "Controls" }, false, 0, 120, 0 };
         return i;
     }

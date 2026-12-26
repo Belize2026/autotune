@@ -32,7 +32,7 @@ public:
             },
             {
                 { "Hyperpop Band", "Super saws and a bouncy beat.", {} },
-                { "Bedroom Demo", "Soft pad, no drums.", { { "chordslike", 0 }, { "basslike", 0 }, { "beatlike", 5 }, { "room", 50 } } },
+                { "Bedroom Demo", "Soft pad, no drums.", { { "chordslike", 0 }, { "basslike", 0 }, { "beatlike", 5 }, { "room", 50 }, { "chordvol", 32 } } },
                 { "Trap Sad", "Slow and dark.", { { "chordslike", 2 }, { "basslike", 0 }, { "beatlike", 1 }, { "bright", 35 } } },
                 { "Rave Night", "Kick on every beat.", { { "basslike", 2 }, { "beatlike", 2 }, { "bright", 80 } } },
                 { "Jersey Bounce", "Club kicks.", { { "chordslike", 2 }, { "beatlike", 3 }, { "bright", 65 } } },

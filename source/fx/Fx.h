@@ -1,4 +1,5 @@
 #pragma once
+#include "msg/Safe.h"
 #include "msg/Unlock.h"
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <juce_dsp/juce_dsp.h>
@@ -69,6 +70,9 @@ public:
     virtual void prepare (double sampleRate) = 0;
     virtual void process (float* left, float* right, int n, const float* values, const Transport& t) = 0;
     virtual int latency() const { return 0; }
+    // How many dB louder than your own sound this effect is with these knobs. Only the effect is turned down by that
+    // much, so "on" is not simply louder than "off", and turned all the way down it is exactly your own sound.
+    virtual float louder (const float* /*values*/) const { return 0.0f; }
     // Notes, for instruments. Called between chunks.
     virtual void noteOn (int /*note*/, float /*velocity*/) {}
     virtual void noteOff (int /*note*/) {}
@@ -148,9 +152,18 @@ private:
     std::unique_ptr<Tie[]> ties;
     std::atomic<bool> anyTied { false };
     std::atomic<float>*mixParam = nullptr, *outParam = nullptr;
-    float mixNow = 1.0f, outNow = 1.0f, smoothing = 0.05f, smoothingQuick = 0.2f;
+    float evenNow = 1.0f, mixNow = 1.0f, outNow = 1.0f, smoothing = 0.05f, smoothingQuick = 0.2f;
     bool primed = false;
     double freePpq = 0.0;
+    Smoother smoother;
+    float dcIn[2] {}, dcOut[2] {}, dcKeep = 0.999f;
+    int healWait = 0;
+    // A preset, or a list, changes in a tiny quiet moment: 5 ms down, the change, 10 ms up.
+    bool dipping (const float* wanted, bool pulled);
+    std::vector<float> wants;
+    std::atomic<int> presetStarted { 0 }, presetDone { 0 };
+    int presetSeen = 0;
+    float dip = 1.0f, dipDown = 0.1f, dipUp = 0.05f, lately = 0.0f;
     std::vector<float> dry[2];
     int dryPos = 0, scopeCount = 0;
     float scopePeak = 0.0f;

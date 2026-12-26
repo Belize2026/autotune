@@ -31,12 +31,12 @@ public:
             },
             {
                 { "Scene Kid Chords", "Two loud guitars, left and right.", {} },
-                { "Breakdown Chug", "Low, tight and mean.", { { "tune", 1 }, { "mute", 80 }, { "gain", 85 }, { "tight", 80 }, { "middle", 30 }, { "strum", 2 } } },
+                { "Breakdown Chug", "Low, tight and mean.", { { "tune", 1 }, { "mute", 80 }, { "gain", 85 }, { "tight", 80 }, { "middle", 30 }, { "strum", 2 }, { "output", 1.5f } } },
                 { "Clean Emo", "Sparkly and sad.", { { "amp", 0 }, { "gain", 25 }, { "shape", 4 }, { "strum", 35 }, { "room", 40 }, { "tune", 3 }, { "cab", 1 } } },
-                { "Lead Scream", "One note that howls.", { { "shape", 0 }, { "howl", 70 }, { "tune", 3 }, { "gain", 80 }, { "middle", 70 }, { "room", 30 } } },
+                { "Lead Scream", "One note that howls.", { { "shape", 0 }, { "howl", 70 }, { "tune", 3 }, { "gain", 80 }, { "middle", 70 }, { "room", 30 }, { "output", -3 } } },
                 { "Fuzz Bass", "Fills the whole low end.", { { "tune", 0 }, { "shape", 3 }, { "amp", 3 }, { "gain", 70 }, { "tight", 5 }, { "twin", 30 } } },
-                { "Pop Punk", "Crunchy and happy.", { { "amp", 1 }, { "gain", 70 }, { "tune", 3 }, { "middle", 65 }, { "shape", 2 } } },
-                { "Broken Radio Riff", "Tiny and far away.", { { "cab", 3 }, { "amp", 5 }, { "gain", 75 }, { "twin", 0 } } },
+                { "Pop Punk", "Crunchy and happy.", { { "amp", 1 }, { "gain", 70 }, { "tune", 3 }, { "middle", 65 }, { "shape", 2 }, { "output", -4.5f } } },
+                { "Broken Radio Riff", "Tiny and far away.", { { "cab", 3 }, { "amp", 5 }, { "gain", 75 }, { "twin", 0 }, { "output", -3.5f } } },
             }, { "Guitar", "Amp" }, true, 0 };
         return i;
     }

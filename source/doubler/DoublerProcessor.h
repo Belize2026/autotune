@@ -1,4 +1,6 @@
 #pragma once
+#include "msg/GlideFilter.h"
+#include "msg/Safe.h"
 #include "msg/Unlock.h"
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_dsp/juce_dsp.h>
@@ -60,7 +62,8 @@ private:
         msg::PitchShifter shifter;
         double timing = 0.0, timingTarget = 0.0, cents = 0.0, centsTarget = 0.0;
         int untilNewTarget = 0;
-        float panL = 0.7f, panR = 0.7f;
+        float panL = 0.0f, panR = 0.0f, wantL = 0.0f, wantR = 0.0f;
+        int waking = 0;        // a copy that comes back waits until it holds new sound
         juce::Random rng;
     };
 
@@ -68,6 +71,9 @@ private:
     std::atomic<int> take { 1 };
     std::atomic<bool> reseedRequest { true };
 
+    float processChunk (float* L, float* R, float* onlyL, float* onlyR, int n, bool stereoIn);
+    msg::HeldParams held;       // what the pointers below read
+    msg::Smoother jumps;
     std::atomic<float>* levelParam = nullptr;
     std::atomic<float>* voicesParam = nullptr;
     std::atomic<float>* octaveParam = nullptr;
@@ -81,6 +87,7 @@ private:
     int latency = 0;
 
     std::array<Voice, 4> voices;
+    double driftNow = -1.0;
     hardtune::PitchDetector detector;
     int detectionHop = 144, sinceDetection = 0;
     double period = 0.0;
@@ -92,7 +99,7 @@ private:
     juce::dsp::IIR::Filter<float> whisperHp, whisperLp, whisperBand;
     juce::Random noise { 4242 };
 
-    juce::dsp::IIR::Filter<float> lowCut[2], toneLow[2], toneHigh[2];
+    msg::GlideFilter lowCut[2], toneLow[2], toneHigh[2];
     float lastLowCut = -1.0f, lastTone = -2.0f;
     juce::SmoothedValue<float> sLevel, sOct, sWhisper;
     bool smoothersPrimed = false;

@@ -41,14 +41,14 @@ public:
                 { "bassvol", "Bass volume", "How loud the bass is.", 0, 100, 65, "", {}, 2 },
             },
             {
-                { "Sugar Rush", "Bright and catchy.", { { "scale", 1 } } },
-                { "Crying in the Club", "Sad chords, busy melody.", { { "mood", 4 }, { "busy", 60 }, { "chordsound", 1 } } },
-                { "Rave Anthem", "Big stabs and an off beat bass.", { { "mood", 2 }, { "chordsound", 2 }, { "leadsound", 2 }, { "busy", 70 }, { "basssound", 1 } } },
+                { "Sugar Rush", "Bright and catchy.", { { "scale", 1 }, { "output", 3.5f } } },
+                { "Crying in the Club", "Sad chords, busy melody.", { { "mood", 4 }, { "busy", 60 }, { "chordsound", 1 }, { "output", 3 } } },
+                { "Rave Anthem", "Big stabs and an off beat bass.", { { "mood", 2 }, { "chordsound", 2 }, { "leadsound", 2 }, { "busy", 70 }, { "basssound", 1 }, { "output", 3.5f } } },
                 { "Scene Kid", "Fast, high and dramatic.", { { "mood", 1 }, { "leadsound", 5 }, { "jumps", 60 }, { "busy", 65 }, { "scale", 3 } } },
-                { "Dark Trap Bells", "Space between the notes.", { { "mood", 3 }, { "leadsound", 1 }, { "busy", 25 }, { "chordvol", 25 }, { "basssound", 2 } } },
-                { "Opening Theme", "Like the start of a cartoon.", { { "mood", 5 }, { "scale", 1 }, { "leadsound", 0 }, { "busy", 55 }, { "bars", 2 } } },
+                { "Dark Trap Bells", "Space between the notes.", { { "mood", 3 }, { "leadsound", 1 }, { "busy", 25 }, { "chordvol", 25 }, { "basssound", 2 }, { "output", 5 } } },
+                { "Opening Theme", "Like the start of a cartoon.", { { "mood", 5 }, { "scale", 1 }, { "leadsound", 0 }, { "busy", 55 }, { "bars", 2 }, { "output", 2.5f } } },
                 { "Final Boss", "An 8 bit battle.", { { "mood", 2 }, { "leadsound", 3 }, { "busy", 90 }, { "jumps", 70 }, { "scale", 3 } } },
-                { "Lullaby", "Slow and pretty.", { { "mood", 4 }, { "leadsound", 4 }, { "chordsound", 3 }, { "busy", 15 }, { "scale", 4 }, { "basssound", 2 } } },
+                { "Lullaby", "Slow and pretty.", { { "mood", 4 }, { "leadsound", 4 }, { "chordsound", 3 }, { "busy", 15 }, { "scale", 4 }, { "basssound", 2 }, { "output", 5 } } },
             }, { "Idea", "Writing", "Sounds" }, true, 0, 330, 0 };
         return i;
     }

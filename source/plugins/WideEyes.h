@@ -26,8 +26,8 @@ public:
             },
             {
                 { "Wide", "A safe wide sound.", {} },
-                { "Mono to Stereo", "For a flat synth or vocal chop.", { { "amount", 60 }, { "make", 90 } } },
-                { "Hyperpop Wide", "Very wide top, solid bass.", { { "amount", 85 }, { "make", 65 }, { "topOnly", 80 }, { "lows", 200 } } },
+                { "Mono to Stereo", "For a flat synth or vocal chop.", { { "amount", 60 }, { "make", 90 }, { "output", -1.5f } } },
+                { "Hyperpop Wide", "Very wide top, solid bass.", { { "amount", 85 }, { "make", 65 }, { "topOnly", 80 }, { "lows", 200 }, { "output", -1.5f } } },
                 { "8D Circles", "Spins around the listener. Use headphones.", { { "spin", 85 }, { "spinrate", 1 }, { "amount", 20 }, { "lows", 60 } } },
                 { "Narrow It", "Makes room for wide things around it.", { { "amount", -60 }, { "make", 0 } } },
                 { "Bass Fix", "Only puts the low end in the middle.", { { "amount", 0 }, { "make", 0 }, { "topOnly", 0 }, { "lows", 150 } } },

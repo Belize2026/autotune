@@ -30,11 +30,11 @@ public:
             },
             {
                 { "Big Saws", "Wide, warm and easy.", {} },
-                { "Bouncy Pop", "A happy bounce.", { { "scale", 0 }, { "key", 0 }, { "rhythm", 2 }, { "sound", 2 }, { "colour", 0 }, { "bright", 70 } } },
+                { "Bouncy Pop", "A happy bounce.", { { "scale", 0 }, { "key", 0 }, { "rhythm", 2 }, { "sound", 2 }, { "colour", 0 }, { "bright", 70 }, { "output", 5.5f } } },
                 { "Sad Bells", "For the bridge.", { { "sound", 1 }, { "colour", 2 }, { "strum", 60 }, { "space", 55 }, { "low", 25 } } },
                 { "Rave Chords", "Short, loud and fast.", { { "sound", 3 }, { "rhythm", 4 }, { "colour", 0 }, { "space", 30 }, { "bright", 75 } } },
-                { "Clouds", "Slow voices.", { { "sound", 4 }, { "colour", 3 }, { "strum", 120 }, { "space", 75 } } },
-                { "Music Box Story", "The chord, one note at a time.", { { "sound", 5 }, { "rhythm", 6 }, { "colour", 1 }, { "octave", 2 }, { "low", 0 }, { "strum", 0 } } },
+                { "Clouds", "Slow voices.", { { "sound", 4 }, { "colour", 3 }, { "strum", 120 }, { "space", 75 }, { "output", 2 } } },
+                { "Music Box Story", "The chord, one note at a time.", { { "sound", 5 }, { "rhythm", 6 }, { "colour", 1 }, { "octave", 2 }, { "low", 0 }, { "strum", 0 }, { "output", 2 } } },
             }, { "Chords", "Sound" }, true, 0, 350, 0 };
         return i;
     }

@@ -34,7 +34,7 @@ public:
             },
             {
                 { "Classic Acid", "The sound of 1988.", {} },
-                { "Screaming Acid", "Turn it up and annoy everyone.", { { "squelch", 60 }, { "bite", 92 }, { "dirt", 75 }, { "accent", 90 }, { "echo", 35 } } },
+                { "Screaming Acid", "Turn it up and annoy everyone.", { { "squelch", 60 }, { "bite", 92 }, { "dirt", 75 }, { "accent", 90 }, { "echo", 35 }, { "output", 2 } } },
                 { "Rubber Bass", "Round and bouncy.", { { "wave", 1 }, { "squelch", 25 }, { "bite", 40 }, { "fall", 20 }, { "level", 60 }, { "dirt", 10 } } },
                 { "Hyper Acid", "Double speed.", { { "speed", 2 }, { "squelch", 55 }, { "fall", 15 }, { "dirt", 45 } } },
                 { "Slow And Evil", "Half speed with long slides.", { { "speed", 0 }, { "slide", 170 }, { "scale", 1 }, { "squelch", 30 }, { "dirt", 60 }, { "level", 50 } } },

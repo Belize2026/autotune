@@ -27,7 +27,7 @@ public:
                 { "Half A Dream", "Very slow and deep.", { { "slow", 100 }, { "far", 90 }, { "dark", 70 }, { "often", 70 } } },
                 { "Always Thinking", "A cloud behind the song.", { { "how", 1 }, { "amount", 50 }, { "often", 80 } } },
                 { "Clear Memory", "Bright, close and at normal speed.", { { "slow", 0 }, { "dark", 5 }, { "far", 15 }, { "worry", 0 } } },
-                { "Ambient Maker", "Turns anything into a soft pad.", { { "how", 1 }, { "slow", 80 }, { "far", 100 }, { "often", 100 }, { "worry", 0 }, { "amount", 80 } } },
+                { "Ambient Maker", "Turns anything into a soft pad.", { { "how", 1 }, { "slow", 80 }, { "far", 100 }, { "often", 100 }, { "worry", 0 }, { "amount", 80 }, { "output", -7 } } },
             } };
         return i;
     }

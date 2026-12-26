@@ -31,13 +31,13 @@ public:
                 { "room", "Room", "A dreamy space around the voice.", 0, 100, 20, "", {}, 1 },
             },
             {
-                { "Chrome Idol", "Bright and in tune.", {} },
+                { "Chrome Idol", "Bright and in tune.", { { "output", -1.5f } } },
                 { "Tiny Idol", "A cartoon star.", { { "size", 85 }, { "robot", 65 }, { "friends", 55 } } },
                 { "Talking Computer", "Says the whole line on one note.", { { "each", 2 }, { "size", 0 }, { "robot", 100 }, { "vibrato", 0 }, { "friends", 0 }, { "toy", 55 }, { "letters", 85 }, { "echo", 0 }, { "room", 5 }, { "glide", 0 } } },
-                { "Sad Hologram", "Soft and far away.", { { "size", 15 }, { "robot", 5 }, { "breath", 60 }, { "glide", 110 }, { "room", 70 }, { "vibrato", 45 } } },
-                { "Robot Choir Girl", "Play chords with this one.", { { "friends", 90 }, { "room", 60 }, { "size", 45 }, { "robot", 25 } } },
+                { "Sad Hologram", "Soft and far away.", { { "size", 15 }, { "robot", 5 }, { "breath", 60 }, { "glide", 110 }, { "room", 70 }, { "vibrato", 45 }, { "output", -5.5f } } },
+                { "Robot Choir Girl", "Play chords with this one.", { { "friends", 90 }, { "room", 60 }, { "size", 45 }, { "robot", 25 }, { "output", -5 } } },
                 { "Deep Overlord", "A huge machine.", { { "size", -75 }, { "octave", 1 }, { "robot", 90 }, { "toy", 25 }, { "room", 45 } } },
-                { "Rapping Toy", "Every key is a word.", { { "each", 1 }, { "pace", 3 }, { "size", 60 }, { "toy", 70 }, { "letters", 90 }, { "vibrato", 0 }, { "glide", 0 } } },
+                { "Rapping Toy", "Every key is a word.", { { "each", 1 }, { "pace", 3 }, { "size", 60 }, { "toy", 70 }, { "letters", 90 }, { "vibrato", 0 }, { "glide", 0 }, { "output", -1.5f } } },
             }, { "Words", "Voice" }, true, 0, 262, 0 };
         return i;
     }

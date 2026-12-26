@@ -1,3 +1,4 @@
+#include <limits>
 // Tests for every plugin built on source/fx.
 //   FxTests <output folder> [plugin key, or "list"]
 #include "fx/Strings.h"
@@ -5,6 +6,7 @@
 #include "msg/Theme.h"
 #include <juce_audio_formats/juce_audio_formats.h>
 #include "Window.h"
+#include "Review.h"
 #include <iostream>
 #include <set>
 #include <thread>
@@ -307,6 +309,18 @@ static void general (const Entry& e)
     if (key == "RobotPopstar") dead.removeString ("Words start again");      // tested below
     check (dead.isEmpty(), dead.isEmpty() ? "every control changes the sound" : "these controls do nothing: " + dead.joinIntoString (", "));
 
+    // One broken number from another plugin must not silence this one for good.
+    if (! info.instrument)
+    {
+        rig.neutral(); const auto good = rig.run (in, 512, SR, notes); Buf hurt (in); hurt.setSample (0, 2000, std::numeric_limits<float>::quiet_NaN()); hurt.setSample (1, 2001, std::numeric_limits<float>::infinity());
+        const auto o = rig.run (hurt, 512, SR, notes); check (finite (o) && std::abs (rms (o, 2.0, 4.0) - rms (good, 2.0, 4.0)) < 6.0, "it survives broken numbers from another plugin");
+    }
+    // A preset can not ask for a control that is not there.
+    {
+        juce::StringArray empty; for (auto& q : info.presets) for (auto& s : q.settings) if (rig.proc.apvts.getParameter (s.first) == nullptr) empty.add (juce::String (q.name) + " " + s.first);
+        check (empty.isEmpty(), empty.isEmpty() ? "every preset uses controls that exist" : "unknown controls: " + empty.joinIntoString (", "));
+    }
+
     // Saving.
     rig.neutral();
     for (size_t p = 0; p < info.params.size(); ++p) rig.set (info.params[p].id, lerp (info.params[p].minValue, info.params[p].maxValue, 0.37f));
@@ -366,6 +380,12 @@ int main (int argc, char** argv)
             for (int k = 7; k < argc; ++k) { const juce::String a (argv[k]); r.set (a.upToFirstOccurrenceOf ("=", false, false).toRawUTF8(), a.fromFirstOccurrenceOf ("=", false, false).getFloatValue()); }
             Buf pad (2, in.getNumSamples() + 16384); pad.clear(); for (int c = 0; c < 2; ++c) pad.copyFrom (c, 0, in, c, 0, in.getNumSamples()); const auto all = r.run (pad, 512, rate); Buf o (2, in.getNumSamples()); for (int c = 0; c < 2; ++c) o.copyFrom (c, 0, all, c, r.proc.getLatencySamples(), o.getNumSamples()); writeWavFile (o, rate, juce::File::getCurrentWorkingDirectory().getChildFile (argv[6]));
         }
+        return 0;
+    }
+    if (only == "review" && argc > 4)      // see Review.h
+    {
+        const auto v = review::open (argv[3], 30.0, 8.0), m = review::open (argv[4], 30.0, 8.0);
+        for (auto& e : allPlugins()) if (argc < 6 || juce::String (e.key) == argv[5]) { Rig r (e); review::look (r.proc, e.key, r.proc.info.instrument, singsOnly (e.key), v, m); }
         return 0;
     }
     // FxTests <folder> catalogue: writes what every plugin says about itself to catalogue.json.

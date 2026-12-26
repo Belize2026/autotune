@@ -35,12 +35,12 @@ public:
                 { "echo", "Echo", "A bouncing echo in time with your song.", 0, 100, 0, "", {}, 1 },
             },
             {
-                { "Clean Pads", "Your sounds, a little punchier.", {} },
-                { "Dusty Crate", "Slower, darker and gritty.", { { "pitch", -3 }, { "crunch", 70 }, { "tone", -25 }, { "room", 25 } } },
-                { "Hyper Kit", "Loud, high and tight.", { { "pitch", 3 }, { "punch", 80 }, { "crunch", 30 }, { "duck", 60 } } },
+                { "Clean Pads", "Your sounds, a little punchier.", { { "output", -2.5f } } },
+                { "Dusty Crate", "Slower, darker and gritty.", { { "pitch", -3 }, { "crunch", 70 }, { "tone", -25 }, { "room", 25 }, { "output", -2.5f } } },
+                { "Hyper Kit", "Loud, high and tight.", { { "pitch", 3 }, { "punch", 80 }, { "crunch", 30 }, { "duck", 60 }, { "output", -4 } } },
                 { "Vocal Chop Pads", "Stops when you let go.", { { "mode", 1 }, { "echo", 30 }, { "room", 25 }, { "fadeout", 60 }, { "punch", 0 } } },
-                { "Stutter Loops", "Hold a pad and it loops.", { { "mode", 2 }, { "fadeout", 5 }, { "duck", 40 } } },
-                { "Far Away", "Everything in a hall.", { { "room", 85 }, { "tone", -35 }, { "wide", 80 } } },
+                { "Stutter Loops", "Hold a pad and it loops.", { { "mode", 2 }, { "fadeout", 5 }, { "duck", 40 }, { "output", -3 } } },
+                { "Far Away", "Everything in a hall.", { { "room", 85 }, { "tone", -35 }, { "wide", 80 }, { "output", -5.5f } } },
             }, { "Pads", "Sound" }, true, 0, 420, 0 };
         return i;
     }

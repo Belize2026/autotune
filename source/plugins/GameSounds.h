@@ -31,11 +31,11 @@ public:
             {
                 { "Got A Coin", "Bling.", {} },
                 { "Jump", "Boing.", { { "sound", 1 } } },
-                { "Pew Pew", "A tiny laser.", { { "sound", 2 } } },
-                { "Boss Dies", "A big crunchy explosion.", { { "sound", 3 }, { "length", 80 }, { "bits", 55 }, { "pitch", -5 } } },
-                { "Level Up", "You did it!", { { "sound", 4 }, { "echo", 25 } } },
-                { "Ouch", "You lost a heart.", { { "sound", 5 } } },
-                { "Menu", "Tiny click for busy beats.", { { "sound", 6 }, { "length", 25 } } },
+                { "Pew Pew", "A tiny laser.", { { "sound", 2 }, { "output", 5.5f } } },
+                { "Boss Dies", "A big crunchy explosion.", { { "sound", 3 }, { "length", 80 }, { "bits", 55 }, { "pitch", -5 }, { "output", -2 } } },
+                { "Level Up", "You did it!", { { "sound", 4 }, { "echo", 25 }, { "output", -1.5f } } },
+                { "Ouch", "You lost a heart.", { { "sound", 5 }, { "output", 5 } } },
+                { "Menu", "Tiny click for busy beats.", { { "sound", 6 }, { "length", 25 }, { "output", 5 } } },
                 { "Beam Me Up", "Long and strange.", { { "sound", 7 }, { "length", 75 }, { "wobble", 35 }, { "echo", 35 } } },
             }, { "Controls" }, true, 0, 118, 0 };
         return i;

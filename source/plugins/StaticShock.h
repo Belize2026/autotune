@@ -27,7 +27,7 @@ public:
                 { "Finger In The Socket", "Do not do this for real.", { { "amount", 95 }, { "tame", 0 }, { "body", 40 } } },
                 { "Robot Bee", "Buzzes in tune with you.", { { "kind", 1 }, { "follow", 1 }, { "amount", 60 } } },
                 { "Metal Plate", "Rings like metal.", { { "kind", 2 }, { "hz", 430 }, { "amount", 65 } } },
-                { "Origami", "Folds the sound again and again.", { { "kind", 3 }, { "amount", 70 } } },
+                { "Origami", "Folds the sound again and again.", { { "kind", 3 }, { "amount", 70 }, { "output", -4 } } },
                 { "Loose Cable", "Sparks in time.", { { "sparks", 75 }, { "amount", 90 }, { "wide", 80 } } },
                 { "Octave Zap", "Follows your note, half as fast.", { { "kind", 2 }, { "follow", 1 }, { "amount", 80 }, { "tame", 45 } } },
             }, { "Controls" }, false, 0 };

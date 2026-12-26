@@ -30,8 +30,8 @@ public:
                 { "Giant", "Huge and slow.", { { "pitch", -7 }, { "size", -70 }, { "bright", -10 } } },
                 { "Movie Trailer", "Deep and serious.", { { "pitch", -4 }, { "size", -35 }, { "growl", 15 } } },
                 { "Old Robot", "Every word on one note.", { { "pitch", 0 }, { "size", 0 }, { "flat", 100 }, { "bright", 20 } } },
-                { "Ghost In The Room", "Only air, and shaking.", { { "pitch", 2 }, { "size", 10 }, { "breath", 85 }, { "wobble", 60 } } },
-                { "Demon", "Low, rough and big.", { { "pitch", -12 }, { "size", -55 }, { "growl", 70 }, { "bright", 15 } } },
+                { "Ghost In The Room", "Only air, and shaking.", { { "pitch", 2 }, { "size", 10 }, { "breath", 85 }, { "wobble", 60 }, { "output", 2.5f } } },
+                { "Demon", "Low, rough and big.", { { "pitch", -12 }, { "size", -55 }, { "growl", 70 }, { "bright", 15 }, { "output", -3 } } },
                 { "Someone Else", "Nearly normal, but nobody will know it is you.", { { "pitch", -2 }, { "size", 25 } } },
             } };
         return i;

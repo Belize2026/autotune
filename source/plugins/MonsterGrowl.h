@@ -32,12 +32,12 @@ public:
                 { "room", "Cave", "Where the monster lives.", 0, 100, 8, "", {}, 1 },
             },
             {
-                { "Yoi Yoi", "The classic.", {} },
-                { "Wub Machine", "Slow and heavy.", { { "monster", 6 }, { "speed", 5 }, { "from", 0 }, { "to", 2 }, { "metal", 20 }, { "sub", 90 } } },
-                { "Robot Dog", "Barks in time.", { { "monster", 1 }, { "shape", 2 }, { "speed", 4 }, { "from", 2 }, { "to", 0 }, { "metal", 70 } } },
+                { "Yoi Yoi", "The classic.", { { "output", -2 } } },
+                { "Wub Machine", "Slow and heavy.", { { "monster", 6 }, { "speed", 5 }, { "from", 0 }, { "to", 2 }, { "metal", 20 }, { "sub", 90 }, { "output", -1.5f } } },
+                { "Robot Dog", "Barks in time.", { { "monster", 1 }, { "shape", 2 }, { "speed", 4 }, { "from", 2 }, { "to", 0 }, { "metal", 70 }, { "output", -1.5f } } },
                 { "Zombie Choir", "Groans for a whole bar.", { { "monster", 2 }, { "speed", 1 }, { "from", 1 }, { "to", 3 }, { "room", 45 }, { "dirt", 60 } } },
-                { "Chainsaw", "Do not touch.", { { "monster", 3 }, { "speed", 6 }, { "shape", 1 }, { "dirt", 85 }, { "teeth", 80 }, { "metal", 80 } } },
-                { "Laser Frog", "Jumps and croaks.", { { "monster", 4 }, { "shape", 4 }, { "speed", 5 }, { "talk", 100 }, { "wide", 75 } } },
+                { "Chainsaw", "Do not touch.", { { "monster", 3 }, { "speed", 6 }, { "shape", 1 }, { "dirt", 85 }, { "teeth", 80 }, { "metal", 80 }, { "output", -2 } } },
+                { "Laser Frog", "Jumps and croaks.", { { "monster", 4 }, { "shape", 4 }, { "speed", 5 }, { "talk", 100 }, { "wide", 75 }, { "output", -2 } } },
                 { "Dragon", "Breathes fire.", { { "monster", 5 }, { "speed", 2 }, { "from", 0 }, { "to", 2 }, { "teeth", 70 }, { "dirt", 70 }, { "room", 25 } } },
             }, { "Growl", "Body" }, true, 0 };
         return i;

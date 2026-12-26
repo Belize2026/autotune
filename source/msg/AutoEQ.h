@@ -1,4 +1,5 @@
 #pragma once
+#include "msg/GlideFilter.h"
 #include <juce_dsp/juce_dsp.h>
 #include <array>
 #include <atomic>
@@ -218,8 +219,8 @@ public:
         for (int c = 0; c < 2; ++c)
             for (auto& f : filters[c])
             {
-                f.coefficients = new juce::dsp::IIR::Coefficients<float> (flat);
-                f.reset();
+                f.prepare (sr);
+                f.snap (flat);
             }
         shown.fill (1000.0f);
     }
@@ -241,7 +242,7 @@ public:
             if (std::abs (gDb - shown[(size_t) b]) < 0.05f) continue;
             shown[(size_t) b] = gDb;
             const auto c = coefficientsFor (b, gDb, sr);
-            for (int ch = 0; ch < 2; ++ch) *filters[ch][(size_t) b].coefficients = c;
+            for (int ch = 0; ch < 2; ++ch) filters[ch][(size_t) b].set (c);
         }
     }
 
@@ -278,7 +279,7 @@ public:
 private:
     double sr = 44100.0;
     int numCh = 2;
-    std::array<juce::dsp::IIR::Filter<float>, kNumBands> filters[2];
+    std::array<msg::GlideFilter, kNumBands> filters[2];
     std::array<float, kNumBands> shown {};
 };
 

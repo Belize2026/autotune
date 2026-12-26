@@ -35,8 +35,8 @@ public:
             {
                 { "Trance Runner", "Up and down for ever.", {} },
                 { "Level One", "An old game console.", { { "sound", 1 }, { "speed", 3 }, { "detune", 0 }, { "length", 90 }, { "room", 5 }, { "echo", 20 }, { "pump", 0 }, { "bright", 100 } } },
-                { "Glass Stairs", "Bells that climb.", { { "sound", 2 }, { "octaves", 3 }, { "length", 70 }, { "room", 65 }, { "pump", 0 } } },
-                { "Rubber Ball", "Bouncy and silly.", { { "sound", 3 }, { "swing", 55 }, { "chords", 4 }, { "length", 35 } } },
+                { "Glass Stairs", "Bells that climb.", { { "sound", 2 }, { "octaves", 3 }, { "length", 70 }, { "room", 65 }, { "pump", 0 }, { "output", -1.5f } } },
+                { "Rubber Ball", "Bouncy and silly.", { { "sound", 3 }, { "swing", 55 }, { "chords", 4 }, { "length", 35 }, { "output", 3.5f } } },
                 { "Rave Hoover", "Nasty.", { { "sound", 6 }, { "octaves", 1 }, { "chords", 3 }, { "bite", 45 }, { "length", 80 }, { "speed", 0 } } },
                 { "Anime Harp", "Runs up like magic.", { { "sound", 5 }, { "chords", 5 }, { "speed", 1 }, { "octaves", 3 }, { "length", 100 }, { "room", 60 }, { "pump", 0 } } },
                 { "Hyper Organ", "Fast and full.", { { "sound", 4 }, { "speed", 3 }, { "chords", 2 }, { "length", 60 }, { "bright", 75 } } },

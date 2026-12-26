@@ -104,9 +104,10 @@ struct Room
     AllPass smear[2][2];
     float damp[2][kLines] {};
     double sr = 44100.0;
+    double walls = -1.0;       // the size right now. The walls slide when you change it, so nothing crackles.
     void prepare (double rate)
     {
-        sr = rate;
+        sr = rate; walls = -1.0;
         static const float ap[2][2] = { { 5.1f, 7.7f }, { 5.7f, 8.3f } };
         for (int c = 0; c < 2; ++c)
         {
@@ -118,12 +119,15 @@ struct Room
     void process (float inL, float inR, float seconds, float size, float tone, float& outL, float& outR)
     {
         static const float ms[2][kLines] = { { 31.3f, 41.9f, 53.7f, 67.1f, 79.3f, 97.1f }, { 33.7f, 43.3f, 51.1f, 69.7f, 83.9f, 93.7f } };
-        const float in[2] = { inL + 0.25f * inR, inR + 0.25f * inL }, scale = 0.35f + 1.0f * size, a = 0.12f + 0.8f * tone;
+        const float in[2] = { inL + 0.25f * inR, inR + 0.25f * inL }, want = 0.35f + 1.0f * size, a = 0.12f + 0.8f * tone;
+        if (walls < 0.0 || std::abs (want - walls) < 1.0e-4) walls = want; else walls += (want - walls) * 5.0 / sr;
+        const float scale = (float) walls; const bool sliding = ! juce::exactlyEqual ((double) want, walls);
         float o[2] {}, y[2][kLines];
         for (int c = 0; c < 2; ++c)
             for (int k = 0; k < kLines; ++k)
             {
-                y[c][k] = d[c][k].at ((int) (ms[c][k] * scale * 0.001f * (float) sr));
+                const float far = ms[c][k] * scale * 0.001f * (float) sr;
+                y[c][k] = sliding ? d[c][k].read (far) : d[c][k].at ((int) far);
                 damp[c][k] += (y[c][k] - damp[c][k]) * std::min (1.0f, a * 44100.0f / (float) sr);
             }
         float all[2] {};

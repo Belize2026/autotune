@@ -28,13 +28,13 @@ public:
                 { "tight", "Stop fast", "How fast it stops when you let go.", 0, 100, 55 },
             },
             {
-                { "Trap King", "Long, round and loud.", {} },
-                { "Rage 808", "Broken in the best way.", { { "dirt", 80 }, { "type", 1 }, { "phone", 60 }, { "length", 50 }, { "punch", 75 } } },
-                { "Clean Sub", "Only the deep part.", { { "dirt", 0 }, { "phone", 0 }, { "click", 5 }, { "punch", 25 }, { "wide", 0 } } },
-                { "Slide Queen", "Slow slides for sad songs.", { { "slide", 300 }, { "length", 90 }, { "dirt", 20 } } },
-                { "Hyperpop Blast", "Folded and shiny.", { { "type", 2 }, { "dirt", 70 }, { "phone", 80 }, { "wide", 70 }, { "length", 35 } } },
+                { "Trap King", "Long, round and loud.", { { "output", -4.5f } } },
+                { "Rage 808", "Broken in the best way.", { { "dirt", 80 }, { "type", 1 }, { "phone", 60 }, { "length", 50 }, { "punch", 75 }, { "output", -2.5f } } },
+                { "Clean Sub", "Only the deep part.", { { "dirt", 0 }, { "phone", 0 }, { "click", 5 }, { "punch", 25 }, { "wide", 0 }, { "output", -1.5f } } },
+                { "Slide Queen", "Slow slides for sad songs.", { { "slide", 300 }, { "length", 90 }, { "dirt", 20 }, { "output", -5.5f } } },
+                { "Hyperpop Blast", "Folded and shiny.", { { "type", 2 }, { "dirt", 70 }, { "phone", 80 }, { "wide", 70 }, { "length", 35 }, { "output", -4.5f } } },
                 { "Blown Speaker", "Like a car that is too loud.", { { "type", 3 }, { "dirt", 85 }, { "length", 45 }, { "growl", 25 } } },
-                { "Monster Under The Bed", "Growls along with the beat.", { { "growl", 85 }, { "dirt", 60 }, { "type", 1 }, { "length", 100 } } },
+                { "Monster Under The Bed", "Growls along with the beat.", { { "growl", 85 }, { "dirt", 60 }, { "type", 1 }, { "length", 100 }, { "output", -1.5f } } },
             }, { "Controls" }, true, 0 };
         return i;
     }

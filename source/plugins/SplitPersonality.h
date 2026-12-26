@@ -31,10 +31,10 @@ public:
                 { "Three Moods", "Warm, wide and dreamy.", {} },
                 { "Clean Bass Crazy Top", "The low end stays safe.", { { "lowfx", 0 }, { "midfx", 4 }, { "midamount", 55 }, { "topfx", 10 }, { "topamount", 80 } } },
                 { "Glitter Top", "Echo only on the shine.", { { "lowfx", 0 }, { "midfx", 0 }, { "topfx", 6 }, { "topamount", 75 }, { "toplevel", 3 } } },
-                { "Dirty Middle", "Makes 808s and vocals loud on phones.", { { "lowfx", 0 }, { "midfx", 3 }, { "midamount", 70 }, { "topfx", 0 } } },
+                { "Dirty Middle", "Makes 808s and vocals loud on phones.", { { "lowfx", 0 }, { "midfx", 3 }, { "midamount", 70 }, { "topfx", 0 }, { "output", -3 } } },
                 { "Rave Shaker", "The top dances.", { { "lowfx", 0 }, { "midfx", 8 }, { "midamount", 40 }, { "topfx", 8 }, { "topamount", 100 } } },
                 { "Robot Lungs", "A robot in the middle.", { { "lowfx", 0 }, { "midfx", 9 }, { "midamount", 45 }, { "topfx", 4 }, { "topamount", 60 } } },
-                { "Only The Middle", "Like a phone.", { { "lowfx", 0 }, { "lowlevel", -60 }, { "midfx", 3 }, { "midamount", 40 }, { "topfx", 0 }, { "toplevel", -60 }, { "lowcut", 350 } } },
+                { "Only The Middle", "Like a phone.", { { "lowfx", 0 }, { "lowlevel", -60 }, { "midfx", 3 }, { "midamount", 40 }, { "topfx", 0 }, { "toplevel", -60 }, { "lowcut", 350 }, { "output", -2 } } },
             }, { "Controls" }, false, 0 };
         return i;
     }

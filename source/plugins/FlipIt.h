@@ -35,12 +35,12 @@ public:
                 { "room", "Room", "Puts it in a space.", 0, 100, 10, "", {}, 1 },
             },
             {
-                { "Fresh Flip", "Bouncy and bright.", {} },
+                { "Fresh Flip", "Bouncy and bright.", { { "output", 4 } } },
                 { "Slow Dream", "Long soft pieces with an echo.", { { "style", 1 }, { "step", 0 }, { "pitch", -3 }, { "glue", 90 }, { "room", 60 }, { "echo", 45 }, { "stutter", 0 }, { "tone", -25 } } },
-                { "Total Mess", "Breakcore cuts.", { { "style", 2 }, { "crazy", 95 }, { "step", 2 }, { "stutter", 80 }, { "back", 40 }, { "dirt", 30 } } },
-                { "Trap Sample", "Pitched down with gaps.", { { "style", 3 }, { "pitch", -4 }, { "holes", 45 }, { "crazy", 30 }, { "tone", -20 }, { "dirt", 45 } } },
-                { "Rave Anthem", "Pumping and high.", { { "style", 4 }, { "pitch", 4 }, { "pump", 80 }, { "crazy", 35 }, { "tone", 12 } } },
-                { "Two Step", "Skips and jumps.", { { "style", 5 }, { "pitch", 3 }, { "step", 2 }, { "holes", 40 }, { "repeat", 75 } } },
+                { "Total Mess", "Breakcore cuts.", { { "style", 2 }, { "crazy", 95 }, { "step", 2 }, { "stutter", 80 }, { "back", 40 }, { "dirt", 30 }, { "output", 4 } } },
+                { "Trap Sample", "Pitched down with gaps.", { { "style", 3 }, { "pitch", -4 }, { "holes", 45 }, { "crazy", 30 }, { "tone", -20 }, { "dirt", 45 }, { "output", 7 } } },
+                { "Rave Anthem", "Pumping and high.", { { "style", 4 }, { "pitch", 4 }, { "pump", 80 }, { "crazy", 35 }, { "tone", 12 }, { "output", 4.5f } } },
+                { "Two Step", "Skips and jumps.", { { "style", 5 }, { "pitch", 3 }, { "step", 2 }, { "holes", 40 }, { "repeat", 75 }, { "output", 6 } } },
             }, { "Flip", "Sound" }, true, 0, 262, 0 };
         return i;
     }

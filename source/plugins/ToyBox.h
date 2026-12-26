@@ -28,14 +28,14 @@ public:
                 { "room", "Bedroom", "The space around the toy.", 0, 100, 35 },
             },
             {
-                { "Music Box", "A tiny dancer turns around.", {} },
+                { "Music Box", "A tiny dancer turns around.", { { "output", -2 } } },
                 { "Toy Piano", "Clunky and cute.", { { "toy", 0 }, { "knock", 65 }, { "echo", 0 }, { "wonky", 30 } } },
                 { "Island Drum", "Sunny steel drum.", { { "toy", 3 }, { "ring", 55 }, { "wobble", 0 }, { "room", 25 } } },
                 { "Thumb Piano", "Warm kalimba.", { { "toy", 2 }, { "shine", 40 }, { "knock", 55 }, { "room", 20 } } },
                 { "Dying Toy", "Creepy. The battery is nearly empty.", { { "toy", 0 }, { "battery", 70 }, { "wonky", 80 }, { "wobble", 65 }, { "room", 55 } } },
-                { "Fairy Bells", "High and shiny.", { { "toy", 4 }, { "octave", 3 }, { "friends", 60 }, { "echo", 45 }, { "room", 60 } } },
-                { "Wood Bass", "Low marimba for a bouncy bass.", { { "toy", 5 }, { "octave", 1 }, { "echo", 0 }, { "room", 10 }, { "shine", 45 } } },
-                { "Glass Ghost", "Wet fingers on wine glasses.", { { "toy", 6 }, { "ring", 80 }, { "knock", 0 }, { "room", 75 }, { "wobble", 35 } } },
+                { "Fairy Bells", "High and shiny.", { { "toy", 4 }, { "octave", 3 }, { "friends", 60 }, { "echo", 45 }, { "room", 60 }, { "output", -5 } } },
+                { "Wood Bass", "Low marimba for a bouncy bass.", { { "toy", 5 }, { "octave", 1 }, { "echo", 0 }, { "room", 10 }, { "shine", 45 }, { "output", 1.5f } } },
+                { "Glass Ghost", "Wet fingers on wine glasses.", { { "toy", 6 }, { "ring", 80 }, { "knock", 0 }, { "room", 75 }, { "wobble", 35 }, { "output", -4.5f } } },
             }, { "Controls" }, true, 0 };
         return i;
     }

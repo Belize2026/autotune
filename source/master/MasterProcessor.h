@@ -1,4 +1,6 @@
 #pragma once
+#include "msg/GlideFilter.h"
+#include "msg/Safe.h"
 #include "msg/Unlock.h"
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_dsp/juce_dsp.h>
@@ -77,6 +79,8 @@ private:
     void updateStemFilters (const float* st);
 
     int currentProgram = 0;
+    msg::HeldParams held;       // what the pointers below read
+    msg::Smoother jumps;
     std::atomic<float>* amountParam = nullptr;
     std::atomic<float>* genreParam = nullptr;
     std::atomic<float>* trackParam = nullptr;
@@ -92,12 +96,12 @@ private:
     std::atomic<float>* trimParam = nullptr;
     int slot = -1;
     msg::Envelope pubEnv, pubLowEnv;
-    juce::dsp::IIR::Filter<float> pubLp;
+    msg::GlideFilter pubLp;
 
     double sr = 44100.0;
     int maxChunk = 512;
 
-    using Filter = juce::dsp::IIR::Filter<float>;
+    using Filter = msg::GlideFilter;
     using Coefs = juce::dsp::IIR::ArrayCoefficients<float>;
 
     msg::AutoEqFilters autoFilters;

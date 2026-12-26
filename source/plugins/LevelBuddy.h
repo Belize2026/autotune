@@ -25,11 +25,11 @@ public:
             },
             {
                 { "Singing", "Smooth and natural.", {} },
-                { "Rap", "Fast. Every word up front.", { { "speed", 85 }, { "amount", 95 }, { "peaks", 65 }, { "target", -16 } } },
-                { "Talking", "For videos and podcasts.", { { "speed", 45 }, { "amount", 95 }, { "up", 15 }, { "floor", -42 } } },
-                { "Bass Guitar", "Keeps every note even.", { { "speed", 60 }, { "target", -15 }, { "peaks", 20 } } },
+                { "Rap", "Fast. Every word up front.", { { "speed", 85 }, { "amount", 95 }, { "peaks", 65 }, { "target", -16 }, { "output", -3 } } },
+                { "Talking", "For videos and podcasts.", { { "speed", 45 }, { "amount", 95 }, { "up", 15 }, { "floor", -42 }, { "output", -2 } } },
+                { "Bass Guitar", "Keeps every note even.", { { "speed", 60 }, { "target", -15 }, { "peaks", 20 }, { "output", -3.5f } } },
                 { "Just A Little", "You will hardly notice it.", { { "amount", 45 }, { "speed", 35 }, { "peaks", 15 } } },
-                { "Whisper Track", "Lifts very quiet singing a lot.", { { "up", 22 }, { "floor", -60 }, { "speed", 65 }, { "amount", 100 } } },
+                { "Whisper Track", "Lifts very quiet singing a lot.", { { "up", 22 }, { "floor", -60 }, { "speed", 65 }, { "amount", 100 }, { "output", -2 } } },
             }, { "Controls" }, false, 0 };
         return i;
     }

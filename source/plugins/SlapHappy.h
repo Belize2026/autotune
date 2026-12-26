@@ -30,11 +30,11 @@ public:
             },
             {
                 { "Slap Happy", "Thumb and pop.", {} },
-                { "Indie Fingers", "Warm and round.", { { "style", 0 }, { "snap", 30 }, { "age", 45 }, { "tone", -15 } } },
+                { "Indie Fingers", "Warm and round.", { { "style", 0 }, { "snap", 30 }, { "age", 45 }, { "tone", -15 }, { "output", -3 } } },
                 { "Scene Clank", "Loud, angry and full of metal.", { { "style", 4 }, { "snap", 85 }, { "dirt", 65 }, { "age", 90 }, { "squeeze", 80 } } },
-                { "Pop Punk Pick", "Fast eighth notes.", { { "style", 1 }, { "snap", 65 }, { "dirt", 35 }, { "squeeze", 70 } } },
-                { "Slidey", "No frets, lots of love.", { { "style", 3 }, { "slide", 160 }, { "wide", 45 }, { "room", 25 }, { "snap", 35 } } },
-                { "Jazz Cafe", "A big wooden bass.", { { "style", 5 }, { "snap", 40 }, { "age", 35 }, { "room", 35 }, { "sub", 10 } } },
+                { "Pop Punk Pick", "Fast eighth notes.", { { "style", 1 }, { "snap", 65 }, { "dirt", 35 }, { "squeeze", 70 }, { "output", -2 } } },
+                { "Slidey", "No frets, lots of love.", { { "style", 3 }, { "slide", 160 }, { "wide", 45 }, { "room", 25 }, { "snap", 35 }, { "output", -3.5f } } },
+                { "Jazz Cafe", "A big wooden bass.", { { "style", 5 }, { "snap", 40 }, { "age", 35 }, { "room", 35 }, { "sub", 10 }, { "output", -3 } } },
                 { "Muted Bounce", "Short and tight, for garage.", { { "style", 0 }, { "mute", 65 }, { "sub", 60 }, { "snap", 55 } } },
             }, { "Controls" }, true, 0 };
         return i;

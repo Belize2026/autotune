@@ -29,14 +29,14 @@ public:
                 { "hall", "Hall", "How big the building is.", 0, 100, 45 },
             },
             {
-                { "Sad Intro", "Soft strings. Bring a tissue.", { { "drama", 35 }, { "attack", 350 }, { "release", 1200 }, { "hall", 60 } } },
-                { "End Of The World", "Everybody, as loud as they can.", { { "drama", 100 }, { "players", 100 }, { "low", 80 }, { "hall", 55 } } },
+                { "Sad Intro", "Soft strings. Bring a tissue.", { { "drama", 35 }, { "attack", 350 }, { "release", 1200 }, { "hall", 60 }, { "output", -2 } } },
+                { "End Of The World", "Everybody, as loud as they can.", { { "drama", 100 }, { "players", 100 }, { "low", 80 }, { "hall", 55 }, { "output", -6 } } },
                 { "Hyper Staccato", "Short and quick, for fast songs.", { { "who", 1 }, { "attack", 0 }, { "release", 80 }, { "drama", 70 }, { "hall", 30 }, { "swell", 0 } } },
                 { "Pizzicato Prank", "Plucked and cheeky.", { { "who", 2 }, { "attack", 0 }, { "hall", 25 }, { "low", 0 }, { "swell", 0 } } },
                 { "Royal Trumpets", "The queen has arrived.", { { "who", 3 }, { "attack", 30 }, { "drama", 75 }, { "release", 200 }, { "vibrato", 20 } } },
-                { "Haunted House", "Something is behind you.", { { "who", 5 }, { "tremble", 80 }, { "attack", 600 }, { "drama", 60 }, { "hall", 80 } } },
-                { "Giant Drums", "Play low keys.", { { "who", 6 }, { "attack", 0 }, { "drama", 85 }, { "hall", 65 }, { "low", 0 } } },
-                { "Heaven Harp", "Run your fingers over the keys.", { { "who", 7 }, { "attack", 0 }, { "release", 2500 }, { "hall", 65 }, { "low", 0 } } },
+                { "Haunted House", "Something is behind you.", { { "who", 5 }, { "tremble", 80 }, { "attack", 600 }, { "drama", 60 }, { "hall", 80 }, { "output", -2.5f } } },
+                { "Giant Drums", "Play low keys.", { { "who", 6 }, { "attack", 0 }, { "drama", 85 }, { "hall", 65 }, { "low", 0 }, { "output", -6 } } },
+                { "Heaven Harp", "Run your fingers over the keys.", { { "who", 7 }, { "attack", 0 }, { "release", 2500 }, { "hall", 65 }, { "low", 0 }, { "output", -4 } } },
                 { "Villain Horns", "Low and slow.", { { "who", 4 }, { "drama", 70 }, { "low", 60 }, { "attack", 90 } } },
             }, { "Controls" }, true, 0 };
         return i;

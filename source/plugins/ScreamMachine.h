@@ -9,6 +9,7 @@ class ScreamMachine : public Engine
 public:
     enum { rage, kind, throat, rattle, voice, teeth, body, tight, twin, room };
 
+    float louder (const float*) const override { return 10.0f; }
     static const Info& info()
     {
         static const Info i {
@@ -27,9 +28,9 @@ public:
             },
             {
                 { "Scene Kid", "High and sharp. The 2008 sound.", {} },
-                { "Breakdown", "Deep growl for the heavy part.", { { "kind", 1 }, { "rage", 80 }, { "throat", -30 }, { "body", 70 }, { "twin", 60 } } },
-                { "Squeal", "You know the one.", { { "kind", 2 }, { "rage", 75 }, { "rattle", 80 }, { "throat", 30 } } },
-                { "Party Shout", "Loud crunkcore gang shout.", { { "kind", 3 }, { "rage", 55 }, { "twin", 100 }, { "voice", 35 } } },
+                { "Breakdown", "Deep growl for the heavy part.", { { "kind", 1 }, { "rage", 80 }, { "throat", -30 }, { "body", 70 }, { "twin", 60 }, { "output", -1.5f } } },
+                { "Squeal", "You know the one.", { { "kind", 2 }, { "rage", 75 }, { "rattle", 80 }, { "throat", 30 }, { "output", 1 } } },
+                { "Party Shout", "Loud crunkcore gang shout.", { { "kind", 3 }, { "rage", 55 }, { "twin", 100 }, { "voice", 35 }, { "output", -2 } } },
                 { "Two Demons", "One high, one low, both angry.", { { "kind", 4 }, { "rage", 80 }, { "twin", 80 }, { "room", 35 } } },
                 { "Angry Hyperpop", "Rough edge on a clean voice.", { { "rage", 40 }, { "voice", 55 }, { "teeth", 70 }, { "twin", 35 } } },
             } };

@@ -31,12 +31,12 @@ public:
             {
                 { "Piano Anthem", "Hands in the air.", {} },
                 { "Put A Donk On It", "Bouncy. Play it between the kicks.", { { "sound", 0 }, { "chord", 0 }, { "length", 35 }, { "room", 10 }, { "octave", 1 }, { "echo", 0 }, { "punch", 80 } } },
-                { "Hoover Time", "The angry vacuum cleaner.", { { "sound", 1 }, { "chord", 0 }, { "dive", 45 }, { "length", 80 }, { "dirt", 40 }, { "wide", 100 }, { "bright", 80 } } },
+                { "Hoover Time", "The angry vacuum cleaner.", { { "sound", 1 }, { "chord", 0 }, { "dive", 45 }, { "length", 80 }, { "dirt", 40 }, { "wide", 100 }, { "bright", 80 }, { "output", -1.5f } } },
                 { "Organ Bass", "Round and bouncy, for garage and house.", { { "sound", 3 }, { "chord", 0 }, { "octave", 1 }, { "length", 30 }, { "room", 5 }, { "echo", 0 } } },
                 { "Hardcore Stab", "One loud hit.", { { "sound", 4 }, { "length", 25 }, { "dirt", 65 }, { "punch", 80 }, { "room", 45 } } },
-                { "Hardstyle Hero", "A screaming festival lead.", { { "sound", 5 }, { "chord", 1 }, { "length", 70 }, { "dirt", 60 }, { "bright", 85 }, { "echo", 30 }, { "room", 50 }, { "dive", 15 } } },
-                { "Reverse Bass", "Rolls in after every kick.", { { "sound", 6 }, { "chord", 0 }, { "octave", 0 }, { "pump", 100 }, { "dirt", 70 }, { "length", 80 }, { "room", 0 }, { "echo", 0 } } },
-                { "Trance Angels", "A dreamy choir pad.", { { "sound", 7 }, { "chord", 4 }, { "length", 90 }, { "punch", 5 }, { "room", 75 }, { "echo", 25 } } },
+                { "Hardstyle Hero", "A screaming festival lead.", { { "sound", 5 }, { "chord", 1 }, { "length", 70 }, { "dirt", 60 }, { "bright", 85 }, { "echo", 30 }, { "room", 50 }, { "dive", 15 }, { "output", -2 } } },
+                { "Reverse Bass", "Rolls in after every kick.", { { "sound", 6 }, { "chord", 0 }, { "octave", 0 }, { "pump", 100 }, { "dirt", 70 }, { "length", 80 }, { "room", 0 }, { "echo", 0 }, { "output", 1.5f } } },
+                { "Trance Angels", "A dreamy choir pad.", { { "sound", 7 }, { "chord", 4 }, { "length", 90 }, { "punch", 5 }, { "room", 75 }, { "echo", 25 }, { "output", -4 } } },
             }, { "Controls" }, true, 0 };
         return i;
     }

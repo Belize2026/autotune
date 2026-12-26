@@ -24,7 +24,7 @@ public:
             {
                 { "Calm Voice", "Smooth and close.", {} },
                 { "Bass Under Covers", "Every bass note is as strong as the last.", { { "weight", 65 }, { "bottom", 0 }, { "warm", 50 }, { "lift", 30 } } },
-                { "Heavy Sleep", "Very heavy and very slow.", { { "weight", 90 }, { "lift", 85 }, { "kind", 1 }, { "tuck", 45 } } },
+                { "Heavy Sleep", "Very heavy and very slow.", { { "weight", 90 }, { "lift", 85 }, { "kind", 1 }, { "tuck", 45 }, { "output", 4.5f } } },
                 { "Just A Sheet", "You hardly notice it.", { { "weight", 25 }, { "warm", 10 }, { "tuck", 0 } } },
                 { "Hug The Drums", "Pumps slowly like a big hug.", { { "weight", 80 }, { "lift", 5 }, { "bottom", 0 }, { "warm", 60 } } },
                 { "Cosy Pads", "Warm, dark and still.", { { "weight", 60 }, { "tuck", 80 }, { "lift", 70 } } },

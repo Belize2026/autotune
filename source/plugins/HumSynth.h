@@ -29,10 +29,10 @@ public:
             },
             {
                 { "Hum A Lead", "A cute lead plays along.", {} },
-                { "Hum A Bass Line", "Your voice, two octaves down.", { { "sound", 3 }, { "octave", 1 }, { "bright", 55 }, { "steady", 60 } } },
-                { "Hum Big Chords", "A whole wall of saws.", { { "sound", 0 }, { "chord", 3 }, { "octave", 2 }, { "steady", 90 } } },
+                { "Hum A Bass Line", "Your voice, two octaves down.", { { "sound", 3 }, { "octave", 1 }, { "bright", 55 }, { "steady", 60 }, { "output", 2 } } },
+                { "Hum Big Chords", "A whole wall of saws.", { { "sound", 0 }, { "chord", 3 }, { "octave", 2 }, { "steady", 90 }, { "output", -2.5f } } },
                 { "Bells On My Voice", "Keeps your voice and adds bells.", { { "sound", 2 }, { "voice", 100 }, { "synth", 55 }, { "octave", 4 } } },
-                { "Boss Fight Hum", "A game console sings your tune.", { { "sound", 5 }, { "steady", 30 } } },
+                { "Boss Fight Hum", "A game console sings your tune.", { { "sound", 5 }, { "steady", 30 }, { "output", -5 } } },
                 { "Theremin", "Slides everywhere, like an old ghost film.", { { "sound", 1 }, { "slide", 100 }, { "scale", 2 }, { "bright", 45 } } },
             }, { "Controls" }, false, 0, 200, 0 };
         return i;

@@ -30,7 +30,7 @@ public:
             },
             {
                 { "Two Friends", "A third and a fifth above. The classic.", {} },
-                { "Angel Choir", "Four high singers in a big room.", { { "squad", 5 }, { "size", 25 }, { "room", 65 }, { "loose", 60 }, { "wide", 100 } } },
+                { "Angel Choir", "Four high singers in a big room.", { { "squad", 5 }, { "size", 25 }, { "room", 65 }, { "loose", 60 }, { "wide", 100 }, { "output", -1.5f } } },
                 { "Hyperpop Stack", "Small, bright and very robotic.", { { "squad", 7 }, { "size", 55 }, { "robot", 100 }, { "loose", 10 }, { "amount", 85 } } },
                 { "Dark Twin", "One deep voice under you.", { { "squad", 2 }, { "size", -45 }, { "loose", 15 }, { "wide", 20 } } },
                 { "Octave Wall", "High and low copies of the same note.", { { "squad", 4 }, { "robot", 85 }, { "amount", 80 } } },

@@ -27,10 +27,10 @@ public:
             },
             {
                 { "Blue Hour", "Deep, soft glass.", {} },
-                { "Pink Sunset", "Warm and wide.", { { "colour", 95 }, { "light", 60 }, { "own", 15 }, { "chord", 2 }, { "stay", 65 } } },
+                { "Pink Sunset", "Warm and wide.", { { "colour", 95 }, { "light", 60 }, { "own", 15 }, { "chord", 2 }, { "stay", 65 }, { "output", -1.5f } } },
                 { "Lime Pluck", "Quick and bright.", { { "colour", 30 }, { "soft", 0 }, { "stay", 20 }, { "light", 75 }, { "chord", 0 } } },
                 { "Rainbow Chords", "Every note is its own colour.", { { "own", 100 }, { "chord", 2 }, { "light", 65 } } },
-                { "Red Alert", "Rough and strong. Good for scene songs.", { { "colour", 0 }, { "light", 80 }, { "soft", 0 }, { "own", 0 }, { "swirl", 60 } } },
+                { "Red Alert", "Rough and strong. Good for scene songs.", { { "colour", 0 }, { "light", 80 }, { "soft", 0 }, { "own", 0 }, { "swirl", 60 }, { "output", -2 } } },
                 { "Violet Fog", "Mostly air.", { { "colour", 82 }, { "soft", 75 }, { "stay", 85 }, { "room", 80 }, { "light", 40 } } },
             }, { "Paint", "Notes" }, true, 0, 190 };
         return i;

@@ -88,7 +88,7 @@ VocalProcessor::VocalProcessor()
                           .withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
       apvts (*this, nullptr, "MSG", createLayout())
 {
-    auto raw = [this] (const juce::String& id) { return apvts.getRawParameterValue (id); };
+    auto raw = [this] (const juce::String& id) { return held.add (apvts.getRawParameterValue (id), dynamic_cast<juce::AudioParameterFloat*> (apvts.getParameter (id)) == nullptr); };
     tuneOnParam = raw (kTuneOnId);
     keyParam = raw (kKeyId);
     scaleParam = raw (kScaleId);
@@ -143,6 +143,7 @@ void VocalProcessor::setCurrentProgram (int index)
 {
     index = juce::jlimit (0, (int) kPresets.size() - 1, index);
     currentProgram = index;
+    held.presetStarts();
 
     // Everything back to default first, except the song and mic settings.
     for (auto* p : getParameters())
@@ -153,6 +154,7 @@ void VocalProcessor::setCurrentProgram (int index)
     for (auto& s : kPresets[(size_t) index].settings)
         if (auto* p = apvts.getParameter (s.id))
             p->setValueNotifyingHost (p->convertTo0to1 (s.value));
+    held.presetDone();
 }
 
 const juce::String VocalProcessor::getProgramName (int index)
@@ -190,23 +192,19 @@ void VocalProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
 
     juce::dsp::ProcessSpec monoSpec { sr, (juce::uint32) maxChunk, 1 };
 
-    auto prep = [] (Filter& f, const std::array<float, 6>& c)
-    {
-        f.coefficients = new juce::dsp::IIR::Coefficients<float> (c);
-        f.reset();
-    };
+    auto prep = [this] (Filter& f, const std::array<float, 6>& c) { f.prepare (sr); f.snap (c); };
     const auto flat = Coefs::makePeakFilter (sr, 1000.0f, 1.0f, 1.0f);
     for (auto* f : { &hp1, &hp2, &mud, &box, &radioHp1, &radioHp2, &radioLp1, &radioLp2, &radioPeak,
                      &body, &presence, &airShelf, &doublesHp, &spaceHp, &widthHp, &sendTone,
                      &buzzHp, &buzzLp, &buzzPost })
         prep (*f, flat);
 
-    *doublesHp.coefficients = Coefs::makeHighPass (sr, 220.0f, 0.7071f);
-    *spaceHp.coefficients   = Coefs::makeHighPass (sr, 280.0f, 0.7071f);
-    *widthHp.coefficients   = Coefs::makeHighPass (sr, 350.0f, 0.7071f);
-    *buzzHp.coefficients    = Coefs::makeHighPass (sr * 2.0, 1500.0f, 0.7071f);
-    *buzzLp.coefficients    = Coefs::makeLowPass (sr * 2.0, 7000.0f, 0.7071f);
-    *buzzPost.coefficients  = Coefs::makeHighPass (sr * 2.0, 2500.0f, 0.7071f);
+    doublesHp.snap (Coefs::makeHighPass (sr, 220.0f, 0.7071f));
+    spaceHp.snap (Coefs::makeHighPass (sr, 280.0f, 0.7071f));
+    widthHp.snap (Coefs::makeHighPass (sr, 350.0f, 0.7071f));
+    buzzHp.snap (Coefs::makeHighPass (sr * 2.0, 1500.0f, 0.7071f));
+    buzzLp.snap (Coefs::makeLowPass (sr * 2.0, 7000.0f, 0.7071f));
+    buzzPost.snap (Coefs::makeHighPass (sr * 2.0, 2500.0f, 0.7071f));
 
     gate.prepare (sr);
     agcEnv.setup (sr, 300.0f, 1500.0f); agcEnv.reset(); agcDb = 0.0f;
@@ -229,6 +227,8 @@ void VocalProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     lastKey = lastScale = -1;
     maxTuneLatency = (int) (hardtune::PitchShifter::cronkToWindowSeconds (0.0) * sr * 0.5);
     pad.assign ((size_t) maxTuneLatency + 2, 0.0f);
+    plainPad.assign (pad.size(), 0.0f); tunedPad.assign (pad.size(), 0.0f);
+    tuneReady = false; harmGain.fill (0.0f);
     padPos = 0;
 
     toneEq.prepare (sr);
@@ -273,8 +273,7 @@ void VocalProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     whisper.prepare (sr);
     flanger.prepare (sr);
     shimmerShift.prepare (sr, 25.0f, 20.0f, 10.0f);
-    shimmerHp.coefficients = new juce::dsp::IIR::Coefficients<float> (Coefs::makeHighPass (sr, 350.0f, 0.7071f));
-    shimmerHp.reset();
+    prep (shimmerHp, Coefs::makeHighPass (sr, 350.0f, 0.7071f));
     sweepFilter.prepare (sr);
     vibPhase = 0.0;
 
@@ -299,6 +298,8 @@ void VocalProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
 
     setLatencySamples (maxTuneLatency + (int) std::round (oversampler.getLatencyInSamples())
                        + tape.latencySamples() + limiter.latencySamples());
+    held.prepare (sr, getLatencySamples());
+    jumps.prepare (sr);
 }
 
 //==============================================================================
@@ -310,28 +311,28 @@ void VocalProcessor::updateFilters (const float* v, float fxTone)
     if (changed (kClean))
     {
         const float c = v[kClean], f = 70.0f + c * 70.0f;
-        *hp1.coefficients = Coefs::makeHighPass (sr, f, 0.5412f);
-        *hp2.coefficients = Coefs::makeHighPass (sr, f, 1.3066f);
-        *mud.coefficients = Coefs::makePeakFilter (sr, 280.0f, 1.1f, dbToGain (-c * 5.0f));
-        *box.coefficients = Coefs::makePeakFilter (sr, 850.0f, 1.4f, dbToGain (-c * 2.0f));
+        hp1.set (Coefs::makeHighPass (sr, f, 0.5412f));
+        hp2.set (Coefs::makeHighPass (sr, f, 1.3066f));
+        mud.set (Coefs::makePeakFilter (sr, 280.0f, 1.1f, dbToGain (-c * 5.0f)));
+        box.set (Coefs::makePeakFilter (sr, 850.0f, 1.4f, dbToGain (-c * 2.0f)));
     }
     if (changed (kBody))
-        *body.coefficients = Coefs::makePeakFilter (sr, 220.0f, 0.9f, dbToGain (v[kBody] * 5.0f));
+        body.set (Coefs::makePeakFilter (sr, 220.0f, 0.9f, dbToGain (v[kBody] * 5.0f)));
     if (changed (kPresence))
-        *presence.coefficients = Coefs::makePeakFilter (sr, std::min (4000.0f, nyq), 0.8f, dbToGain (v[kPresence] * 6.0f));
+        presence.set (Coefs::makePeakFilter (sr, std::min (4000.0f, nyq), 0.8f, dbToGain (v[kPresence] * 6.0f)));
     if (changed (kRadio))
     {
         const float r = v[kRadio];
         const float hf = 20.0f * std::pow (25.0f, r);
         const float lf = std::min (nyq, 20000.0f * std::pow (3500.0f / 20000.0f, r));
-        *radioHp1.coefficients = Coefs::makeHighPass (sr, hf, 0.5412f);
-        *radioHp2.coefficients = Coefs::makeHighPass (sr, hf, 1.3066f);
-        *radioLp1.coefficients = Coefs::makeLowPass (sr, lf, 0.5412f);
-        *radioLp2.coefficients = Coefs::makeLowPass (sr, lf, 1.3066f);
-        *radioPeak.coefficients = Coefs::makePeakFilter (sr, 1500.0f, 1.0f, dbToGain (r * 4.0f));
+        radioHp1.set (Coefs::makeHighPass (sr, hf, 0.5412f));
+        radioHp2.set (Coefs::makeHighPass (sr, hf, 1.3066f));
+        radioLp1.set (Coefs::makeLowPass (sr, lf, 0.5412f));
+        radioLp2.set (Coefs::makeLowPass (sr, lf, 1.3066f));
+        radioPeak.set (Coefs::makePeakFilter (sr, 1500.0f, 1.0f, dbToGain (r * 4.0f)));
     }
     if (changed (kAir))
-        *airShelf.coefficients = Coefs::makeHighShelf (sr, std::min (10000.0f, nyq), 0.7071f, dbToGain (v[kAir] * 8.0f));
+        airShelf.set (Coefs::makeHighShelf (sr, std::min (10000.0f, nyq), 0.7071f, dbToGain (v[kAir] * 8.0f)));
     if (changed (kPunch))
     {
         const float u = v[kPunch];
@@ -344,11 +345,11 @@ void VocalProcessor::updateFilters (const float* v, float fxTone)
     {
         lastFxTone = fxTone;
         if (fxTone < -0.01f)
-            *sendTone.coefficients = Coefs::makeLowPass (sr, std::min (nyq, 14000.0f * std::pow (1500.0f / 14000.0f, -fxTone)), 0.7071f);
+            sendTone.set (Coefs::makeLowPass (sr, std::min (nyq, 14000.0f * std::pow (1500.0f / 14000.0f, -fxTone)), 0.7071f));
         else if (fxTone > 0.01f)
-            *sendTone.coefficients = Coefs::makeHighShelf (sr, std::min (nyq, 4000.0f), 0.7071f, dbToGain (fxTone * 9.0f));
+            sendTone.set (Coefs::makeHighShelf (sr, std::min (nyq, 4000.0f), 0.7071f, dbToGain (fxTone * 9.0f)));
         else
-            *sendTone.coefficients = Coefs::makePeakFilter (sr, 1000.0f, 1.0f, 1.0f);
+            sendTone.set (Coefs::makePeakFilter (sr, 1000.0f, 1.0f, 1.0f));
     }
     for (size_t i = 0; i < lastV.size(); ++i) lastV[i] = v[i];
     filtersReady = true;
@@ -471,52 +472,57 @@ float VocalProcessor::tuneSample (float x, bool on, bool shifting, float formant
         else throat = 0.0f;
     }
 
-    float y;
-    int delayNeeded;
-    if (shifting)
+    // Two steps, tuning and voice size. Each one fades between its own sound and the same sound without it, and both
+    // are equally late, so switching one on or off never clicks and never moves the voice in time.
+    const bool formantOn = std::abs (formantSemis) > 0.05f || boost > 0.001f;
+    const float fade = (float) (1.0 / (sr * 0.010));
+    const int size = (int) pad.size(), formantLate = formantShifter.getLatencySamples();
+    const double lateNow = (double) shifter.getLatencySamples();
+    if (! tuneReady) { tuneReady = true; shiftMix = shifting ? 1.0f : 0.0f; formantMix = formantOn ? 1.0f : 0.0f; formantWait = 0; shiftLate = lateNow; }
+    if (shiftLate != lateNow) shiftLate += juce::jlimit (-hardtune::PitchShifter::latencySlide, hardtune::PitchShifter::latencySlide, lateNow - shiftLate);
+    auto ago = [this, size] (const std::vector<float>& line, double samples)
     {
-        y = shifter.processSample (x);
-        delayNeeded = maxTuneLatency - shifter.getLatencySamples();
-    }
-    else
-    {
-        shifter.skipSample (x);
-        y = x;
-        delayNeeded = maxTuneLatency;
-    }
+        samples = juce::jlimit (0.0, (double) (size - 1), samples);
+        const int whole = (int) samples; const float part = (float) (samples - whole);
+        const float now = line[(size_t) ((padPos - whole + size) % size)];
+        return part > 0.0f ? now + part * (line[(size_t) ((padPos - std::min (whole + 1, size - 1) + size) % size)] - now) : now;
+    };
 
-    if (std::abs (formantSemis) > 0.05f || boost > 0.001f)
+    plainPad[(size_t) padPos] = x;
+    shiftMix = juce::jlimit (0.0f, 1.0f, shiftMix + (shifting ? fade : -fade));
+    float y = 0.0f;
+    if (shiftMix > 0.0f) y = shifter.processSample (x); else shifter.skipSample (x);
+    if (shiftMix < 1.0f) { const float plain = ago (plainPad, shiftLate); y = plain + (y - plain) * shiftMix; }
+
+    // The voice size step needs a moment before it has a full sound.
+    tunedPad[(size_t) padPos] = y;
+    const double spare = std::max (0.0, (double) maxTuneLatency - shiftLate), step = std::min ((double) formantLate, spare);
+    if (! formantOn && formantMix <= 0.0f) formantWait = (int) (sr * 0.035);
+    if (formantOn && formantWait > 0) --formantWait; else formantMix = juce::jlimit (0.0f, 1.0f, formantMix + (formantOn ? fade : -fade));
+    if (formantOn || formantMix > 0.0f)
     {
-        y = formantShifter.processSample (y);
-        delayNeeded -= formantShifter.getLatencySamples();
+        const float sized = formantShifter.processSample (y), same = formantMix < 1.0f ? ago (tunedPad, step) : 0.0f;
+        y = same + (sized - same) * formantMix;
     }
-    else formantShifter.skipSample (y);
+    else { formantShifter.skipSample (y); y = ago (tunedPad, step); }
     if (boost > 0.001f) y = slim.bell (y, dbToGain (-7.0f * boost));
 
-    if (on && shifting)
+    // Harmonies fade in and out with your notes.
+    float stack = 0.0f;
+    for (int v = 0; v < kNumHarmonies; ++v)
     {
-        float stack = 0.0f;
-        for (int v = 0; v < kNumHarmonies; ++v)
-        {
-            if (currentNote >= 0 && harmChoice[v] > 0 && harmMix[v] > 0.001f)
-                stack += harmMix[v] * harmonyShifters[v].processSample (y);
-            else
-                harmonyShifters[v].skipSample (y);
-        }
-        y += stack;
+        const float want = on && shifting && currentNote >= 0 && harmChoice[v] > 0 ? harmMix[v] : 0.0f;
+        auto& g = harmGain[(size_t) v];
+        g = std::abs (want - g) <= fade ? want : g + (want > g ? fade : -fade);
+        if (g > 0.0f) stack += g * harmonyShifters[v].processSample (y); else harmonyShifters[v].skipSample (y);
     }
-    else
-    {
-        for (auto& h : harmonyShifters) h.skipSample (y);
-    }
+    y += stack;
 
     // Pad delay so the vocal always comes out at the same time.
-    const int size = (int) pad.size();
     pad[(size_t) padPos] = y;
-    const int readPos = (padPos - juce::jlimit (0, size - 1, delayNeeded) + size) % size;
-    const float out = pad[(size_t) readPos];
+    y = ago (pad, spare - step);
     padPos = (padPos + 1) % size;
-    return out;
+    return y;
 }
 
 //==============================================================================
@@ -524,6 +530,7 @@ void VocalProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiB
 {
     juce::ScopedNoDenormals noDenormals;
     const msg::unlock::Lock::Quiet quiet (lock, buffer, *this);
+    msg::cleanInput (buffer);
     const int numIn = getTotalNumInputChannels();
     const int numOut = getTotalNumOutputChannels();
     const int n = buffer.getNumSamples();
@@ -544,9 +551,9 @@ void VocalProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiB
     if (! playing) ppq = freePpq;
     freePpq = ppq + beatsPerSample * n;
 
-    for (int start = 0; start < n; start += maxChunk)
+    for (int start = 0; start < n; start += msg::HeldParams::kStep)
     {
-        const int len = std::min (maxChunk, n - start);
+        const int len = std::min (msg::HeldParams::kStep, n - start);
         processChunk (buffer.getReadPointer (0, start),
                       numIn > 1 ? buffer.getReadPointer (1, start) : nullptr,
                       buffer.getWritePointer (0, start),
@@ -557,6 +564,8 @@ void VocalProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiB
 
 void VocalProcessor::processChunk (const float* inL, const float* inR, float* outL, float* outR, int n, double ppqStart)
 {
+    const bool fresh = held.update();
+    if (held.moved()) jumps.jump();
     const float amount = amountParam->load() / 100.0f;
     float v[kVocal.size()];
     for (size_t i = 0; i < kVocal.size(); ++i)
@@ -574,7 +583,7 @@ void VocalProcessor::processChunk (const float* inL, const float* inR, float* ou
     const double motionBeats = kMotionRateBeats[(size_t) juce::jlimit (0, (int) kMotionRateBeats.size() - 1, (int) motionRateParam->load())];
 
     updateFilters (v, fxTone);
-    eq.update();
+    if (fresh) eq.update();
     {
         const int style = juce::jlimit (0, (int) kToneStyles.size() - 1, (int) toneStyleParam->load());
         toneEq.update (kToneStyles[(size_t) style].target, toneMatchParam->load() / 100.0f, false, n);
@@ -588,7 +597,7 @@ void VocalProcessor::processChunk (const float* inL, const float* inR, float* ou
     shifter.setWindowSeconds (hardtune::PitchShifter::cronkToWindowSeconds ((double) cronkParam->load()));
     const float formantSemis = formantParam->load();
     boost = juce::jlimit (0.0f, 1.0f, boostParam->load() / 100.0f);
-    formantShifter.setRatio (std::exp2 ((double) formantSemis / 12.0));
+    formantShifter.setRatio (std::exp2 ((double) (formantSemis + (boost > 0.001f ? throat : 0.0f)) / 12.0));
     thinDoubles.set (sr, 220.0f + 430.0f * boost);
     int harmChoice[kNumHarmonies];
     float harmMix[kNumHarmonies];
@@ -627,6 +636,7 @@ void VocalProcessor::processChunk (const float* inL, const float* inR, float* ou
                          &sVocoder, &sSub, &sShimmer, &sFlanger, &sRing, &sMega, &sWhisper, &sTrem, &sSweep })
             s->setCurrentAndTargetValue (s->getTargetValue());
         smoothersPrimed = true;
+        radioMix = v[kRadio] > 0.001f ? 1.0f : 0.0f;
     }
 
     const float deessAmt = v[kDeess];
@@ -678,8 +688,12 @@ void VocalProcessor::processChunk (const float* inL, const float* inR, float* ou
 
         x = box.processSample (mud.processSample (hp2.processSample (hp1.processSample (x))));
 
-        x = tuneSample (x, tuneOn, shifting, formantSemis, harmChoice, harmMix);
-
+        m[i] = tuneSample (x, tuneOn, shifting, formantSemis, harmChoice, harmMix);
+    }
+    jumps.process (m, nullptr, n);       // turning the tune or a harmony on does not click
+    for (int i = 0; i < n; ++i)
+    {
+        float x = m[i];
         toneEq.push (x);
         if (toneActive) x = toneFilters.process (0, x);
         x = eq.process (0, x);
@@ -736,16 +750,17 @@ void VocalProcessor::processChunk (const float* inL, const float* inR, float* ou
     float* vl = verb.getWritePointer (0);
     float* vr = verb.getWritePointer (1);
     float* dk = duck.getWritePointer (0);
-    const bool radioOn = v[kRadio] > 0.001f;
+    const float radioWant = v[kRadio] > 0.001f ? 1.0f : 0.0f, radioStep = (float) (1.0 / (sr * 0.012));
     const double period = lastTargetHz > 0.0 ? sr / lastTargetHz : 0.0;
 
     for (int i = 0; i < n; ++i)
     {
         float x = m[i];
 
-        if (radioOn)
-            x = radioPeak.processSample (radioLp2.processSample (radioLp1.processSample (
-                    radioHp2.processSample (radioHp1.processSample (x)))));
+        radioMix += juce::jlimit (-radioStep, radioStep, radioWant - radioMix);
+        if (radioMix > 0.0f)
+            x += (radioPeak.processSample (radioLp2.processSample (radioLp1.processSample (
+                      radioHp2.processSample (radioHp1.processSample (x))))) - x) * radioMix;
 
         const float s = sSquash.getNextValue();
         float low, rest, mid, high;
@@ -890,6 +905,7 @@ void VocalProcessor::processChunk (const float* inL, const float* inR, float* ou
         if (outR != nullptr) { outL[i] = l; outR[i] = r; }
         else outL[i] = 0.5f * (l + r);
     }
+    held.fade (outL, outR != nullptr ? outR : outL, n);
     glitching.store (anyGlitch, std::memory_order_relaxed);
 }
 

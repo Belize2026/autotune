@@ -749,9 +749,12 @@ There are three test programs.
 - `HardTuneDspTests` checks the autotune engine on its own (pitch detection, snapping to the key, and pitch shifting).
 - `MSGTests` runs every preset of MSG, MSG Doubler, Master Enhancer and Bass Enhancer on a made-up voice, song and 808. It checks for clipping, broken numbers, timing, autotune accuracy, key and scale, transpose, retune speed, the EQ, tone match, every glitch type, glitch automation, chop timing, every More FX effect, the Doubler and its recording, the Auto EQ, the quick setup, every stem tool, sidechain ducking, Link (genre follow, linked Make room and Balance my stems), the ceiling, the loudness meter, every Bass Enhancer control, its note display, kick duck and pump, and saving settings. It also writes WAV files to listen to and pictures of every window and tab.
 
+  It also checks that changing a preset or moving a control never clicks, and that one broken number from another plugin can not silence it.
+
   It also checks Find my key in all 24 keys, and the product key with a pretend shop: wrong keys, no internet, copied files and moving to another computer.
 
-- `FxTests` does the same for the other 131 plugins. For each one it checks every preset, that every control changes the sound, saving, 44.1 to 192 kHz, and that it does what it says. For Sample Lab it also checks finding the speed and key, splitting, stretching, and copying a melody.
+- `FxTests` does the same for the other 131 plugins. For each one it checks every preset, that every control changes the sound, saving, 44.1 to 192 kHz, and that it does what it says. It also checks that one broken number from another plugin can not silence it. For Sample Lab it also checks finding the speed and key, splitting, stretching, and copying a melody.
+- `FxTests <folder> review <voice.wav> <song.wav> [plugin]` measures one plugin or all of them on your own recordings: loudness, clicks, timing and computer use. `MSGTests` has the same for the four main plugins. See `tests/Review.h`.
 
 ```sh
 cmake -B build -DCMAKE_BUILD_TYPE=Release -DMSG_BUILD_TESTS=ON

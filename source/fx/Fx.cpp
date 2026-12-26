@@ -21,6 +21,8 @@ juce::String showValue (const Param& p, float v)
     if (unit == "dB") return (v > 0.05f ? "+" : "") + juce::String (v, 1) + " dB";
     if (unit == "Hz") return v >= 1000.0f ? juce::String (v / 1000.0f, 1) + " kHz" : juce::String (v, v < 9.95f ? 1 : 0) + " Hz";
     if (unit == "ms") return v >= 1000.0f ? juce::String (v / 1000.0f, 1) + " s" : juce::String (juce::roundToInt (v)) + " ms";
+    if (unit == "s") return juce::String (v, 1) + " s";
+    if (unit == "min") return juce::String (juce::roundToInt (v)) + " min";
     const juce::String sign (p.minValue < 0.0f && juce::roundToInt (v) > 0 ? "+" : "");
     return sign + juce::String (juce::roundToInt (v)) + (unit == "%" ? "%" : unit == "st" ? " st" : "");
 }
@@ -107,14 +109,19 @@ void FxProcessor::setCurrentProgram (int index)
 {
     index = juce::jlimit (0, (int) info.presets.size() - 1, index);
     currentProgram = index;
+    ++presetStarted;
+    // Every control is moved once, straight to its new place. Otherwise you could hear a flash of the default sound.
+    const auto& settings = info.presets[(size_t) index].settings;
+    for (auto& s : settings) { juce::ignoreUnused (s); jassert (apvts.getParameter (s.first) != nullptr); }
     for (auto* p : getParameters())
-        if (auto* rp = dynamic_cast<juce::RangedAudioParameter*> (p); rp != nullptr && ! engine->belongsToSong (rp->getParameterID())) rp->setValueNotifyingHost (rp->getDefaultValue());
-    for (auto& [id, value] : info.presets[(size_t) index].settings)
-    {
-        auto* p = apvts.getParameter (id);
-        jassert (p != nullptr);
-        if (p != nullptr) p->setValueNotifyingHost (p->convertTo0to1 (value));
-    }
+        if (auto* rp = dynamic_cast<juce::RangedAudioParameter*> (p); rp != nullptr)
+        {
+            const float* wanted = nullptr;
+            for (auto& s : settings) if (rp->getParameterID() == s.first) wanted = &s.second;
+            if (wanted != nullptr) rp->setValueNotifyingHost (rp->convertTo0to1 (*wanted));
+            else if (! engine->belongsToSong (rp->getParameterID())) rp->setValueNotifyingHost (rp->getDefaultValue());
+        }
+    ++presetDone;
     engine->presetChosen (index);
 }
 
@@ -186,7 +193,27 @@ void FxProcessor::prepareToPlay (double sampleRate, int)
     smoothingQuick = 1.0f - std::exp (-(float) Engine::kChunk / (float) (sampleRate * 0.004));
     primed = false;
     freePpq = 0.0;
+    smoother.prepare (sampleRate);
+    for (int c = 0; c < 2; ++c) dcIn[c] = dcOut[c] = 0.0f;
+    dcKeep = 1.0f - (float) (juce::MathConstants<double>::twoPi * 4.0 / sampleRate);
+    healWait = 0;
+    dip = 1.0f; lately = 0.0f; presetSeen = presetDone.load();
+    dipDown = (float) (1.0 / (sampleRate * 0.005)); dipUp = (float) (1.0 / (sampleRate * 0.010));
+    wants.assign (raw.size(), 0.0f);
     setLatencySamples (lat);
+}
+
+// True while the old values must stay a moment longer, because the sound is still fading down.
+bool FxProcessor::dipping (const float* wanted, bool pulled)
+{
+    if (! primed) { presetSeen = presetDone.load(); dip = 1.0f; return false; }
+    bool change = presetDone.load() != presetSeen || presetStarted.load() != presetDone.load();
+    if (! pulled) for (size_t i = 0; i < raw.size() && ! change; ++i) change = info.params[i].choices.size() > 2 && ! juce::exactlyEqual (wanted[i], smooth[i]);
+    if (! change) return false;
+    if (dip > 0.0f && lately > 1.0e-4f) return true;       // in silence there is nothing to fade
+    if (presetDone.load() != presetSeen) primed = false;     // a preset arrives in one go
+    presetSeen = presetDone.load();
+    return false;
 }
 
 void FxProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
@@ -202,6 +229,7 @@ void FxProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuff
     }
     else if (getMainBusNumInputChannels() < 2) buffer.copyFrom (1, 0, buffer, 0, 0, n);
     if (n == 0) return;
+    if (! info.instrument) cleanInput (buffer);
     engine->exporting.store (isNonRealtime(), std::memory_order_relaxed);
 
     Transport t;
@@ -254,10 +282,13 @@ void FxProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuff
             const float v = knobs[slot]->convertFrom0to1 (x);
             return slot < stepped.size() && stepped[slot] ? std::round (v) : v;
         };
-        const float s = primed ? smoothing : 1.0f, quick = primed ? smoothingQuick : 1.0f;
-        for (size_t i = 0; i < raw.size(); ++i)
+        for (size_t i = 0; i < raw.size(); ++i) wants[i] = moved (i, raw[i]->load (std::memory_order_relaxed));
+        const bool hold = dipping (wants.data(), pulled);
+        const float s = hold ? 0.0f : primed ? smoothing : 1.0f, quick = hold ? 0.0f : primed ? smoothingQuick : 1.0f;
+        if (! hold) for (size_t i = 0; i < raw.size(); ++i)
         {
-            const float target = moved (i, raw[i]->load (std::memory_order_relaxed)), speed = pulled && ties[i].string.load (std::memory_order_relaxed) >= 0 ? quick : s;
+            const float target = wants[i], speed = pulled && ties[i].string.load (std::memory_order_relaxed) >= 0 ? quick : s;
+            if (stepped[i] && primed && ! juce::exactlyEqual (target, smooth[i])) { if (dip > 0.0f) smoother.jump(); }
             smooth[i] = stepped[i] ? target : std::abs (target - smooth[i]) < 1.0e-4f ? target : smooth[i] + (target - smooth[i]) * speed;
         }
         const float mixFrom = mixNow, outFrom = outNow;
@@ -265,6 +296,8 @@ void FxProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuff
         mixNow = primed ? mixNow + (mixTo - mixNow) * s : mixTo;
         outNow = primed ? outNow + (outTo - outNow) * s : outTo;
         const float mix0 = primed ? mixFrom : mixNow, out0 = primed ? outFrom : outNow;
+        const float evenTo = dbToGain (-engine->louder (smooth.data())), even0 = primed ? evenNow : evenTo;
+        evenNow = evenTo;
         primed = true;
 
         for (int i = 0; i < len; ++i)
@@ -276,18 +309,42 @@ void FxProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuff
         engine->process (L + start, R + start, len, smooth.data(), t);
         t.ppq += t.beatsPerSample * len;
         t.seconds += len / getSampleRate();
+        bool broken = false;
 
         for (int i = 0; i < len; ++i)
         {
             const float f = (float) (i + 1) / (float) len;
             const float mix = mix0 + (mixNow - mix0) * f, out = out0 + (outNow - out0) * f;
             const auto d = (size_t) ((dryPos - len + i - lat + dryLen * 2) % dryLen);
-            float l = L[start + i], r = R[start + i];
+            const float even = even0 + (evenNow - even0) * f;
+            float l = L[start + i] * even, r = R[start + i] * even;
             if (mixParam != nullptr) { l = dry[0][d] + (l - dry[0][d]) * mix; r = dry[1][d] + (r - dry[1][d]) * mix; }
             l *= out; r *= out;
             // Never send broken numbers or a dangerous level to your ears.
-            if (! std::isfinite (l) || ! std::isfinite (r)) { l = r = 0.0f; }
-            if (info.instrument) { l = juce::jlimit (-1.0f, 1.0f, l); r = juce::jlimit (-1.0f, 1.0f, r); }
+            if (! std::isfinite (l) || ! std::isfinite (r)) { l = r = 0.0f; broken = true; }
+            if (info.instrument)
+            {
+                // Takes out the part below hearing, which only pushes the speaker to one side.
+                float* x[2] = { &l, &r };
+                for (int c = 0; c < 2; ++c) { const float y = *x[c] - dcIn[c] + dcKeep * dcOut[c]; dcIn[c] = *x[c]; dcOut[c] = y; *x[c] = y; }
+            }
+            L[start + i] = l; R[start + i] = r;
+        }
+        smoother.process (L + start, R + start, len);
+        lately *= 0.995f;
+        for (int i = 0; i < len; ++i)
+        {
+            lately = std::max (lately, std::max (std::abs (L[start + i]), std::abs (R[start + i])));
+            if (hold) dip = std::max (0.0f, dip - dipDown); else if (dip < 1.0f) dip = std::min (1.0f, dip + dipUp); else continue;
+            const float g = dip * dip * (3.0f - 2.0f * dip); L[start + i] *= g; R[start + i] *= g;
+        }
+        // Should a plugin ever break by itself, start it again instead of staying silent.
+        healWait = std::max (0, healWait - len);
+        if (broken && healWait == 0) { engine->prepare (engine->sr); healWait = (int) engine->sr; }
+        for (int i = 0; i < len; ++i)
+        {
+            float l = L[start + i], r = R[start + i];
+            if (info.instrument) { l = softCeiling (l); r = softCeiling (r); }
             else { l = juce::jlimit (-4.0f, 4.0f, l); r = juce::jlimit (-4.0f, 4.0f, r); }
             L[start + i] = l; R[start + i] = r;
             const float v = 0.5f * (l + r);
@@ -445,7 +502,7 @@ public:
             const int rows = (count + cols - 1) / cols;
             if (fewer) area.setHeight (std::min (area.getHeight(), rows * 260));      // no very tall cards
             layoutGrid (items, area, cols, rows);
-            const float ch = (float) items[0]->getHeight(), size = ch < 150.0f ? 12.5f : ch < 190.0f ? 13.5f : 14.5f;
+            const float ch = (float) items[0]->getHeight(), size = ch < 150.0f ? 12.5f : ch < 190.0f ? 13.5f : ch < 240.0f ? 15.0f : 17.0f;
             for (auto* i : items)
             {
                 if (auto* k = dynamic_cast<KnobCell*> (i)) k->setDescriptionSize (size);

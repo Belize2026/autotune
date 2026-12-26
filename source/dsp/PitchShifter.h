@@ -26,7 +26,7 @@ public:
         mask = size - 1;
         buffer.assign ((size_t) size, 0.0f);
 
-        window = sr * 0.026; // ~CRONK 50%, overridden by the parameter
+        window = targetWindow = sr * 0.026; // ~CRONK 50%, overridden by the parameter
         writeCount = 0;
         phase = 0.0;
         ratio = 1.0;
@@ -48,12 +48,12 @@ public:
 
     // The crossfade/sweep window is the harshness control: shorter adds
     // metallic modulation grit and cuts latency. Corrections are instant
-    // at any setting.
+    // at any setting. The window slides to its new size, so turning CRONK
+    // does not crackle.
     void setWindowSeconds (double seconds) noexcept
     {
-        window = std::clamp (seconds, minWindowSeconds, maxWindowSeconds) * sr;
-        while (phase >= window)
-            phase -= window;
+        targetWindow = std::clamp (seconds, minWindowSeconds, maxWindowSeconds) * sr;
+        if (writeCount == 0) landWindow();      // nothing has played yet
     }
 
     // Offsets the tap sweep position (0..1 of the window). Stacked voices
@@ -76,6 +76,9 @@ public:
 
         if (std::abs (targetRatio - ratio) > 1.0e-9)
             ratio += std::clamp (targetRatio - ratio, -rampPerSample, rampPerSample);
+
+        if (window != targetWindow)
+            window += std::clamp (targetWindow - window, -slide, slide);
 
         // The tap delay drifts at (1 - ratio) samples per sample, i.e. the
         // taps read through the buffer at `ratio` times real time.
@@ -106,14 +109,25 @@ public:
     {
         buffer[(size_t) (writeCount & (int64_t) mask)] = input;
         ++writeCount;
+        if (window != targetWindow) landWindow();
     }
 
     int getLatencySamples() const noexcept
     {
-        return (int) (window * 0.5); // average tap delay
+        return (int) (targetWindow * 0.5); // average tap delay
     }
 
+    // How fast the average delay moves while the window slides.
+    static constexpr double latencySlide = 0.18;
+
 private:
+    void landWindow() noexcept
+    {
+        window = targetWindow;
+        while (phase >= window)
+            phase -= window;
+    }
+
     float read (double delay) const noexcept
     {
         const double position = (double) writeCount - delay;
@@ -134,6 +148,8 @@ private:
     int64_t writeCount = 0;
     double sr = 44100.0;
     double window = 0.0;
+    double targetWindow = 0.0;
+    static constexpr double slide = 2.0 * latencySlide;
     double phase = 0.0;
     double ratio = 1.0;
     double targetRatio = 1.0;

@@ -9,6 +9,7 @@ class DrumEnhancer : public Engine
 public:
     enum { amount, smack, boom, boomHz, crunch, glue, snap, tight, room, clip };
 
+    float louder (const float* v) const override { return 5.5f * v[amount] / 100.0f; }
     static const Info& info()
     {
         static const Info i {
@@ -27,11 +28,11 @@ public:
             },
             {
                 { "Drum Goodiser", "Punchy and finished.", {} },
-                { "Hyperpop Kit", "Loud, bright and crushed.", { { "crunch", 55 }, { "clip", 75 }, { "snap", 60 }, { "smack", 55 } } },
+                { "Hyperpop Kit", "Loud, bright and crushed.", { { "crunch", 55 }, { "clip", 75 }, { "snap", 60 }, { "smack", 55 }, { "output", -2 } } },
                 { "Breakcore Break", "For fast sampled breaks.", { { "crunch", 45 }, { "glue", 75 }, { "tight", 40 }, { "smack", 60 }, { "boom", 0 } } },
-                { "Trap Knock", "Hard smack and a low boom.", { { "smack", 75 }, { "boom", 55 }, { "clip", 60 }, { "room", 0 } } },
+                { "Trap Knock", "Hard smack and a low boom.", { { "smack", 75 }, { "boom", 55 }, { "clip", 60 }, { "room", 0 }, { "output", -1 } } },
                 { "Rave Room", "Big and live.", { { "room", 60 }, { "glue", 55 }, { "boom", 35 } } },
-                { "Soft Kit", "Rounder and quieter hits.", { { "smack", -50 }, { "crunch", 10 }, { "snap", 0 }, { "clip", 10 }, { "glue", 50 } } },
+                { "Soft Kit", "Rounder and quieter hits.", { { "smack", -50 }, { "crunch", 10 }, { "snap", 0 }, { "clip", 10 }, { "glue", 50 }, { "output", 3.5f } } },
             } };
         return i;
     }

@@ -1,8 +1,10 @@
+#include <limits>
 // Runs every preset of MSG, MSG Doubler and Master Enhancer on made-up audio, checks the results,
 // and writes WAV files and pictures of every window so a person can listen and look.
 #include <juce_cryptography/juce_cryptography.h>
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <juce_audio_utils/juce_audio_utils.h>
+#include "Review.h"
 #include "Window.h"
 #include "vocal/VocalProcessor.h"
 #include "vocal/VocalEditor.h"
@@ -1906,6 +1908,46 @@ static void hearKey (const juce::File& f)
     std::cout << std::endl;
 }
 
+// Nothing may click, and nothing may break for good.
+template <typename P> static void gentleOne (const juce::String& name, std::initializer_list<const char*> knobs)
+{
+    constexpr double rate = 48000.0; const int n = (int) (3.0 * rate), when = 72000;
+    juce::AudioBuffer<float> in (2, n); for (int i = 0; i < n; ++i) { const float x = 0.2f * (float) (std::sin (0.0288 * i) + 0.5 * std::sin (0.0576 * i + 1.0)); in.setSample (0, i, x); in.setSample (1, i, x); }
+    auto run = [&] (P& p, const juce::AudioBuffer<float>& x, std::function<void()> change)
+    {
+        p.setPlayConfigDetails (2, 2, rate, 512); p.prepareToPlay (rate, 512); juce::AudioBuffer<float> out (x), b; juce::MidiBuffer m;
+        for (int s = 0; s < n; s += 480) { if (s == when && change) change(); const int len = std::min (480, n - s); float* at[2] = { out.getWritePointer (0, s), out.getWritePointer (1, s) }; b.setDataToReferTo (at, 2, len); p.processBlock (b, m); }
+        return out;
+    };
+    // The smooth input has nothing above 8 kHz, so anything there is a click. How far does it stick out above the sound before and after?
+    auto click = [&] (const juce::AudioBuffer<float>& o)
+    {
+        juce::dsp::IIR::Filter<float> f (juce::dsp::IIR::Coefficients<float>::makeHighPass (rate, 8000.0f)), g (f.coefficients); float before = 0.0f, after = 0.0f;
+        for (int i = 0; i < n; ++i) { const float y = std::abs (g.processSample (f.processSample (o.getSample (0, i)))); if ((i > when - 24000 && i < when) || (i > when + 24000 && i < n - 100)) before = std::max (before, y); if (i >= when && i < when + 12000) after = std::max (after, y); }
+        return juce::Decibels::gainToDecibels (std::max (0.0f, after - 1.5f * before), -120.0f);
+    };
+    {
+        P p; p.setCurrentProgram (0); juce::String worst; float most = -200.0f;
+        for (auto* id : knobs) for (float to : { 0.0f, 1.0f })
+        {
+            p.setCurrentProgram (0); auto* q = p.apvts.getParameter (id); check (q != nullptr, name + " has " + id); if (q == nullptr) return;
+            q->setValueNotifyingHost (1.0f - to); const float c = click (run (p, in, [&] { q->setValueNotifyingHost (to); })); if (c > most) { most = c; worst = q->getName (40); } q->setValueNotifyingHost (q->getDefaultValue());
+        }
+        check (most < -40.0f, name + ": moving a control in one jump does not click (loudest " + juce::String (most, 0) + " dB, " + worst + ")");
+        most = -200.0f; for (int k = 1; k < std::min (8, p.getNumPrograms()); ++k) { p.setCurrentProgram (0); const float c = click (run (p, in, [&] { p.setCurrentProgram (k); })); if (c > most) { most = c; worst = p.getProgramName (k); } }
+        check (most < -40.0f, name + ": changing the preset does not click (loudest " + juce::String (most, 0) + " dB, " + worst + ")");
+    }
+    P p; const auto good = run (p, in, {}); auto hurt = in; hurt.setSample (0, 2000, std::numeric_limits<float>::quiet_NaN()); hurt.setSample (1, 2001, std::numeric_limits<float>::infinity());
+    P q; const auto o = run (q, hurt, {}); bool ok = true; for (int c = 0; c < 2; ++c) for (int i = 0; i < n; ++i) ok = ok && std::isfinite (o.getSample (c, i));
+    check (ok && std::abs (juce::Decibels::gainToDecibels (o.getRMSLevel (0, when, 48000)) - juce::Decibels::gainToDecibels (good.getRMSLevel (0, when, 48000))) < 3.0f, name + ": survives broken numbers from another plugin");
+}
+static void testGentle (const juce::File&)
+{
+    std::cout << "\n===== No clicks and no breaking =====" << std::endl;
+    gentleOne<VocalProcessor> ("MSG", { "power", "cronk", "formant", "ezboost", "eq1g", "eq2g", "eq3g", "eq4g", "eqlcf", "eqhcf" }); gentleOne<DoublerProcessor> ("MSG Doubler", { "voices", "tight", "width", "tone", "pan" });
+    gentleOne<BassProcessor> ("Bass Enhancer", { "tone", "clean", "width", "eq3g", "eq4g", "eqhcf" }); gentleOne<MasterProcessor> ("Master Enhancer", { "eq1g", "eq3g", "eq4g", "eqhcf", "air" });
+}
+
 int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI gui;
@@ -1917,8 +1959,17 @@ int main (int argc, char** argv)
     // Runs everything, or just one part: vocal, doubler, master, bass, key or unlock.
     const juce::String only = argc > 2 ? juce::String (argv[2]) : juce::String();
     const std::pair<const char*, void (*) (const juce::File&)> parts[] = { { "vocal", testVocal }, { "doubler", testDoubler },
-                                                                           { "master", testMaster }, { "bass", testBass }, { "key", testKey }, { "unlock", testUnlock } };
+                                                                           { "master", testMaster }, { "bass", testBass }, { "gentle", testGentle }, { "key", testKey }, { "unlock", testUnlock } };
     if (only == "boost" && argc > 3) { boostDemo (outDir, juce::File (juce::String (argv[3]))); return 0; }
+    if (only == "review" && argc > 4)      // see Review.h
+    {
+        const auto v = review::open (argv[3], 30.0, 8.0), m = review::open (argv[4], 30.0, 8.0); const juce::String who (argc > 5 ? argv[5] : "");
+        if (who.isEmpty() || who == "vocal") { VocalProcessor p; review::look (p, "MSG", false, true, v, m); }
+        if (who.isEmpty() || who == "doubler") { DoublerProcessor p; review::look (p, "MSGDoubler", false, true, v, m); }
+        if (who.isEmpty() || who == "master") { MasterProcessor p; review::look (p, "MasterEnhancer", false, false, v, m); }
+        if (who.isEmpty() || who == "bass") { BassProcessor p; review::look (p, "BassEnhancer", false, false, v, m); }
+        return 0;
+    }
     if (only == "hearkey") { for (int i = 3; i < argc; ++i) hearKey (juce::File (juce::String (argv[i]))); return 0; }
     int ran = 0;
     for (auto& [name, test] : parts)

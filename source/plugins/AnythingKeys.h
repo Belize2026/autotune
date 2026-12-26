@@ -36,7 +36,7 @@ public:
             {
                 { "Play Anything", "Your sound on every key.", {} },
                 { "Long Notes", "Holds for as long as you like.", { { "hold", 1 }, { "attack", 40 }, { "release", 500 }, { "twins", 60 } } },
-                { "Sample Pluck", "Short and dark at the end.", { { "open", 80 }, { "release", 120 }, { "tone", 45 }, { "punch", 60 }, { "echo", 35 } } },
+                { "Sample Pluck", "Short and dark at the end.", { { "open", 80 }, { "release", 120 }, { "tone", 45 }, { "punch", 60 }, { "echo", 35 }, { "output", -3 } } },
                 { "Dream Pad", "Slow, wide and far away.", { { "hold", 2 }, { "attack", 700 }, { "release", 2000 }, { "twins", 90 }, { "tone", 65 }, { "room", 80 } } },
                 { "Scene Lead", "Slides and screams.", { { "hold", 1 }, { "glide", 90 }, { "dirt", 75 }, { "vibrato", 50 }, { "twins", 50 } } },
                 { "Dusty Record", "Soft and old.", { { "tone", 55 }, { "vibrato", 25 }, { "punch", 0 }, { "room", 35 }, { "twins", 10 } } },
