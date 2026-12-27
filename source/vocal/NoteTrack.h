@@ -36,9 +36,9 @@ public:
         else
         {
             // A rough spot in the middle of a note is still the note. Hiss, or a voice that fades away, is not.
-            ++murky; const bool goesOn = wasSinging && murky <= 40 && how.hiss < 0.22f && how.loud > top - 24.0f;
+            ++murky; const bool goesOn = wasSinging && murky <= (voiced ? 40 : kPatch) && how.hiss < 0.22f && how.loud > top - 24.0f;
             if (! goesOn) { run = 0; if (murky <= 2 && wasSinging) run = kSure; }
-            else if (! voiced || std::abs (midi - lastPitch) > 1.5f) { voiced = true; midi = lastPitch; }
+            else if (! voiced) { voiced = true; midi = lastPitch; }
         }
         newest = (newest + 1) % kSize; count = std::min (count + 1, kSize);
         if (! voiced) { ++quiet; pending = -1; pendingFrames = 0; slips = 0; frames[(size_t) newest] = { at, lastPitch, note, false, run >= kSure }; return; }
@@ -59,21 +59,23 @@ public:
         if (want == note) { pending = -1; pendingFrames = 0; holding = 0; return; }
 
         // A tiny step straight back after a change is a wobble in the voice, not a new note.
-        if (! newScale && at - lastChange < 60.0 * perMs && std::abs (want - note) <= 2 && lastStep != 0 && (want > note) != (lastStep > 0)) { pending = -1; pendingFrames = 0; return; }
+        if (! newScale && at - lastChange < 60.0 * perMs && std::abs (m - (float) note) < kNear && lastStep != 0 && (want > note) != (lastStep > 0)) { pending = -1; pendingFrames = 0; return; }
 
         // Melody boost: while the voice is still sliding, stay on the note, then go straight to where it lands.
         if (boost > 0.001f && ! newScale && look && sinceStart < 2) { pending = -1; pendingFrames = 0; return; }
         if (boost > 0.001f && ! newScale && ! starts)
         {
+            // Up to 70 it stays close to your voice. Above that it waits longer and longer on big slides.
+            const float far = kFar + 30.0f * std::max (0.0f, boost - 0.7f);
             float slope = 0.0f; if (count > 3 && back (2).voiced) slope = std::abs (midi - back (2).midi) / (float) std::max (1.0, (at - back (2).at) / perMs);
-            const bool sliding = slope > 0.018f / boost && holding < (int) (45.0f * boost);
+            const bool sliding = slope > 0.018f / boost && holding < (int) (45.0f * boost) && std::abs (m - (float) note) < far;
             // A tiny step back right after a jump is a wobble. A step further the same way is the voice still on its way up or down.
-            const bool tooSoon = at - lastChange < 80.0 * boost * perMs && std::abs (want - note) <= 2 && (want > note) != (lastStep > 0);
-            if (sliding || tooSoon) { slid = true; ++holding; pending = -1; pendingFrames = 0; return; }
+            const bool tooSoon = at - lastChange < 80.0 * boost * perMs && std::abs (m - (float) note) < far && (want > note) != (lastStep > 0);
+            if (sliding || tooSoon) { if (holding == 0) leftAt = at; slid = true; ++holding; pending = -1; pendingFrames = 0; return; }
         }
         // Three readings in a row confirm a change. It counts from the first one, which has not been played yet.
         if (want == pending) ++pendingFrames; else { pending = want; pendingFrames = 1; }
-        if (pendingFrames >= 3 || (look && ! slid && sinceStart == 2)) choose (want, look && ! slid && sinceStart < 5 ? startedAt : back (2).at);
+        if (pendingFrames >= 3 || (look && ! slid && sinceStart == 2)) choose (want, look && ! slid && sinceStart < 5 ? startedAt : holding > 0 ? std::min (leftAt, back (2).at) : back (2).at);
     }
 
     // The furthest a voice may be bent with a slow Retune speed, in semitones, on top of Transpose.
@@ -112,7 +114,9 @@ public:
     }
 
 private:
-    static constexpr int kSure = 5;
+    static constexpr int kSure = 5, kPatch = 5;
+    // How far the voice may be from the note it is held on, in semitones: for a wobble, and with Melody boost.
+    static constexpr float kNear = 1.1f, kFar = 1.6f;
     float top = -100.0f;
     struct Frame { double at = 0.0; float midi = 60.0f; int note = -1; bool voiced = false, sung = false; };
     static constexpr int kSize = 64;
@@ -129,7 +133,7 @@ private:
     double perMs = 48.0, lastChange = -1.0e9;
     float lastPitch = 60.0f;
     int newest = 0, count = 0, note = -1, pending = -1, pendingFrames = 0, quiet = 1000, holding = 0, lastStep = 0, sinceStart = 1000, slips = 0, run = 0, murky = 0;
-    double startedAt = 0.0;
+    double startedAt = 0.0, leftAt = 0.0;
     bool slid = false, look = false;
 };
 } // namespace msg::vocal

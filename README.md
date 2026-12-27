@@ -300,11 +300,11 @@ Your beat is only read on your own computer. It is never sent anywhere.
 
 This knob makes the tune cleaner when you slide between notes.
 
-When you slide, autotune normally plays the notes on the way. Melody boost stays on your note, then goes straight to the next one. It also ignores tiny wobbles. It starts at 50. Turn it down to 0 to hear every note on the way.
+When you slide, autotune normally plays the notes on the way. Melody boost stays on your note, then goes straight to the next one. It also ignores tiny wobbles. It starts at 0.
 
-- **0** is off. The autotune follows every little step.
-- **50 to 70** is good for hyperpop.
-- **100** is the strongest. Very fast words may lose a note.
+- **0** is off. The autotune follows your voice as closely as it can. This is the smoothest.
+- **Up to 70** it skips wobbles and small steps, but never waits far from your voice.
+- **Above 70** it also skips the notes on big slides. Fast singing can sound choppy up there.
 
 Set **Retune speed** to Instant and pick the right **Key** and **Scale** first. These make the biggest difference.
 

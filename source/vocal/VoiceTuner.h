@@ -61,8 +61,13 @@ private:
         // First guess when the next wave plays, then ask what that moment of the voice should become.
         const double hop = sr * 0.005; Plan p = ask (from.at + (from.sung ? from.period : hop) - late);
         to = {}; to.speed = size; to.sung = p.sung;
-        if (! p.sung) { to.at = from.at + hop; to.middle = to.at - late; if (size == 1.0) { to.at = std::floor (to.at); to.middle = to.at - late; } return; }
-        const double period = std::clamp (p.period, sr / 1100.0, sr / 60.0), step = std::clamp (p.newPeriod, sr / 2200.0, sr / 45.0);
+        if (! p.sung) { plain (hop); return; }
+        double period = std::clamp (p.period, sr / 1100.0, sr / 60.0), step = std::clamp (p.newPeriod, sr / 2200.0, sr / 45.0);
+        // Does the voice really repeat at this length, here? If it only repeats every second time, take two waves at once.
+        // If it does not repeat at all, the ear is wrong or it is not a note, and the voice goes through as it is.
+        const double around = from.at + step - late; double one = repeats (around, period);
+        if (one < 0.9 && period * 2.0 <= sr / 60.0) { const double two = repeats (around, period * 2.0); if (two > one + 0.12) { one = two; period *= 2.0; step *= 2.0; } }
+        if (one < (from.sung ? kKeep : kStart)) { plain (hop); return; }
         to.at = from.at + step; to.period = step; const double wish = to.at - late;
         if (from.sung)
         {
@@ -73,7 +78,30 @@ private:
             const double lead = keep - 0.5 * period;
             to.middle = settle (from.middle + std::round ((behind + lead) / period) * period, 0.18 * period, period, true);
         }
+        // In the middle of a note it goes on from where the plain voice is, so the two never cancel each other out.
+        else if (repeats (from.at - late, period) > 0.5) to.middle = from.middle + (to.at - from.at);
         else to.middle = settle (wish, 0.5 * period, period, false);
+    }
+
+    // A piece of the plain voice. After a tuned wave it first goes on from the same spot, up to half a wave early or late,
+    // because a jump there makes a hole in the sound. It goes back to the exact time as soon as the voice is not a tone.
+    void plain (double hop)
+    {
+        to.sung = false; to.at = std::floor (from.at + hop); to.period = from.period; const double wish = to.at - late, on = from.middle + (to.at - from.at), off = on - wish;
+        to.middle = size == 1.0 && std::abs (off) > 0.5 && std::abs (off) < 0.012 * sr && repeats (wish, from.period) > 0.5 ? on : wish;
+    }
+
+    // How alike the voice is just before and just after a spot, for waves of this length. 1 is a perfect repeat.
+    double repeats (double about, double period) const
+    {
+        double best = 0.0; const auto c = (int64_t) std::llround (about);
+        for (double p : { period * 0.985, period, period * 1.015 })
+        {
+            const int lag = (int) std::lround (p), half = std::max (lag / 2, (int) (sr * 0.003)), skip = std::max (1, half / 60); int64_t start = c - lag / 2; start = std::min (start, now - half - lag - 1);
+            double ab = 0.0, a = 1.0e-9, b = 1.0e-9; for (int k = -half; k <= half; k += skip) { const double x = sample (start + k), y = sample (start + k + lag); ab += x * y; a += x * x; b += y * y; }
+            best = std::max (best, ab / std::sqrt (a * b));
+        }
+        return best;
     }
 
     // Finds the best middle near a spot. The first wave of a word puts the pulse of the voice in its centre. Every wave
@@ -101,7 +129,7 @@ private:
         return (double) where + fine + part;
     }
 
-    static constexpr double pi = 3.14159265358979323846;
+    static constexpr double kStart = 0.6, kKeep = 0.5, pi = 3.14159265358979323846;
     std::vector<float> line; int64_t mask = 0, now = 0; double sr = 48000.0, late = 1200.0, size = 1.0, grit = 0.5; Wave from, to;
 };
 } // namespace msg::vocal

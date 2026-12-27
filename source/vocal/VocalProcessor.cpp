@@ -212,7 +212,6 @@ void VocalProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     agcEnv.setup (sr, 300.0f, 1500.0f); agcEnv.reset(); agcDb = 0.0f;
 
     // Autotune, set up the same way as AUTISMIDOL AUTOTUNE
-    detector.prepare (sr);
     for (int v = 0; v < kNumHarmonies; ++v)
     {
         harmonyShifters[v].prepare (sr);
@@ -221,7 +220,7 @@ void VocalProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     }
     throat = 0.0f; slimHz = 250.0f; slim.reset(); thinDoubles.reset();
     detectionHop = std::max (32, (int) std::lround (sr * 0.003));
-    sinceDetection = detectionHop;
+    sinceDetection = detectionHop; ear.prepare (sr, detectionHop);
     lastTargetHz = 0.0;
     currentNote = -1; notes.prepare (sr); heardSoFar = 0.0; lastPlan = 0.0; pull = 0.0f;
     lastKey = lastScale = -1;
@@ -361,21 +360,20 @@ void VocalProcessor::updateFilters (const float* v, float fxTone)
 // The autotune's note decision, ported from AUTISMIDOL AUTOTUNE, plus Transpose and Retune speed.
 void VocalProcessor::runDetection (bool tuneOn)
 {
-    const auto result = detector.detect (true);
-    const float midi = result.voiced ? hardtune::Quantizer::frequencyToMidi (result.frequencyHz) : 0.0f;
+    const auto result = ear.listen();
+    const float midi = result.voiced ? hardtune::Quantizer::frequencyToMidi (result.hz) : 0.0f;
     keyEar.heard (result.voiced, midi, (double) detectionHop / sr);
 
     const int key = (int) keyParam->load(), scale = (int) scaleParam->load();
     const bool newScale = key != lastKey || scale != lastScale;
     if (newScale) { quantizer.set (key, (hardtune::Scale) scale); lastKey = key; lastScale = scale; }
     // The reading is about a moment in the middle of the piece it looked at. Transpose first, then snap, so the result always lands in the key.
-    const double ago = 0.5 * ((double) detector.getWindowSize() + (result.voiced ? sr / (double) result.frequencyHz : 0.0));
-    notes.heard (heardSoFar - ago, result.voiced, midi, transposeParam->load(), quantizer, newScale, juce::jlimit (0.0f, 1.0f, melodyParam->load() / 100.0f), { result.confidence, hissWas, loudWas });
+    notes.heard (heardSoFar - result.ago, result.voiced, midi, transposeParam->load(), quantizer, newScale, juce::jlimit (0.0f, 1.0f, melodyParam->load() / 100.0f), { result.clear, hissWas, loudWas });
     singing = notes.at (heardSoFar - (double) maxTuneLatency).sung;
     hissWas = hissHigh / (hissAll + 1.0e-9f); loudWas = 10.0f * std::log10 (hissAll + 1.0e-10f);
 
     const bool show = tuneOn && result.voiced;
-    detectedHz.store (show ? result.frequencyHz : 0.0f, std::memory_order_relaxed);
+    detectedHz.store (show ? result.hz : 0.0f, std::memory_order_relaxed);
     targetHz.store (show && currentNote >= 0 ? hardtune::Quantizer::midiToFrequency ((float) currentNote) : 0.0f, std::memory_order_relaxed);
 
     if (currentNote >= 0)
@@ -425,7 +423,7 @@ msg::vocal::VoiceTuner::Plan VocalProcessor::planFor (double moment, bool on)
 
 float VocalProcessor::tuneSample (float x, bool on, bool shifting, float formantSemis, const int* harmChoice, const float* harmMix)
 {
-    detector.push (&x, 1);
+    ear.push (x);
     heardSoFar += 1.0;
     hissLow += (x - hissLow) * hissCoef; const float high = x - hissLow; hissAll += (x * x - hissAll) * hissSlow; hissHigh += (high * high - hissHigh) * hissSlow;
     if (++sinceDetection >= detectionHop)

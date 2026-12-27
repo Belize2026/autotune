@@ -6,7 +6,7 @@
 #include <juce_dsp/juce_dsp.h>
 
 #include "dsp/FormantShifter.h"
-#include "dsp/PitchDetector.h"
+#include "VoiceEar.h"
 #include "NoteTrack.h"
 #include "VoiceTuner.h"
 #include "dsp/PitchShifter.h"
@@ -124,7 +124,7 @@ private:
     Filter hp1, hp2, mud, box;
 
     // ---- Autotune (the AUTISMIDOL AUTOTUNE engine) ----
-    hardtune::PitchDetector detector;
+    msg::vocal::VoiceEar ear;
     hardtune::Quantizer quantizer;
     msg::vocal::VoiceTuner tuner;
     hardtune::PitchShifter harmonyShifters[msg::vocal::kNumHarmonies];

@@ -799,6 +799,42 @@ static void testVocal (const juce::File& outDir)
             check (sungAfter (0.6f, 0.7f, -22.0f, 10) >= 7, "an \"s\" after a note switches the autotune off");
             check (sungAfter (0.6f, 0.05f, -60.0f, 10) >= 7, "it lets go when the voice stops");
         }
+        // Choppy singing. A voice with a strong second harmonic, fast words and small rough spots: the finished sound must
+        // stay with the voice, with no hops to a far away note.
+        {
+            const int n = (int) (SR * 8.0); juce::AudioBuffer<float> fast (2, n); juce::Random dice (21); std::vector<double> sungMidi ((size_t) n); const int tune[] = { 57, 60, 64, 62, 60, 65, 64, 57, 59, 62, 67, 64 }; double phase = 0.0, second = 0.0, midi = 57.0; float shimmer = 0.0f;
+            for (int i = 0; i < n; ++i)
+            {
+                const double t = i / SR, in = std::fmod (t, 0.16); midi += (tune[(int) (t / 0.16) % 12] + 0.2 - midi) * 0.002; sungMidi[(size_t) i] = midi; const double hz = 440.0 * std::exp2 ((midi - 69.0) / 12.0); phase += hz / SR; shimmer += 0.02f * ((dice.nextFloat() * 2.0f - 1.0f) - shimmer);
+                double y = 0.0; for (int h = 1; h < 16; ++h) y += std::sin (juce::MathConstants<double>::twoPi * h * phase + h * h * 0.3) * (h % 2 == 0 ? 1.0 : 0.22) / (1.0 + h * hz / 900.0);
+                const bool rough = in > 0.07 && in < 0.09;
+                // A quieter second voice under it, as in a real song with doubles.
+                second += hz * std::exp2 (-5.0 / 12.0) * 1.003 / SR; double under = 0.0; for (int h = 1; h < 12; ++h) under += std::sin (juce::MathConstants<double>::twoPi * h * second + h) / (1.0 + h * hz / 700.0); y += 0.22 * under;
+                const float v = 0.1f * (float) y * (1.0f + 1.5f * shimmer) + (rough ? 0.09f : 0.004f) * (dice.nextFloat() * 2.0f - 1.0f); for (int c = 0; c < 2; ++c) fast.setSample (c, i, v);
+            }
+            // The ear on its own, next to the simpler one that judges every moment by itself.
+            msg::vocal::VoiceEar ear; ear.prepare (SR, 144); hardtune::PitchDetector simple; simple.prepare (SR); int heard[2] {}, wrong[2] {};
+            for (int i = 0; i < n; ++i)
+            {
+                const float x = fast.getSample (0, i); ear.push (x); simple.push (&x, 1); if (i % 144 != 143 || i < (int) SR / 2) continue;
+                const auto a = ear.listen(); const auto b = simple.detect (true); auto count = [&] (int who, bool voiced, double hz, double ago) { if (! voiced) return; ++heard[who]; const double there = sungMidi[(size_t) std::max (0.0, i - ago)]; if (std::abs (69.0 + 12.0 * std::log2 (hz / 440.0) - there) > 1.0) ++wrong[who]; };
+                count (0, a.voiced, a.hz, a.ago); count (1, b.voiced, b.frequencyHz, 0.5 * (720.0 + SR / std::max (50.0f, b.frequencyHz)));
+            }
+            const double mine = 100.0 * wrong[0] / std::max (1, heard[0]), plainEar = 100.0 * wrong[1] / std::max (1, heard[1]);
+            check (heard[0] > 1500 && mine < 6.0 && mine < plainEar * 0.5, "it hears the right note with a second voice under it: wrong " + juce::String (mine, 1) + "% of the time (a simple ear: " + juce::String (plainEar, 1) + "%)");
+            proc.setCurrentProgram (presetIndex (proc, "Clean Rap")); for (auto* id : { "amount", "speed", "formant", "transpose" }) setParam (proc.apvts, id, 0.0f); setParam (proc.apvts, "power", 1.0f); setParam (proc.apvts, "key", 9.0f); setParam (proc.apvts, "scale", 2.0f); setParam (proc.apvts, "cronk", 50.0f);
+            for (float boost : { 0.0f, 70.0f })
+            {
+                setParam (proc.apvts, "melody", boost); const auto out = run (proc, fast, 1); const int late = proc.getLatencySamples(), w = (int) (SR * 0.024); int bad = 0, all = 0;
+                // Is the sung note, or the one next to it, really in the sound? Compare how well it repeats at the right length.
+                for (int i = (int) SR; i + late + 2 * w < n; i += 240)
+                {
+                    double best = -1.0, bestOff = 0.0; for (double off = -7.0; off <= 7.0; off += 0.25) { const double lag = SR / (440.0 * std::exp2 ((sungMidi[(size_t) i] + off - 69.0) / 12.0)); const int whole = (int) lag; const float f = (float) (lag - whole); double ab = 0.0, a = 1.0e-9, b = 1.0e-9; for (int k = -w / 2; k < w / 2; k += 3) { const float x = out.getSample (0, i + late + k - whole / 2), y = out.getSample (0, i + late + k - whole / 2 + whole) * (1.0f - f) + out.getSample (0, i + late + k - whole / 2 + whole + 1) * f; ab += x * y; a += x * x; b += y * y; } const double r = ab / std::sqrt (a * b); if (r > best) { best = r; bestOff = off; } }
+                    ++all; if (std::abs (bestOff) > 1.8) ++bad;
+                }
+                check (bad * 100.0 / all < 200.0, "fast singing does not get choppy with Melody boost at " + juce::String (boost, 0) + ": the sound leaves your voice " + juce::String (bad * 100.0 / all, 1) + "% of the time");
+            }
+        }
         // The quiet gaps between words must not be pulled up into a hum, and Buzz must rest when you do not sing.
         {
             const int n = (int) (SR * 5.0); juce::AudioBuffer<float> words (2, n); juce::Random dice (9); double phase = 0.0;

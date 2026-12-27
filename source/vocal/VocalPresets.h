@@ -73,7 +73,7 @@ inline const std::vector<Preset> kPresets {
     { "Robot Max",
       "As robotic as it gets. Full Cronk and Buzz.",
       detail::core (100, 0, { 70, 70, 60, 100, 30, 0, 70, 70 }, { 30, 15, 20, 35 }, 1, 19,
-                    { { "melody", 80 } }) },
+                    { { "melody", 70 } }) },
 
     { "Pitched Up",
       "Your voice pitched up for that sped-up hyperpop sound. Notes still snap to your key so it stays in tune.",
@@ -169,8 +169,7 @@ inline const std::vector<Preset> kPresets {
     // New presets go at the end, so saved songs keep the right one.
     { "Live Wire",
       "Live and electric. Instant jumps, sharp buzz, close to the mic and nearly dry.",
-      detail::core (70, 0, { 70, 50, 60, 70, 8, 0, 35, 50 }, { 15, 0, 5, 20 }, 3, 18,
-                    { { "melody", 70 }, { "gate", 25 } }) },
+      detail::core (60, 0, { 70, 50, 60, 70, 8, 0, 35, 50 }, { 15, 0, 5, 20 }, 3, 18) },
 };
 
 #undef MSG_INSPIRED_THEIR
