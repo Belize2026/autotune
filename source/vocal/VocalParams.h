@@ -39,7 +39,7 @@ inline constexpr KnobInfo kEzBoost   { "ezboost", "Ezempic boost", 0, 100, 0, "%
     "Helps Ezempic. Keeps your voice small on every note the autotune picks, and keeps the doubles thin." };
 
 inline constexpr KnobInfo kMelody    { "melody", "Melody boost", 0, 100, 0, "%",
-    "Jumps straight to the next note. No wobble in between." };
+    "Fewer small notes and wobbles on the way to the next note." };
 
 inline constexpr int kNumHarmonies = 4;
 inline constexpr std::array<const char*, 7> kHarmonyNames { "None", "+3rd", "+5th", "+Octave", "-3rd", "-5th", "-Octave" };

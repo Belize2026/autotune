@@ -36,6 +36,8 @@ public:
         if (want == note) { pending = -1; pendingFrames = 0; holding = 0; return; }
 
         // Melody boost: while the voice is still sliding, stay on the note, then go straight to where it lands.
+        // Never hold a note further away than kReach. Bending a voice further than that sounds like a DJ scratching a record.
+        if (std::abs (m - (float) note) > kReach) boost = 0.0f;
         if (boost > 0.001f && ! newScale && look && sinceStart < 2) { pending = -1; pendingFrames = 0; return; }
         if (boost > 0.001f && ! newScale && ! starts)
         {
@@ -48,6 +50,17 @@ public:
         // Two readings in a row confirm a change. It counts from the first one, which has not been played yet.
         if (want == pending) ++pendingFrames; else { pending = want; pendingFrames = 1; }
         if (pendingFrames >= 2 || (look && ! slid && sinceStart == 2)) choose (want, look && ! slid && sinceStart < 5 ? startedAt : back (1).at);
+    }
+
+    // The furthest a voice may ever be bent, in semitones, on top of Transpose.
+    static constexpr float kReach = 2.0f;
+
+    // How far the sound of moment t must move to be on this note. If the note is out of reach (the ear misheard for a
+    // moment, or the voice already jumped), that moment goes to its own nearest note instead.
+    float bend (double t, int toNote, float transpose, const hardtune::Quantizer& q) const
+    {
+        const float m = pitchAt (t) + transpose, far = (float) toNote - m;
+        return transpose + (std::abs (far) <= kReach ? far : std::clamp ((float) q.snapMidi (m) - m, -kReach, kReach));
     }
 
     struct Moment { float midi = 60.0f; int note = -1; bool voiced = false; };

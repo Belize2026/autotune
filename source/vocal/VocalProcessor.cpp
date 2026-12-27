@@ -414,12 +414,13 @@ void VocalProcessor::followNotes (bool on)
 {
     const double now = heardSoFar - waitBefore; const auto taps = shifter.getTaps();
     const auto here = notes.at (now - 0.5 * shifter.getWindowSamples());
-    const float sung = notes.pitchAt (now - taps.first) * taps.firstGain + notes.pitchAt (now - taps.second) * (1.0f - taps.firstGain);
     currentNote = on ? here.note : -1;
-    if (! on || here.note < 0) pull = transposeParam->load();
+    const float transpose = transposeParam->load();
+    if (! on || here.note < 0) pull = transpose;
     else
     {
-        const float want = (float) here.note - sung, speedMs = speedParam->load();
+        // Two spots of the voice play at once. Each has its own pitch, so each gets its own bend.
+        const float want = notes.bend (now - taps.first, here.note, transpose, quantizer) * taps.firstGain + notes.bend (now - taps.second, here.note, transpose, quantizer) * (1.0f - taps.firstGain), speedMs = speedParam->load();
         if (speedMs < 0.5f) pull = want;
         else if (here.voiced) pull += (want - pull) * (1.0f - std::exp (-4000.0f / (speedMs * (float) sr)));
     }

@@ -55,6 +55,8 @@ public:
     msg::unlock::Lock lock;
 
     // Live readouts for the window.
+    // How far the autotune bends the voice right now, in semitones. For the tests.
+    float getBend() const noexcept { return pull; }
     std::atomic<float> detectedHz { 0.0f };    // 0 = no pitch right now
     std::atomic<float> targetHz { 0.0f };
     std::atomic<bool> glitching { false };
