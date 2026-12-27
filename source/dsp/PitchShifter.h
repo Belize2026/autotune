@@ -117,6 +117,17 @@ public:
         return (int) (targetWindow * 0.5); // average tap delay
     }
 
+    // Where the two taps read now and how loud each one is, for callers that
+    // know the pitch of every moment.
+    struct Taps { double first, second; float firstGain; };
+    Taps getTaps() const noexcept
+    {
+        const double s = std::sin (pi * phase / window);
+        const double other = phase + window * 0.5;
+        return { phase, other >= window ? other - window : other, (float) (s * s) };
+    }
+    double getWindowSamples() const noexcept { return window; }
+
     // How fast the average delay moves while the window slides.
     static constexpr double latencySlide = 0.18;
 

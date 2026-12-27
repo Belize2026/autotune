@@ -7,6 +7,7 @@
 
 #include "dsp/FormantShifter.h"
 #include "dsp/PitchDetector.h"
+#include "NoteTrack.h"
 #include "dsp/PitchShifter.h"
 #include "dsp/Quantizer.h"
 #include "msg/AutoEQ.h"
@@ -69,6 +70,7 @@ private:
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
     void updateFilters (const float* v, float fxTone);
     void processChunk (const float* inL, const float* inR, float* outL, float* outR, int n, double ppqStart);
+    void followNotes (bool on);
     void runDetection (bool tuneOn);
     double vibratoRatio();
     float tuneSample (float x, bool on, bool shifting, float formantSemis, const int* harmChoice, const float* harmMix);
@@ -86,6 +88,7 @@ private:
     std::atomic<float>* transposeParam = nullptr;
     std::atomic<float>* speedParam = nullptr;
     std::atomic<float>* boostParam = nullptr;
+    std::atomic<float>* melodyParam = nullptr;
     std::array<std::atomic<float>*, msg::vocal::kNumHarmonies> harmParams {}, harmMixParams {};
     std::atomic<float>* toneStyleParam = nullptr;
     std::atomic<float>* toneMatchParam = nullptr;
@@ -129,8 +132,12 @@ private:
     float boost = 0.0f, throat = 0.0f, slimHz = 250.0f;
     msg::fx::Filter slim, thinDoubles;
     int detectionHop = 144, sinceDetection = 0;
-    double currentRatio = 1.0, logRatio = 0.0, lastTargetHz = 0.0;
-    int currentNote = -1, pendingNote = -1, pendingCount = 0;
+    double currentRatio = 1.0, lastTargetHz = 0.0;
+    int currentNote = -1;
+    msg::vocal::NoteTrack notes;
+    double vibratoNow = 1.0, heardSoFar = 0.0, waitBefore = 0.0;
+    float pull = 0.0f;                  // how far the voice is moved now, in semitones
+    int sincePull = 0;
     int lastKey = -1, lastScale = -1;
     // Keeps total delay the same whatever the Cronk setting, so the vocal stays in time.
     std::vector<float> pad, plainPad, tunedPad;

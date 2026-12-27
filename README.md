@@ -274,7 +274,7 @@ Copies from the shop ask for a key. It is in the email you get when you buy MSG.
 
 The window has six tabs:
 
-- **Autotune**: on/off, key, scale, Cronk (how robotic it sounds), Formant (makes the voice sound cuter or deeper), Transpose (moves your voice up or down and keeps it in key), Retune speed (Instant is robotic, slower sounds natural), **Ezempic boost** (see below) and 4 harmony voices.
+- **Autotune**: on/off, key, scale, Cronk (how robotic it sounds), Formant (makes the voice sound cuter or deeper), Transpose (moves your voice up or down and keeps it in key), Retune speed (Instant is robotic, slower sounds natural), **Ezempic boost** and **Melody boost** (see below) and 4 harmony voices.
 - **EQ**: a 6 band EQ you can drag on the picture, with a live view of your voice. Also **Tone match**: pick a tone style and it gently shapes your voice toward it.
 - **Vocal**: Gate, Clean, Body, Presence, Punch, Auto level, De-ess, Squash, Air, Buzz, Grit and Radio.
 - **Effects**: Doubles, Width, Chorus, Phaser, Echo, Echo timing, Echo repeats, Ducking, Space, Size, FX tone and Output.
@@ -295,6 +295,18 @@ It works out the key of your song and sets the autotune for you. The button is i
 If it sounds wrong, press **Try** for the next best answer. If Key Buddy is on your beat, what it heard shows up here too.
 
 Your beat is only read on your own computer. It is never sent anywhere.
+
+### Melody boost
+
+This knob makes the jump from one note to the next instant and clean, so the tune stands out.
+
+When you slide from one note to another, autotune normally plays every note on the way. Melody boost holds the first note, then goes straight to where you land. It also ignores tiny wobbles.
+
+- **0** is off. The autotune follows every little step.
+- **50 to 70** is good for hyperpop.
+- **100** is the most robotic. Very fast words may lose a note.
+
+Set **Retune speed** to Instant and pick the right **Key** and **Scale** first. These make the biggest difference.
 
 ### Ezempic boost
 

@@ -53,7 +53,9 @@ public:
     }
 
     // Analyses the most recent (window + maxLag) samples that were pushed.
-    Result detect()
+    // newestFirst measures from the newest sample backwards, so the reading is
+    // about a more recent moment: (window + period) / 2 samples ago.
+    Result detect (bool newestFirst = false)
     {
         Result result;
         if (filled < bufferSize)
@@ -61,7 +63,7 @@ public:
 
         // Unwrap the ring so linear[0] is the oldest sample in the window.
         for (int i = 0; i < bufferSize; ++i)
-            linear[(size_t) i] = ring[(size_t) ((writePos + i) % bufferSize)];
+            linear[(size_t) (newestFirst ? bufferSize - 1 - i : i)] = ring[(size_t) ((writePos + i) % bufferSize)];
 
         // Silence gate: don't chase pitch in noise-floor material.
         double energy = 0.0;

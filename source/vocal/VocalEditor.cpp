@@ -188,6 +188,7 @@ VocalContent::VocalContent (VocalProcessor& p)
     autotuneCells.add (knob (kTranspose));
     autotuneCells.add (knob (kSpeed));
     autotuneCells.add (knob (kEzBoost));
+    autotuneCells.add (knob (kMelody));
     for (int h = 0; h < kNumHarmonies; ++h) autotuneCells.add (new HarmonyCard (s, h));
 
     // EQ
@@ -311,7 +312,7 @@ void VocalContent::resized()
     const int gap = 10;
 
     keyFinder.setBounds (area);
-    // Autotune: switch, key, scale and Ezempic boost on top; four knobs; four harmony voices.
+    // Autotune: switch, key, scale and Ezempic boost on top; five knobs; four harmony voices.
     {
         const int w = area.getWidth();
         const int r1 = 160, r2 = 176;
@@ -321,9 +322,9 @@ void VocalContent::resized()
         autotuneCells[2]->setBounds (onW + keyW + 2 * gap, 0, scaleW, r1);
         autotuneCells[7]->setBounds (w - boostW, 0, boostW, r1);
         juce::Array<juce::Component*> knobs, harm;
-        for (int i = 3; i < 7; ++i) knobs.add (autotuneCells[i]);
-        for (int h = 0; h < kNumHarmonies; ++h) harm.add (autotuneCells[8 + h]);
-        layoutGrid (knobs, { 0, r1 + gap, w, r2 }, 4, 1, gap);
+        for (int i : { 3, 6, 8, 4, 5 }) knobs.add (autotuneCells[i]);
+        for (int h = 0; h < kNumHarmonies; ++h) harm.add (autotuneCells[9 + h]);
+        layoutGrid (knobs, { 0, r1 + gap, w, r2 }, 5, 1, gap);
         layoutGrid (harm, area.withTrimmedTop (r1 + r2 + 2 * gap), 4, 1, gap);
     }
     // EQ: the picture on top, then the band knobs and Tone match.

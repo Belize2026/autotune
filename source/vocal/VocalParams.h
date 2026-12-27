@@ -27,16 +27,19 @@ inline constexpr std::array<const char*, 8> kScaleNames { "Chromatic", "Major", 
                                                           "Major Pentatonic", "Harmonic Minor", "Dorian", "Phrygian" };
 
 inline constexpr KnobInfo kCronk     { "cronk", "Cronk", 0, 100, 50, "%",
-    "How harsh and robotic the tuning sounds. Low is smooth, high is gritty and metallic." };
+    "How robotic the tuning sounds. Low is smooth, high is gritty." };
 inline constexpr KnobInfo kFormant   { "formant", "Formant", -12, 12, 0, "st",
-    "Changes the character of your voice, not the note. Up sounds cuter, down sounds deeper." };
+    "Changes your voice, not the note. Up is cuter, down is deeper." };
 inline constexpr KnobInfo kTranspose { "transpose", "Transpose", -12, 12, 0, "st",
-    "Moves your voice up or down. Notes still snap to your key, so it stays in tune." };
+    "Moves your voice up or down. It stays in your key." };
 inline constexpr KnobInfo kSpeed     { "speed", "Retune speed", 0, 200, 0, "ms",
-    "How fast notes snap. Instant is robotic. Higher slides into notes and sounds more natural." };
+    "How fast notes snap. Instant is robotic, higher is more natural." };
 
 inline constexpr KnobInfo kEzBoost   { "ezboost", "Ezempic boost", 0, 100, 0, "%",
     "Helps Ezempic. Keeps your voice small on every note the autotune picks, and keeps the doubles thin." };
+
+inline constexpr KnobInfo kMelody    { "melody", "Melody boost", 0, 100, 0, "%",
+    "Jumps straight to the next note. No wobble in between." };
 
 inline constexpr int kNumHarmonies = 4;
 inline constexpr std::array<const char*, 7> kHarmonyNames { "None", "+3rd", "+5th", "+Octave", "-3rd", "-5th", "-Octave" };

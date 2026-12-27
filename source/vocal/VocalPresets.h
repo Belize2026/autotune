@@ -59,7 +59,7 @@ inline const std::vector<Preset> kPresets {
     { "Crush",
       "Loud, bright and distorted. Heavy squash and grit for big hyperpop drops.",
       detail::core (75, 0, { 80, 85, 70, 60, 60, 0, 85, 80 }, { 50, 22, 18, 30 }, 1, 22,
-                    { { "harm1", 3 }, { "mix1", 20 } }) },
+                    { { "harm1", 3 }, { "mix1", 20 }, { "melody", 50 } }) },
 
     { "Dream",
       "Wide and floaty, with lots of doubles, echo and reverb. For slow or emotional parts.",
@@ -72,23 +72,24 @@ inline const std::vector<Preset> kPresets {
 
     { "Robot Max",
       "As robotic as it gets. Full Cronk and Buzz.",
-      detail::core (100, 0, { 70, 70, 60, 100, 30, 0, 70, 70 }, { 30, 15, 20, 35 }, 1, 19) },
+      detail::core (100, 0, { 70, 70, 60, 100, 30, 0, 70, 70 }, { 30, 15, 20, 35 }, 1, 19,
+                    { { "melody", 80 } }) },
 
     { "Pitched Up",
       "Your voice pitched up for that sped-up hyperpop sound. Notes still snap to your key so it stays in tune.",
       detail::core (70, 3, { 75, 70, 65, 45, 25, 0, 60, 80 }, { 45, 18, 30, 45 }, 1, 20,
-                    { { "transpose", 5 } }) },
+                    { { "transpose", 5 }, { "melody", 60 } }) },
 
     { "Scenecore Sparkle",
       "Glossy, wide and sparkly with an octave layer, chorus and a bright shine.",
       detail::core (70, 1.5f, { 75, 70, 70, 45, 25, 0, 70, 90 }, { 55, 20, 35, 55 }, 1, 22,
-                    { { "harm1", 3 }, { "mix1", 20 }, { "presence", 50 }, { "chorus", 25 }, { "phaser", 15 },
+                    { { "melody", 60 }, { "harm1", 3 }, { "mix1", 20 }, { "presence", 50 }, { "chorus", 25 }, { "phaser", 15 },
                       { "width", 40 }, { "fxtone", 30 } }) },
 
     { "Glitch Pop",
       "Bright hyperpop that stutters by itself in time with the beat. Draw the Glitch switch for exact moments.",
       detail::core (70, 0.5f, { 75, 70, 65, 50, 30, 0, 70, 80 }, { 45, 18, 25, 45 }, 1, 20,
-                    { { "gauto", 25 }, { "gtype", 0 }, { "grate", 3 }, { "glen", 0 }, { "crush", 10 } }) },
+                    { { "melody", 50 }, { "gauto", 25 }, { "gtype", 0 }, { "grate", 3 }, { "glen", 0 }, { "crush", 10 } }) },
 
     { "Ravecore Chop",
       "Hard, fast and chopped up. Gated in sixteenths with scrambled glitches and crunch.",
@@ -133,7 +134,7 @@ inline const std::vector<Preset> kPresets {
     { "Kets4eki style",
       "High, bright and euphoric. Formant up and an octave layer for party hyperpop." MSG_INSPIRED_THEIR,
       detail::core (75, 2.5f, { 75, 70, 70, 55, 35, 0, 75, 85 }, { 60, 22, 35, 55 }, 1, 22,
-                    { { "harm1", 3 }, { "mix1", 40 } }) },
+                    { { "harm1", 3 }, { "mix1", 40 }, { "melody", 60 } }) },
 
     { "d3r style",
       "Dirty digicore. Lots of grit, buzz and squash, short fast echo." MSG_INSPIRED_THEIR,

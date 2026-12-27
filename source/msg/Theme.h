@@ -173,7 +173,7 @@ public:
     void resized() override
     {
         const int k = juce::jlimit (46, 72, (int) (getHeight() * 0.38f));
-        knob.setBounds (12, 12, k, k);
+        if (narrow()) knob.setBounds (10, 32, 50, 50); else knob.setBounds (12, 12, k, k);
         if (over != nullptr) over->setBounds (knob.getBounds().expanded (6));
     }
     // Something that sits on top of the knob and moves with it.
@@ -182,6 +182,7 @@ public:
     void paint (juce::Graphics& g) override
     {
         drawCard (g, getLocalBounds().toFloat());
+        if (narrow()) { paintNarrow (g); return; }
         const int k = knob.getWidth();
         const int tx = 12 + k + 10, tw = getWidth() - tx - 12;
         // Shrink long names to fit beside the knob, or let them use two lines.
@@ -220,6 +221,16 @@ public:
     void setDescriptionSize (float s) { descSize = s; repaint(); }
 
 private:
+    // Not enough room for the name next to the knob, so it goes on top.
+    bool narrow() const { return getWidth() < 150; }
+    void paintNarrow (juce::Graphics& g)
+    {
+        const auto valueText = knob.getTextFromValue (knob.getValue()); const int w = getWidth(), tx = knob.getRight() + 6;
+        g.setColour (colours::ink); g.setFont (font (16.0f, true)); g.drawFittedText (name, 12, 9, w - 20, 20, juce::Justification::left, 1, 0.8f);
+        g.setColour (colours::pink.darker (0.4f)); g.setFont (font (19.0f, true)); g.drawFittedText (valueText, tx, knob.getY(), w - tx - 6, knob.getHeight(), juce::Justification::centredLeft, 1, 0.75f);
+        g.setColour (colours::mute); g.setFont (font (14.0f)); const int dy = knob.getBottom() + 6; g.drawFittedText (description, 12, dy, w - 20, getHeight() - dy - 8, juce::Justification::topLeft, 6, 1.0f);
+    }
+
     juce::String name, description;
     float descSize = 14.5f;
     juce::Slider knob;

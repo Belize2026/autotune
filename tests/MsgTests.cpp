@@ -684,6 +684,40 @@ static void testVocal (const juce::File& outDir)
             check (presetIndex (proc, name) >= 0, juce::String ("preset \"") + name + "\" is there");
     }
 
+    std::cout << "\nJumps from note to note:" << std::endl;
+    {
+        // A voice that slides between notes, and sings each of them a quarter of the way off.
+        const int sung[] { 57, 60, 64, 62, 67, 60, 69, 64, 65, 57 }; const double slide = 0.1, hold = 0.35; std::vector<double> pitch, middles;
+        for (int k = 0; k < 10; ++k)
+        {
+            const double to = sung[k] + (k % 2 ? 0.25 : -0.25);
+            if (k > 0) { const double from = pitch.back(); const int m = (int) (slide * SR); middles.push_back ((double) pitch.size() / SR + slide * 0.5); for (int i = 0; i < m; ++i) pitch.push_back (from + (to - from) * (0.5 - 0.5 * std::cos (juce::MathConstants<double>::pi * i / m))); }
+            for (int i = 0; i < (int) (hold * SR); ++i) pitch.push_back (to);
+        }
+        juce::AudioBuffer<float> in (2, (int) pitch.size()); double ph = 0.0;
+        for (int i = 0; i < in.getNumSamples(); ++i) { const double hz = 440.0 * std::exp2 ((pitch[(size_t) i] - 69.0) / 12.0); ph += hz / SR; double y = 0.0; for (int h = 1; h < 24 && h * hz < 12000.0; ++h) y += std::sin (juce::MathConstants<double>::twoPi * h * ph + h * h * 0.3) / (1.0 + h * hz / 700.0); for (int c = 0; c < 2; ++c) in.setSample (c, i, 0.08f * (float) y); }
+        // How long is the voice between two notes, on average for each jump? And how many notes does it touch that you did not mean?
+        auto listen = [&] (float boost)
+        {
+            proc.setCurrentProgram (presetIndex (proc, "Clean Rap")); for (auto* id : { "amount", "speed", "formant", "transpose" }) setParam (proc.apvts, id, 0.0f);
+            setParam (proc.apvts, "power", 1.0f); setParam (proc.apvts, "key", 9.0f); setParam (proc.apvts, "scale", 2.0f); setParam (proc.apvts, "cronk", 50.0f); setParam (proc.apvts, "melody", boost);
+            const auto out = run (proc, in, 1); hardtune::PitchDetector ear; ear.prepare (SR); double off = 0.0, extra = 0.0; const double late = proc.getLatencySamples() / SR + 0.012; int at = 0;
+            for (int i = 0; i + 96 <= out.getNumSamples(); i += 96)
+            {
+                ear.push (out.getReadPointer (0, i), 96); const auto r = ear.detect (true); const double t = (i + 96) / SR - late;
+                while (at < 8 && t > middles[(size_t) at] + 0.16) ++at;
+                if (std::abs (t - middles[(size_t) at]) > 0.13 || ! r.voiced) continue;
+                double m = hardtune::Quantizer::frequencyToMidi (r.frequencyHz); const double a = sung[at], b = sung[at + 1]; auto near = [&] (double q) { return std::abs (std::remainder (m - q, 12.0)); };
+                if (std::abs (m - std::round (m)) > 0.3) off += 2.0; else if (near (a) > 0.5 && near (b) > 0.5) extra += 2.0;
+            }
+            return std::make_pair (off / 9.0, extra / 9.0);
+        };
+        const auto plain = listen (0.0f), boosted = listen (100.0f);
+        check (plain.first < 22.0, "sliding for 100 ms, the voice is between notes for only " + juce::String (plain.first, 0) + " ms");
+        check (boosted.first < plain.first + 2.0 && boosted.second < 5.0 && plain.second > 10.0, "Melody boost goes straight there: notes in between last " + juce::String (plain.second, 0) + " ms without it and " + juce::String (boosted.second, 0) + " with it");
+        setParam (proc.apvts, "melody", 0.0f); setParam (proc.apvts, "scale", 0.0f);
+    }
+
     std::cout << "\nEzempic boost:" << std::endl;
     {
         // Loudness of each harmonic of a note, and where the middle of the sound is.
@@ -1969,6 +2003,17 @@ int main (int argc, char** argv)
         if (who.isEmpty() || who == "master") { MasterProcessor p; review::look (p, "MasterEnhancer", false, false, v, m); }
         if (who.isEmpty() || who == "bass") { BassProcessor p; review::look (p, "BassEnhancer", false, false, v, m); }
         return 0;
+    }
+    if (only == "tune" && argc > 5)      // tune <in.wav> <out.wav> <preset> [control=value ...]: MSG on one recording, lined up with the original
+    {
+        juce::AudioFormatManager fm; fm.registerBasicFormats(); std::unique_ptr<juce::AudioFormatReader> rd (fm.createReaderFor (juce::File::getCurrentWorkingDirectory().getChildFile (argv[3]))); if (rd == nullptr) return 1;
+        VocalProcessor p; p.setCurrentProgram (juce::String (argv[5]).getIntValue());
+        for (int k = 6; k < argc; ++k) { const juce::String a (argv[k]); const auto id = a.upToFirstOccurrenceOf ("=", false, false); if (p.apvts.getParameter (id) == nullptr) { std::cout << "no control called " << id << std::endl; return 1; } setParam (p.apvts, id.toRawUTF8(), a.fromFirstOccurrenceOf ("=", false, false).getFloatValue()); }
+        const int n = (int) rd->lengthInSamples; p.setPlayConfigDetails (2, 2, rd->sampleRate, 480); p.prepareToPlay (rd->sampleRate, 480); const int late = p.getLatencySamples();
+        juce::AudioBuffer<float> all (2, n + late + 480), b; all.clear(); rd->read (&all, 0, n, 0, true, true); juce::MidiBuffer m;
+        for (int i = 0; i + 480 <= all.getNumSamples(); i += 480) { float* at[2] = { all.getWritePointer (0, i), all.getWritePointer (1, i) }; b.setDataToReferTo (at, 2, 480); p.processBlock (b, m); }
+        juce::AudioBuffer<float> o (2, n); for (int c = 0; c < 2; ++c) o.copyFrom (c, 0, all, c, late, n);
+        const auto file = juce::File::getCurrentWorkingDirectory().getChildFile (argv[4]); file.deleteFile(); juce::WavAudioFormat wav; std::unique_ptr<juce::AudioFormatWriter> w (wav.createWriterFor (new juce::FileOutputStream (file), rd->sampleRate, 2, 24, {}, 0)); return w != nullptr && w->writeFromAudioSampleBuffer (o, 0, n) ? 0 : 1;
     }
     if (only == "hearkey") { for (int i = 3; i < argc; ++i) hearKey (juce::File (juce::String (argv[i]))); return 0; }
     int ran = 0;

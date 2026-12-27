@@ -79,6 +79,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout VocalProcessor::createLayout
     for (auto& p : kGlitchKnobs) addKnob (p);
 
     addKnob (kEzBoost);
+    addKnob (kMelody);
     return layout;
 }
 
@@ -97,6 +98,7 @@ VocalProcessor::VocalProcessor()
     transposeParam = raw (kTranspose.id);
     speedParam = raw (kSpeed.id);
     boostParam = raw (kEzBoost.id);
+    melodyParam = raw (kMelody.id);
     for (int v = 0; v < kNumHarmonies; ++v)
     {
         harmParams[(size_t) v] = raw ("harm" + juce::String (v + 1));
@@ -222,8 +224,8 @@ void VocalProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     throat = 0.0f; slimHz = 250.0f; slim.reset(); thinDoubles.reset();
     detectionHop = std::max (32, (int) std::lround (sr * 0.003));
     sinceDetection = detectionHop;
-    currentRatio = 1.0; logRatio = 0.0; lastTargetHz = 0.0;
-    currentNote = pendingNote = -1; pendingCount = 0;
+    currentRatio = 1.0; lastTargetHz = 0.0;
+    currentNote = -1; notes.prepare (sr); heardSoFar = 0.0; waitBefore = 0.0; pull = 0.0f; sincePull = 0;
     lastKey = lastScale = -1;
     maxTuneLatency = (int) (hardtune::PitchShifter::cronkToWindowSeconds (0.0) * sr * 0.5);
     pad.assign ((size_t) maxTuneLatency + 2, 0.0f);
@@ -359,64 +361,22 @@ void VocalProcessor::updateFilters (const float* v, float fxTone)
 // The autotune's note decision, ported from AUTISMIDOL AUTOTUNE, plus Transpose and Retune speed.
 void VocalProcessor::runDetection (bool tuneOn)
 {
-    const auto result = detector.detect();
-    keyEar.heard (result.voiced, result.voiced ? hardtune::Quantizer::frequencyToMidi (result.frequencyHz) : 0.0f, (double) detectionHop / sr);
-    const double transposeRatio = std::exp2 ((double) transposeParam->load() / 12.0);
+    const auto result = detector.detect (true);
+    const float midi = result.voiced ? hardtune::Quantizer::frequencyToMidi (result.frequencyHz) : 0.0f;
+    keyEar.heard (result.voiced, midi, (double) detectionHop / sr);
 
-    if (! tuneOn)
-    {
-        // Plain transpose (if any). Pitch is still tracked so Formant and Doubles stay smooth.
-        currentRatio = transposeRatio;
-        logRatio = std::log (currentRatio);
-        if (result.voiced) lastTargetHz = result.frequencyHz * transposeRatio;
-        detectedHz.store (0.0f, std::memory_order_relaxed);
-        targetHz.store (0.0f, std::memory_order_relaxed);
-        shifter.setRatio (currentRatio * vibratoRatio());
-        formantShifter.setFundamental (lastTargetHz);
-        return;
-    }
+    const int key = (int) keyParam->load(), scale = (int) scaleParam->load();
+    const bool newScale = key != lastKey || scale != lastScale;
+    if (newScale) { quantizer.set (key, (hardtune::Scale) scale); lastKey = key; lastScale = scale; }
+    // The reading is about a moment in the middle of the piece it looked at. Transpose first, then snap, so the result always lands in the key.
+    const double ago = 0.5 * ((double) detector.getWindowSize() + (result.voiced ? sr / (double) result.frequencyHz : 0.0));
+    notes.heard (heardSoFar - ago, result.voiced, midi, transposeParam->load(), quantizer, newScale, juce::jlimit (0.0f, 1.0f, melodyParam->load() / 100.0f));
 
-    if (result.voiced)
-    {
-        const int key = (int) keyParam->load(), scale = (int) scaleParam->load();
-        if (key != lastKey || scale != lastScale)
-        {
-            quantizer.set (key, (hardtune::Scale) scale);
-            lastKey = key; lastScale = scale;
-        }
-        // Transpose first, then snap, so the result always lands in the key.
-        const float detectedMidi = hardtune::Quantizer::frequencyToMidi (result.frequencyHz)
-                                   + (float) (12.0 * std::log2 (transposeRatio));
-        int snapped = quantizer.snapMidi (detectedMidi);
-        // Stick with the current note until the voice is clearly nearer another one.
-        // Without this, a note right between two key notes (easy with Transpose) wobbles between them.
-        if (currentNote >= 0 && snapped != currentNote && quantizer.isAllowed (currentNote)
-            && std::abs (detectedMidi - (float) currentNote) < std::abs (detectedMidi - (float) snapped) + 0.3f)
-            snapped = currentNote;
-
-        // Two detections in a row confirm a note change (clean steps, no chatter).
-        if (currentNote < 0 || snapped == currentNote) { currentNote = snapped; pendingNote = -1; pendingCount = 0; }
-        else if (snapped == pendingNote && ++pendingCount >= 2) { currentNote = snapped; pendingNote = -1; pendingCount = 0; }
-        else if (snapped != pendingNote) { pendingNote = snapped; pendingCount = 1; }
-
-        const float target = hardtune::Quantizer::midiToFrequency ((float) currentNote);
-        const double wanted = std::log ((double) target / (double) result.frequencyHz);
-        const double speedMs = (double) speedParam->load();
-        if (speedMs < 0.5) logRatio = wanted;
-        else logRatio += (wanted - logRatio) * (1.0 - std::exp (-(double) detectionHop / (speedMs * 0.001 * sr)));
-        currentRatio = std::exp (logRatio);
-        lastTargetHz = result.frequencyHz * currentRatio;
-        detectedHz.store (result.frequencyHz, std::memory_order_relaxed);
-        targetHz.store (target, std::memory_order_relaxed);
-    }
-    else
-    {
-        // Hold the last ratio: the tuner never lets go mid-phrase.
-        detectedHz.store (0.0f, std::memory_order_relaxed);
-        targetHz.store (0.0f, std::memory_order_relaxed);
-    }
-    shifter.setRatio (currentRatio * vibratoRatio());
+    currentRatio = std::exp2 ((double) pull / 12.0);
     formantShifter.setFundamental (lastTargetHz);
+    const bool show = tuneOn && result.voiced;
+    detectedHz.store (show ? result.frequencyHz : 0.0f, std::memory_order_relaxed);
+    targetHz.store (show && currentNote >= 0 ? hardtune::Quantizer::midiToFrequency ((float) currentNote) : 0.0f, std::memory_order_relaxed);
 
     if (currentNote >= 0)
     {
@@ -449,12 +409,32 @@ double VocalProcessor::vibratoRatio()
     return std::exp2 ((double) vibDepth * 0.8 / 12.0 * std::sin (juce::MathConstants<double>::twoPi * vibPhase));
 }
 
+// Every few samples: how far must the sound that is playing right now move to be exactly on its note?
+void VocalProcessor::followNotes (bool on)
+{
+    const double now = heardSoFar - waitBefore; const auto taps = shifter.getTaps();
+    const auto here = notes.at (now - 0.5 * shifter.getWindowSamples());
+    const float sung = notes.pitchAt (now - taps.first) * taps.firstGain + notes.pitchAt (now - taps.second) * (1.0f - taps.firstGain);
+    currentNote = on ? here.note : -1;
+    if (! on || here.note < 0) pull = transposeParam->load();
+    else
+    {
+        const float want = (float) here.note - sung, speedMs = speedParam->load();
+        if (speedMs < 0.5f) pull = want;
+        else if (here.voiced) pull += (want - pull) * (1.0f - std::exp (-4000.0f / (speedMs * (float) sr)));
+    }
+    if (here.voiced) lastTargetHz = hardtune::Quantizer::midiToFrequency (here.midi + pull);
+    shifter.setRatio (std::exp2 ((double) pull / 12.0) * vibratoNow);
+}
+
 float VocalProcessor::tuneSample (float x, bool on, bool shifting, float formantSemis, const int* harmChoice, const float* harmMix)
 {
     detector.push (&x, 1);
+    heardSoFar += 1.0;
     if (++sinceDetection >= detectionHop)
     {
         sinceDetection = 0;
+        vibratoNow = vibratoRatio();
         runDetection (on);
         if (boost > 0.001f)
         {
@@ -488,6 +468,13 @@ float VocalProcessor::tuneSample (float x, bool on, bool shifting, float formant
         return part > 0.0f ? now + part * (line[(size_t) ((padPos - std::min (whole + 1, size - 1) + size) % size)] - now) : now;
     };
 
+    // All the waiting happens before the shift, so the pitch and the note of every moment are known before it is played.
+    const double spare = std::max (0.0, (double) maxTuneLatency - shiftLate), step = std::min ((double) formantLate, spare);
+    pad[(size_t) padPos] = x;
+    waitBefore = spare - step;
+    x = ago (pad, waitBefore);
+    if (--sincePull <= 0) { sincePull = 4; followNotes (on); }
+
     plainPad[(size_t) padPos] = x;
     shiftMix = juce::jlimit (0.0f, 1.0f, shiftMix + (shifting ? fade : -fade));
     float y = 0.0f;
@@ -496,7 +483,6 @@ float VocalProcessor::tuneSample (float x, bool on, bool shifting, float formant
 
     // The voice size step needs a moment before it has a full sound.
     tunedPad[(size_t) padPos] = y;
-    const double spare = std::max (0.0, (double) maxTuneLatency - shiftLate), step = std::min ((double) formantLate, spare);
     if (! formantOn && formantMix <= 0.0f) formantWait = (int) (sr * 0.035);
     if (formantOn && formantWait > 0) --formantWait; else formantMix = juce::jlimit (0.0f, 1.0f, formantMix + (formantOn ? fade : -fade));
     if (formantOn || formantMix > 0.0f)
@@ -518,9 +504,6 @@ float VocalProcessor::tuneSample (float x, bool on, bool shifting, float formant
     }
     y += stack;
 
-    // Pad delay so the vocal always comes out at the same time.
-    pad[(size_t) padPos] = y;
-    y = ago (pad, spare - step);
     padPos = (padPos + 1) % size;
     return y;
 }
