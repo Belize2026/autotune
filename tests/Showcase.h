@@ -1,6 +1,9 @@
 // FxTests <folder> showcase: a short song made only with these plugins, and a clip of each one.
 struct Shot { const char* key; int preset; std::vector<std::pair<const char*, float>> settings; };
 
+// How much later a plugin plays than it hears. Breathe In looks a whole second ahead, so this can be long.
+static int lateness (Rig& r, double rate) { r.proc.setPlayConfigDetails (r.proc.info.instrument ? 0 : 2, 2, rate, 480); r.proc.prepareToPlay (rate, 480); return r.proc.getLatencySamples() + 512; }
+
 static Buf playPlugin (const Shot& s, double beats, double bpm, const Buf* input = nullptr, double startPpq = 0.0, juce::MidiBuffer notes = {})
 {
     for (auto& e : allPlugins()) if (juce::String (e.key) == s.key)
@@ -9,7 +12,7 @@ static Buf playPlugin (const Shot& s, double beats, double bpm, const Buf* input
         r.proc.setCurrentProgram (s.preset); std::cout << s.key << " uses " << r.proc.getProgramName (s.preset) << std::endl;
         for (auto& [id, v] : s.settings) r.set (id, v);
         r.head.bpm = bpm;
-        const int n = (int) (beats * 60.0 / bpm * SR), lat = 8192;
+        const int n = (int) (beats * 60.0 / bpm * SR), lat = lateness (r, SR);
         Buf in (2, n + lat); in.clear();
         if (input != nullptr) for (int c = 0; c < 2; ++c) in.copyFrom (c, 0, *input, c, 0, std::min (n, input->getNumSamples()));
         const auto all = r.run (in, 480, SR, notes, startPpq);

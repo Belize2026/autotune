@@ -809,6 +809,7 @@ On Linux without a screen, run the last line with `xvfb-run -a` in front.
 | `tests/MsgTests.cpp` | Full tests for MSG, MSG Doubler, Master Enhancer and Bass Enhancer. |
 | `tests/FxTests.cpp`, `FxSpecific.h`, `FxSpecific2.h` | Tests for the other 131. |
 | `tests/Showcase.h`, `Showcase2.h`, `Showcase4.h` | Make three short demo songs using only these plugins (`FxTests renders showcase`, `showcase2` and `showcase4`). |
+| `tests/Showcase7.h` | Plays every preset of every instrument, for the listening catalogue (`FxTests <folder> jukebox`). |
 | `installer/` | The Mac, Windows and Linux installer files. |
 
 ## Licence

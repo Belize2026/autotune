@@ -344,6 +344,7 @@ static void general (const Entry& e)
 #include "Showcase4.h"
 #include "Showcase5.h"
 #include "Showcase6.h"
+#include "Showcase7.h"
 
 int main (int argc, char** argv)
 {
@@ -378,7 +379,7 @@ int main (int argc, char** argv)
         {
             Rig r (e, false); r.proc.setCurrentProgram (std::atoi (argv[4]));
             for (int k = 7; k < argc; ++k) { const juce::String a (argv[k]); r.set (a.upToFirstOccurrenceOf ("=", false, false).toRawUTF8(), a.fromFirstOccurrenceOf ("=", false, false).getFloatValue()); }
-            Buf pad (2, in.getNumSamples() + 16384); pad.clear(); for (int c = 0; c < 2; ++c) pad.copyFrom (c, 0, in, c, 0, in.getNumSamples()); const auto all = r.run (pad, 512, rate); Buf o (2, in.getNumSamples()); for (int c = 0; c < 2; ++c) o.copyFrom (c, 0, all, c, r.proc.getLatencySamples(), o.getNumSamples()); writeWavFile (o, rate, juce::File::getCurrentWorkingDirectory().getChildFile (argv[6]));
+            Buf pad (2, in.getNumSamples() + lateness (r, rate)); pad.clear(); for (int c = 0; c < 2; ++c) pad.copyFrom (c, 0, in, c, 0, in.getNumSamples()); const auto all = r.run (pad, 512, rate); Buf o (2, in.getNumSamples()); for (int c = 0; c < 2; ++c) o.copyFrom (c, 0, all, c, r.proc.getLatencySamples(), o.getNumSamples()); writeWavFile (o, rate, juce::File::getCurrentWorkingDirectory().getChildFile (argv[6]));
         }
         return 0;
     }
@@ -452,6 +453,7 @@ int main (int argc, char** argv)
         }
         return failures;
     }
+    if (only == "jukebox") { jukebox (argc > 3 ? argv[3] : ""); return failures; }
     if (only == "showcase6") { showcase6(); return 0; }
     if (only == "showcase5") { showcase5(); return 0; }
     if (only == "showcase4") { showcase4(); return 0; }
