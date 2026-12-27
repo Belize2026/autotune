@@ -357,7 +357,7 @@ The glitch types are Stutter, Reverse, Tape stop, Scramble, Half speed and Roll 
 
 ### Presets
 
-Shine, Natural Tune, Crush, Dream, Phone, Robot Max, Pitched Up, Scenecore Sparkle, Glitch Pop, Ravecore Chop, Rage, Tape Dream, Vocoder Bot, Shimmer Angel, Megaphone Rage, Sub Monster, Whisper Wah, Kets4eki style, d3r style, upvampin style, barely human style, Travis Scott style (lead), Travis Scott style (adlibs) and Clean Rap.
+Shine, Natural Tune, Crush, Dream, Phone, Robot Max, Pitched Up, Scenecore Sparkle, Glitch Pop, Ravecore Chop, Rage, Tape Dream, Vocoder Bot, Shimmer Angel, Megaphone Rage, Sub Monster, Whisper Wah, Kets4eki style, d3r style, upvampin style, barely human style, Travis Scott style (lead), Travis Scott style (adlibs) and Clean Rap, Live Wire.
 
 Presets never change your key, scale or EQ. You set those once for your song and mic.
 

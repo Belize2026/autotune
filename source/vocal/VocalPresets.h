@@ -165,6 +165,12 @@ inline const std::vector<Preset> kPresets {
       "Upfront and dry for rap verses. Smooth tune, no big effects.",
       detail::core (25, 0, { 70, 65, 60, 15, 10, 0, 35, 50 }, { 10, 0, 0, 30 }, 0, 13,
                     { { "duck", 0 } }) },
+
+    // New presets go at the end, so saved songs keep the right one.
+    { "Live Wire",
+      "Live and electric. Instant jumps, sharp buzz, close to the mic and nearly dry.",
+      detail::core (80, 0, { 75, 80, 60, 70, 30, 0, 70, 85 }, { 30, 10, 10, 25 }, 3, 18,
+                    { { "melody", 70 }, { "harm1", 3 }, { "mix1", 12 }, { "width", 25 } }) },
 };
 
 #undef MSG_INSPIRED_THEIR

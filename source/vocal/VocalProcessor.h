@@ -8,6 +8,7 @@
 #include "dsp/FormantShifter.h"
 #include "dsp/PitchDetector.h"
 #include "NoteTrack.h"
+#include "VoiceTuner.h"
 #include "dsp/PitchShifter.h"
 #include "dsp/Quantizer.h"
 #include "msg/AutoEQ.h"
@@ -55,8 +56,6 @@ public:
     msg::unlock::Lock lock;
 
     // Live readouts for the window.
-    // How far the autotune bends the voice right now, in semitones. For the tests.
-    float getBend() const noexcept { return pull; }
     std::atomic<float> detectedHz { 0.0f };    // 0 = no pitch right now
     std::atomic<float> targetHz { 0.0f };
     std::atomic<bool> glitching { false };
@@ -72,7 +71,7 @@ private:
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
     void updateFilters (const float* v, float fxTone);
     void processChunk (const float* inL, const float* inR, float* outL, float* outR, int n, double ppqStart);
-    void followNotes (bool on);
+    msg::vocal::VoiceTuner::Plan planFor (double moment, bool on);
     void runDetection (bool tuneOn);
     double vibratoRatio();
     float tuneSample (float x, bool on, bool shifting, float formantSemis, const int* harmChoice, const float* harmMix);
@@ -127,26 +126,22 @@ private:
     // ---- Autotune (the AUTISMIDOL AUTOTUNE engine) ----
     hardtune::PitchDetector detector;
     hardtune::Quantizer quantizer;
-    hardtune::PitchShifter shifter;
+    msg::vocal::VoiceTuner tuner;
     hardtune::PitchShifter harmonyShifters[msg::vocal::kNumHarmonies];
-    hardtune::FormantShifter formantShifter;
     // Ezempic boost: the same small throat on every note, a slim spot that follows the note, thin doubles.
     float boost = 0.0f, throat = 0.0f, slimHz = 250.0f;
     msg::fx::Filter slim, thinDoubles;
     int detectionHop = 144, sinceDetection = 0;
-    double currentRatio = 1.0, lastTargetHz = 0.0;
+    double lastTargetHz = 0.0;
     int currentNote = -1;
     msg::vocal::NoteTrack notes;
-    double vibratoNow = 1.0, heardSoFar = 0.0, waitBefore = 0.0;
+    double vibratoNow = 1.0, heardSoFar = 0.0, lastPlan = 0.0;
     float pull = 0.0f;                  // how far the voice is moved now, in semitones
-    int sincePull = 0;
     int lastKey = -1, lastScale = -1;
     // Keeps total delay the same whatever the Cronk setting, so the vocal stays in time.
-    std::vector<float> pad, plainPad, tunedPad;
+    std::vector<float> pad;
     bool tuneReady = false;
-    int formantWait = 0;
-    double shiftLate = 0.0;
-    float shiftMix = 0.0f, formantMix = 0.0f;
+    float tuneMix = 0.0f;
     std::array<float, msg::vocal::kNumHarmonies> harmGain {};
     int padPos = 0, maxTuneLatency = 0;
     bool smoothersPrimed = false;

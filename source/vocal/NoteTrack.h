@@ -13,19 +13,28 @@ namespace msg::vocal
 class NoteTrack
 {
 public:
-    void prepare (double rate) { perMs = rate * 0.001; frames.fill ({}); newest = 0; count = 0; note = pending = -1; lastPitch = 60.0f; quiet = 1000; pendingFrames = 0; lastChange = -1.0e9; holding = 0; lastStep = 0; sinceStart = 1000; startedAt = 0.0; slid = look = false; }
+    void prepare (double rate) { perMs = rate * 0.001; frames.fill ({}); newest = 0; count = 0; note = pending = -1; lastPitch = 60.0f; quiet = 1000; pendingFrames = 0; lastChange = -1.0e9; holding = 0; lastStep = 0; sinceStart = 1000; slips = run = murky = 0; startedAt = 0.0; slid = look = false; }
 
     // One reading. "at" is the moment it is about, in samples. "boost" is Melody boost, 0 to 1.
-    void heard (double at, bool voiced, float midi, float transpose, const hardtune::Quantizer& q, bool newScale, float boost)
+    void heard (double at, bool voiced, float midi, float transpose, const hardtune::Quantizer& q, bool newScale, float boost, float clear = 1.0f)
     {
         if (count > 0) at = std::max (at, back (0).at + 1.0);
+        // The ear sometimes hears a note an octave wrong for a moment. Wait a little before believing it.
+        if (voiced && quiet == 0 && count > 0)
+        {
+            const float leap = midi - lastPitch, octaves = std::round (leap / 12.0f);
+            if (octaves != 0.0f && std::abs (leap - 12.0f * octaves) < 0.8f && ++slips <= 8) midi -= 12.0f * octaves; else slips = 0;
+        }
         newest = (newest + 1) % kSize; count = std::min (count + 1, kSize);
-        if (! voiced) { ++quiet; pending = -1; pendingFrames = 0; frames[(size_t) newest] = { at, lastPitch, note, false }; return; }
+        if (! voiced) { ++quiet; pending = -1; pendingFrames = 0; slips = 0; if (quiet > 3) run = 0; frames[(size_t) newest] = { at, lastPitch, note, false, run >= 3 }; return; }
 
         // After a very short gap it may be the same slide going on, so Melody boost looks for a moment first.
         const bool starts = quiet >= 3, brief = starts && quiet < 14; quiet = 0; lastPitch = midi;
         if (starts) { startedAt = at; sinceStart = 0; slid = false; look = brief; } else ++sinceStart;
-        frames[(size_t) newest] = { at, midi, note, true };
+        // Three clear readings make it singing. An "s" or a breath can look like a note for a moment, but never a clear one.
+        const float need = run >= 3 ? kStay : kClear; if (clear >= need) { ++run; murky = 0; } else if (++murky > 2) run = 0;
+        frames[(size_t) newest] = { at, midi, note, true, run >= 3 };
+        if (run == 3 && murky == 0) for (int k = 1; k < 3; ++k) back (k).sung = true;
         // The very start of a word already gets the right pitch.
         if (starts) for (int k = 1; k < std::min (count, 6) && ! back (k).voiced; ++k) back (k).midi = midi;
 
@@ -36,8 +45,6 @@ public:
         if (want == note) { pending = -1; pendingFrames = 0; holding = 0; return; }
 
         // Melody boost: while the voice is still sliding, stay on the note, then go straight to where it lands.
-        // Never hold a note further away than kReach. Bending a voice further than that sounds like a DJ scratching a record.
-        if (std::abs (m - (float) note) > kReach) boost = 0.0f;
         if (boost > 0.001f && ! newScale && look && sinceStart < 2) { pending = -1; pendingFrames = 0; return; }
         if (boost > 0.001f && ! newScale && ! starts)
         {
@@ -52,7 +59,7 @@ public:
         if (pendingFrames >= 2 || (look && ! slid && sinceStart == 2)) choose (want, look && ! slid && sinceStart < 5 ? startedAt : back (1).at);
     }
 
-    // The furthest a voice may ever be bent, in semitones, on top of Transpose.
+    // The furthest a voice may be bent with a slow Retune speed, in semitones, on top of Transpose.
     static constexpr float kReach = 2.0f;
 
     // How far the sound of moment t must move to be on this note. If the note is out of reach (the ear misheard for a
@@ -63,7 +70,7 @@ public:
         return transpose + (std::abs (far) <= kReach ? far : std::clamp ((float) q.snapMidi (m) - m, -kReach, kReach));
     }
 
-    struct Moment { float midi = 60.0f; int note = -1; bool voiced = false; };
+    struct Moment { float midi = 60.0f; int note = -1; bool voiced = false, sung = false; };
 
     float pitchAt (double t) const
     {
@@ -82,13 +89,14 @@ public:
         for (int k = 0; k < count; ++k)
         {
             const auto& a = back (k); if (a.at > t) continue;
-            const auto& near = k > 0 && back (k - 1).at - t < t - a.at ? back (k - 1) : a; return { pitchAt (t), near.note, near.voiced };
+            const auto& near = k > 0 && back (k - 1).at - t < t - a.at ? back (k - 1) : a; return { pitchAt (t), near.note, near.voiced, near.sung };
         }
         return {};
     }
 
 private:
-    struct Frame { double at = 0.0; float midi = 60.0f; int note = -1; bool voiced = false; };
+    static constexpr float kClear = 0.88f, kStay = 0.80f;
+    struct Frame { double at = 0.0; float midi = 60.0f; int note = -1; bool voiced = false, sung = false; };
     static constexpr int kSize = 64;
     Frame& back (int k) { return frames[(size_t) ((newest - k + kSize) % kSize)]; }
     const Frame& back (int k) const { return frames[(size_t) ((newest - k + kSize) % kSize)]; }
@@ -102,7 +110,7 @@ private:
     std::array<Frame, kSize> frames {};
     double perMs = 48.0, lastChange = -1.0e9;
     float lastPitch = 60.0f;
-    int newest = 0, count = 0, note = -1, pending = -1, pendingFrames = 0, quiet = 1000, holding = 0, lastStep = 0, sinceStart = 1000;
+    int newest = 0, count = 0, note = -1, pending = -1, pendingFrames = 0, quiet = 1000, holding = 0, lastStep = 0, sinceStart = 1000, slips = 0, run = 0, murky = 0;
     double startedAt = 0.0;
     bool slid = false, look = false;
 };

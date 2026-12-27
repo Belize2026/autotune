@@ -745,23 +745,32 @@ static void testVocal (const juce::File& outDir)
         check (longest <= 36.0, juce::String (tried) + " slides, with and without Melody boost: always on the new note soon after the slide (slowest " + juce::String (longest, 0) + " ms: " + where + ")");
         check (onTheWay[1] < onTheWay[0] * 0.75, "Melody boost shortens the note in between on a step of 3 semitones (" + juce::String (100.0 * onTheWay[1] / onTheWay[0], 0) + "% of it is left)");
 
-        // No DJ scratching: whatever the voice does, it is never bent further than to the notes next to it.
+        // No DJ scratching. A tape that changes its speed moves the colour of the voice up and down together with the
+        // note. So: hold a note while the voice slides far away, and the colour must stay where it was sung.
         {
-            juce::AudioBuffer<float> wild (2, (int) (SR * 12.0)); juce::Random dice (7); double phase = 0.0, hz = 220.0; int left = 0, kind = 0; float hum = 0.0f;
-            for (int i = 0; i < wild.getNumSamples(); ++i)
+            const int n = (int) (SR * 4.0); juce::AudioBuffer<float> vowel (2, n); msg::fx::Filter one, two; one.set (SR, 700.0f, 9.0f); two.set (SR, 1900.0f, 9.0f); double phase = 0.0;
+            for (int i = 0; i < n; ++i)
             {
-                if (--left <= 0) { left = (int) (SR * (0.01 + 0.2 * dice.nextDouble())); kind = dice.nextInt (5); hz = 90.0 * std::exp2 (dice.nextDouble() * 2.8); }
-                phase += hz / SR; hum = 0.9f * hum + 0.1f * (dice.nextFloat() * 2.0f - 1.0f); float y = 0.0f; for (int h = kind == 2 ? 2 : 1; h < 12; h += kind == 2 ? 2 : 1) y += (float) std::sin (juce::MathConstants<double>::twoPi * h * phase) / (float) h;
-                y = kind == 0 ? hum : kind == 1 ? 0.1f * y + 0.4f * hum : 0.15f * y; for (int c = 0; c < 2; ++c) wild.setSample (c, i, y);
+                const double beat = std::fmod (i / SR, 0.5), f = juce::jlimit (0.0, 1.0, (beat - 0.2) / 0.1), up = ((int) (i / SR / 0.5)) % 2 ? 1.0 - f : f, hz = 440.0 * std::exp2 ((57.0 + 9.0 * up - 69.0) / 12.0);
+                phase += hz / SR; phase -= std::floor (phase); const float saw = (float) (2.0 * phase - 1.0); const float y = 0.05f * (one.bandpass (saw) + 0.8f * two.bandpass (saw)); for (int c = 0; c < 2; ++c) vowel.setSample (c, i, y);
             }
-            float worst = 0.0f;
-            for (float boost : { 0.0f, 100.0f }) for (float up : { 0.0f, 5.0f }) for (float speed : { 0.0f, 40.0f })
+            // Where the upper colour peak is, every 10 ms.
+            auto colour = [] (const juce::AudioBuffer<float>& b, int late)
             {
-                setParam (proc.apvts, "melody", boost); setParam (proc.apvts, "transpose", up); setParam (proc.apvts, "speed", speed); setParam (proc.apvts, "scale", 3.0f); proc.prepareToPlay (SR, 64); juce::MidiBuffer none;
-                for (int i = 0; i + 64 <= wild.getNumSamples(); i += 64) { juce::AudioBuffer<float> part (2, 64); for (int c = 0; c < 2; ++c) part.copyFrom (c, 0, wild, c, i, 64); proc.processBlock (part, none); if (i > SR / 2) worst = std::max (worst, std::abs (proc.getBend() - up)); }
-            }
-            check (worst <= 2.01f && worst > 0.5f, "no DJ scratching: noise, wrong notes and wild jumps never bend the voice more than " + juce::String (worst, 1) + " semitones");
-            setParam (proc.apvts, "transpose", 0.0f); setParam (proc.apvts, "speed", 0.0f);
+                std::vector<double> r; const int w = 1440; for (int i = 24000; i + w + late < b.getNumSamples(); i += 480)
+                { double sum = 0.0, all = 1.0e-12; for (double f = 1300.0; f < 2700.0; f *= 1.03) { double c = 0.0, q = 0.0; for (int j = 0; j < w; ++j) { const double h = 0.5 - 0.5 * std::cos (juce::MathConstants<double>::twoPi * j / w), a = juce::MathConstants<double>::twoPi * f * j / SR; c += h * b.getSample (0, i + late + j) * std::cos (a); q += h * b.getSample (0, i + late + j) * std::sin (a); } const double e = c * c + q * q; sum += e * std::log2 (f); all += e; } r.push_back (12.0 * sum / all); }
+                return r;
+            };
+            const auto sung = colour (vowel, 0); double worst = 0.0;
+            setParam (proc.apvts, "melody", 100.0f); const auto out = run (proc, vowel, 1); const auto heard = colour (out, proc.getLatencySamples()); std::vector<double> gap; for (size_t k = 0; k < std::min (sung.size(), heard.size()); ++k) gap.push_back (std::abs (heard[k] - sung[k]));
+            std::sort (gap.begin(), gap.end()); worst = gap[(size_t) ((double) gap.size() * 0.95)];
+            check (worst < 1.0, "no DJ scratching: during big jumps the colour of the voice moves only " + juce::String (worst, 1) + " semitones");
+            // An "s" goes through exactly as it was, between two sung notes.
+            juce::AudioBuffer<float> ess (2, n); juce::Random dice (5); phase = 0.0; float last = 0.0f; msg::fx::Filter air; air.set (SR, 5000.0f, 0.7f);
+            for (int i = 0; i < n; ++i) { const bool noise = std::fmod (i / SR, 0.5) > 0.35; phase += 200.0 / SR; phase -= std::floor (phase); last = noise ? 0.1f * air.highpass (dice.nextFloat() * 2.0f - 1.0f) : 0.1f * (float) std::sin (juce::MathConstants<double>::twoPi * phase) + 0.05f * (float) std::sin (2.0 * juce::MathConstants<double>::twoPi * phase); for (int c = 0; c < 2; ++c) ess.setSample (c, i, last); }
+            const auto tuned = run (proc, ess, 1); setParam (proc.apvts, "power", 0.0f); const auto plainOut = run (proc, ess, 1); setParam (proc.apvts, "power", 1.0f);
+            double same = 0.0, a = 1.0e-12, b = 1.0e-12; const int late = proc.getLatencySamples(); for (int i = (int) SR; i + late < n; ++i) { const double beat = std::fmod (i / SR, 0.5); if (beat < 0.38 || beat > 0.48) continue; const double x = tuned.getSample (0, i + late), y = plainOut.getSample (0, i + late); same += x * y; a += x * x; b += y * y; }
+            check (same / std::sqrt (a * b) > 0.98, "an \"s\" stays as you sang it (" + juce::String (100.0 * same / std::sqrt (a * b), 1) + "% the same)");
         }
         setParam (proc.apvts, "melody", 0.0f); setParam (proc.apvts, "scale", 0.0f);
     }
