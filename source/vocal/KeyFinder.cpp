@@ -12,9 +12,10 @@ KeyFinder::KeyFinder (juce::AudioProcessorValueTreeState& s, KeyEar& e) : state 
     open.onClick = [this]
     {
         chooser = std::make_unique<juce::FileChooser> ("Pick your beat", juce::File::getSpecialLocation (juce::File::userMusicDirectory), fx::soundFiles());
+        const juce::Component::SafePointer<KeyFinder> safe (this);      // made here, because the Windows compiler can not make it inside the next brackets
         chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
-                              [safe = juce::Component::SafePointer<KeyFinder> (this)] (const juce::FileChooser& c)
-                              { if (safe != nullptr && c.getResult().existsAsFile()) safe->read (c.getResult()); });
+                              [safe] (const juce::FileChooser& c)
+                              { if (auto* me = safe.getComponent(); me != nullptr && c.getResult().existsAsFile()) me->read (c.getResult()); });
     };
     sing.setTooltip ("Press play and sing, or play a vocal you already recorded.");
     sing.onClick = [this] { listen (! ear.listening()); };
