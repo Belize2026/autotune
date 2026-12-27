@@ -22,8 +22,8 @@ public:
             {
                 { "dose", "Dose", "How skinny it gets. 60 is a normal dose.", 0, 100, 60, "%" },
                 { "thick", "Slim the thick part", "Finds the heavy part of each word and turns it down.", 0, 100, 60 },
-                { "small", "Smaller voice", "A smaller throat. The notes stay the same.", 0, 100, 20 },
-                { "narrow", "Tuck in the sides", "Moves a wide vocal to the middle.", 0, 100, 60 },
+                { "small", "Smaller voice", "A smaller throat. The notes stay the same.", 0, 100, 45 },
+                { "narrow", "Tuck in the sides", "Moves a wide vocal to the middle.", 0, 100, 85 },
                 { "clear", "Clear words", "Brings the words forward, but only if they are dull.", 0, 100, 50 },
                 { "soft", "Soft S", "Stops S and T sounds from getting sharp.", 0, 100, 40 },
                 { "keep", "Keep some weight", "Stops it from getting too thin.", 0, 100, 20 },
@@ -38,7 +38,7 @@ public:
                 { "Just The Sides", "Only makes it narrow.", { { "thick", 0 }, { "small", 0 }, { "clear", 0 }, { "soft", 0 }, { "narrow", 100 } } },
                 { "Maximum Dose", "Please ask a producer first.", { { "dose", 100 }, { "thick", 100 }, { "small", 85 }, { "narrow", 100 }, { "clear", 80 }, { "keep", 0 } } },
                 { "Side Effects", "Sparkles. Nobody knows why.", { { "extra", 70 }, { "small", 40 } } },
-                { "Before The Autotune", "Use this with Ezempic boost in MSG. The boost makes the throat smaller.", { { "dose", 70 }, { "thick", 70 }, { "narrow", 95 }, { "small", 0 } } },
+                { "Before The Autotune", "Use this with Ezempic boost in MSG. The boost makes the throat smaller.", { { "dose", 70 }, { "thick", 50 }, { "narrow", 95 }, { "small", 0 } } },
             }, { "Controls" }, false, 0, 206 };
         return i;
     }
@@ -60,7 +60,7 @@ public:
             const float f = pointHz (k), half = std::max (85.0f, 0.15f * f); from[k] = juce::jlimit (1, (int) bins - 1, juce::roundToInt ((f - half) / per)); to[k] = juce::jlimit (from[k] + 1, (int) bins, juce::roundToInt ((f + half) / per) + 1); usable[k] = f < (float) rate * 0.45f; aim[k] = slimVoice (f);
         }
         for (auto* a : { &level, &cut, &lift, &throat, &tame }) a->fill (0.0f);
-        fresh = true; loudest = 1.0e-7f; energyL = energyR = energyBoth = 0; lean = 0; leftSide = true; pick = 1; dry[0].prepare (box.size + 64); dry[1].prepare (box.size + 64); fair.prepare (rate); up.prepare (rate, 30.0f); upHp.reset(); twinkle = 0;
+        fresh = true; loudest = 1.0e-7f; energyL = energyR = energyBoth = 0; lean = 0; leftSide = true; pick = 1; dry[0].prepare (box.size + 64); dry[1].prepare (box.size + 64); fair.prepare (rate); up.prepare (rate, 30.0f); upHp.reset(); twinkle = 0; for (int k = 0; k < 2; ++k) for (int c = 0; c < 2; ++c) { earHp[k][c].reset(); earTop[k][c].reset(); earHp[k][c].set (rate, 100.0f, 0.7f); earTop[k][c].set (rate, 1500.0f, 0.7f); }
     }
     int latency() const override { return sr > 100000.0 ? 8192 : sr > 50000.0 ? 4096 : 2048; }
 
@@ -72,7 +72,7 @@ public:
         for (int i = 0; i < n; ++i)
         {
             float x = l[i], y = r[i]; if (ex > 0.001f) { twinkle = wrap1 (twinkle + 7.3 / sr); const float z = ex * upHp.highpass (up.process (0.5f * (x + y), 2.0f)) * (0.8f + 0.6f * std::sin (kTau * (float) twinkle)); x += z; y += z; }
-            const float g = fair.process (0.5f * (dl[i] * dl[i] + dr[i] * dr[i]), 0.5f * (x * x + y * y), v[match] > 0.5f, 3.0f); l[i] = lerp (dl[i], softCeiling (x * g), on); r[i] = lerp (dr[i], softCeiling (y * g), on);
+            const float g = fair.process (heard (0, dl[i], dr[i]), heard (1, x, y), v[match] > 0.5f, 5.0f); l[i] = lerp (dl[i], softCeiling (x * g), on); r[i] = lerp (dr[i], softCeiling (y * g), on);
         }
     }
 
@@ -93,6 +93,12 @@ private:
     float ease (float ms) const { return 1.0f - std::exp (-hopSeconds * 1000.0f / ms); }
     static float readAt (const std::array<float, kPoints>& a, float x) { x = juce::jlimit (0.0f, (float) kPoints - 1.001f, x); const auto k = (size_t) x; return lerp (a[k], a[k + 1], x - (float) k); }
 
+    // How loud it is to an ear: bright sound counts for more and deep sound for less. Otherwise a slimmer voice comes out louder and sharper.
+    float heard (int k, float x, float y)
+    {
+        const float a = 0.5f * (x + y), b = 0.5f * (x - y), p = earHp[k][0].highpass (a), q = earHp[k][1].highpass (b), u = p + 0.6f * earTop[k][0].highpass (p), w = q + 0.6f * earTop[k][1].highpass (q); return u * u + w * w;
+    }
+
     void slim (SpectrumBox::Bins& l, SpectrumBox::Bins& r, const float* v)
     {
         const float d = v[dose] / 60.0f, stay = 1.0f - 0.6f * v[keep] / 100.0f, th = v[thick] / 60.0f * d * stay, sm = std::min (1.0f, v[small] / 100.0f * d), na = v[narrow] / 100.0f * std::min (1.0f, d * 1.3f), cl = v[clear] / 50.0f * d, so = v[soft] / 40.0f * std::min (1.2f, d); const size_t bins = l.size();
@@ -110,14 +116,16 @@ private:
             float worst = 0, worstHz = 0; const float quick = fresh ? 1.0f : ease (45.0f), calmly = fresh ? 1.0f : ease (120.0f);
             for (size_t k = 0; k < kPoints; ++k)
             {
-                const float hz = pointHz ((int) k), over = level[k] - aim[k] - off, belly = hill (hz, 210.0f, 760.0f, 0.75f), face = hill (hz, 3600.0f, 9000.0f, 0.6f), nose = hill (hz, 950.0f, 2600.0f, 0.5f), top = hill (hz, 4500.0f, 14000.0f, 0.5f);
-                const float want = -std::min (13.0f, th * belly * (4.2f + std::max (0.0f, over + 1.0f) * 0.85f)) - std::min (9.0f, th * 6.0f * clamp01 (std::log2 (150.0f / hz) + 0.2f)); cut[k] += (want - cut[k]) * calmly; if (-cut[k] > worst) { worst = -cut[k]; worstHz = hz; }
-                lift[k] += (voiced * std::min (4.0f, cl * face * (0.8f + 0.35f * std::max (0.0f, -over))) - th * nose * (2.8f + 0.5f * std::max (0.0f, over)) - lift[k]) * calmly;
+                const float hz = pointHz ((int) k), over = level[k] - aim[k] - off, belly = hill (hz, 210.0f, 760.0f, 0.75f), face = hill (hz, 3600.0f, 9000.0f, 0.6f), chest = clamp01 (0.5f + std::log2 (190.0f / hz)), nose = hill (hz, 950.0f, 2600.0f, 0.5f), top = hill (hz, 4500.0f, 14000.0f, 0.5f);
+                const float want = -std::min (15.0f, th * (belly * (7.5f + std::max (0.0f, over + 1.0f) * 1.0f) + chest * 8.0f)); cut[k] += (want - cut[k]) * calmly; if (-cut[k] > worst) { worst = -cut[k]; worstHz = hz; }
+                lift[k] += (voiced * std::min (3.0f, cl * face * (0.5f + 0.25f * std::max (0.0f, -over))) - th * nose * (2.0f + 0.5f * std::max (0.0f, over)) - lift[k]) * calmly;
                 // S sounds: the top compared with your normal voice, not with the S itself.
                 const float hiss = now[k] - aim[k] + levelDb (total) - levelDb (loudest) - 5.5f; tame[k] += (-std::min (10.0f, so * top * std::max (0.0f, hiss) * 0.6f) - (1.0f - voiced) * std::min (1.0f, so) * std::max (0.0f, gainToDb (fair.make)) - tame[k]) * (fresh ? 1.0f : ease (12.0f));
             }
+            // Narrow is not the same as sharp. With everything added up, the edge of the voice may only come up a little.
+            const float ceiling_ = std::max (0.0f, 1.0f + 1.5f * std::min (1.0f, cl * 0.6f) - std::max (0.0f, gainToDb (fair.make)));
             // A smaller throat: the same outline, moved a little higher. Only the loudness of each part changes, so nothing can break.
-            const float move = 5.0f * std::log2 (1.0f + 0.22f * sm); for (size_t k = 0; k < kPoints; ++k) { const float hz = pointHz ((int) k), w = voiced * hill (hz, 320.0f, 5000.0f, 0.7f); throat[k] += (w * juce::jlimit (-7.0f, 7.0f, readAt (level, (float) k - move) - level[k]) - throat[k]) * quick; }
+            const float move = 5.0f * std::log2 (1.0f + 0.26f * sm); for (size_t k = 0; k < kPoints; ++k) { const float hz = pointHz ((int) k), w = voiced * hill (hz, 320.0f, 5000.0f, 0.7f); throat[k] += (w * juce::jlimit (-7.0f, lerp (7.0f, 2.5f, clamp01 (std::log2 (hz / 1700.0f))), readAt (level, (float) k - move) - level[k]) - throat[k]) * quick; const float edge = clamp01 (2.0f * std::log2 (hz / 2100.0f)), most = lerp (20.0f, ceiling_, edge), up_ = lift[k] + throat[k]; if (up_ > most) throat[k] -= up_ - most; }
             const float slow = fresh ? 1.0f : ease (1200.0f); energyL += (el - energyL) * slow; energyR += (er - energyR) * slow; energyBoth += (both - energyBoth) * slow; fresh = false; thickHz = worstHz; thickCut = worst;
         }
         // If left and right are two different voices, adding them makes holes. So then one of them becomes the middle.
@@ -167,7 +175,7 @@ private:
         Ezempic& engine; float hzNow = 0, cutNow = 0; std::array<float, kBands> wasIn {}, wasOut {}; float sideIn = 0, sideOut = 0, kgIn = 0, kgOut = 0; int tick = 0;
     };
 
-    SpectrumBox box; Delay dry[2]; Fair fair; QuickShifter up; Filter upHp; std::vector<float> sum, where, gain, sideGain; int from[kPoints] {}, to[kPoints] {}; bool usable[kPoints] {}; float aim[kPoints] {}; std::array<float, kPoints> level {}, cut {}, lift {}, throat {}, tame {};
+    SpectrumBox box; Delay dry[2]; Fair fair; QuickShifter up; Filter upHp, earHp[2][2], earTop[2][2]; std::vector<float> sum, where, gain, sideGain; int from[kPoints] {}, to[kPoints] {}; bool usable[kPoints] {}; float aim[kPoints] {}; std::array<float, kPoints> level {}, cut {}, lift {}, throat {}, tame {};
     float hopSeconds = 0.011f, loudest = 0, energyL = 0, energyR = 0, energyBoth = 0, lean = 0, pick = 1; bool fresh = true, leftSide = true; double twinkle = 0;
 };
 } // namespace msg::fx

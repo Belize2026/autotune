@@ -637,7 +637,7 @@ Good to know about strings:
 - Strings move knobs, not lists or on and off buttons.
 - If two music programs are open at the same time, they share the same 8 strings.
 
-**Ezempic:** put it on your vocal track. It works on a clean voice, and also on a voice that already has autotune, doubles or echo on it. Press play. It finds the thick part of your voice by itself. Then turn **Dose** until the voice fits in the song. 60 is a normal dose. If your voice gets too thin, turn up **Keep some weight**. If only the width is the problem, pick the preset **Just The Sides**. It makes everything late by about 46 ms at 44.1 kHz, and your DAW fixes that for you. Turn it off while you record.
+**Ezempic:** put it on your vocal track. It works on a clean voice, and also on a voice that already has autotune, doubles or echo on it. Press play. It finds the thick part of your voice by itself. Then turn **Dose** until the voice fits in the song. 60 is a normal dose. If your voice is naturally wide, start with the preset **Wide To Skinny**. If your voice gets too thin, turn up **Keep some weight**. If only the width is the problem, pick the preset **Just The Sides**. It makes everything late by about 46 ms at 44.1 kHz, and your DAW fixes that for you. Turn it off while you record.
 
 **Comfort Zone:** drag the two lines on the picture. Everything stays between them.
 
