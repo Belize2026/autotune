@@ -13,7 +13,7 @@ namespace msg::vocal
 class NoteTrack
 {
 public:
-    void prepare (double rate) { perMs = rate * 0.001; frames.fill ({}); newest = 0; count = 0; note = pending = -1; lastPitch = 60.0f; quiet = 1000; pendingFrames = 0; lastChange = -1.0e9; holding = 0; }
+    void prepare (double rate) { perMs = rate * 0.001; frames.fill ({}); newest = 0; count = 0; note = pending = -1; lastPitch = 60.0f; quiet = 1000; pendingFrames = 0; lastChange = -1.0e9; holding = 0; lastStep = 0; sinceStart = 1000; startedAt = 0.0; slid = look = false; }
 
     // One reading. "at" is the moment it is about, in samples. "boost" is Melody boost, 0 to 1.
     void heard (double at, bool voiced, float midi, float transpose, const hardtune::Quantizer& q, bool newScale, float boost)
@@ -22,7 +22,9 @@ public:
         newest = (newest + 1) % kSize; count = std::min (count + 1, kSize);
         if (! voiced) { ++quiet; pending = -1; pendingFrames = 0; frames[(size_t) newest] = { at, lastPitch, note, false }; return; }
 
-        const bool starts = quiet >= 3; quiet = 0; lastPitch = midi;
+        // After a very short gap it may be the same slide going on, so Melody boost looks for a moment first.
+        const bool starts = quiet >= 3, brief = starts && quiet < 14; quiet = 0; lastPitch = midi;
+        if (starts) { startedAt = at; sinceStart = 0; slid = false; look = brief; } else ++sinceStart;
         frames[(size_t) newest] = { at, midi, note, true };
         // The very start of a word already gets the right pitch.
         if (starts) for (int k = 1; k < std::min (count, 6) && ! back (k).voiced; ++k) back (k).midi = midi;
@@ -34,16 +36,18 @@ public:
         if (want == note) { pending = -1; pendingFrames = 0; holding = 0; return; }
 
         // Melody boost: while the voice is still sliding, stay on the note, then go straight to where it lands.
+        if (boost > 0.001f && ! newScale && look && sinceStart < 2) { pending = -1; pendingFrames = 0; return; }
         if (boost > 0.001f && ! newScale && ! starts)
         {
             float slope = 0.0f; if (count > 3 && back (2).voiced) slope = std::abs (midi - back (2).midi) / (float) std::max (1.0, (at - back (2).at) / perMs);
             const bool sliding = slope > 0.018f / boost && holding < (int) (45.0f * boost);
-            const bool tooSoon = at - lastChange < 80.0 * boost * perMs && std::abs (want - note) <= 2;
-            if (sliding || tooSoon) { ++holding; pending = -1; pendingFrames = 0; return; }
+            // A tiny step back right after a jump is a wobble. A step further the same way is the voice still on its way up or down.
+            const bool tooSoon = at - lastChange < 80.0 * boost * perMs && std::abs (want - note) <= 2 && (want > note) != (lastStep > 0);
+            if (sliding || tooSoon) { slid = true; ++holding; pending = -1; pendingFrames = 0; return; }
         }
         // Two readings in a row confirm a change. It counts from the first one, which has not been played yet.
         if (want == pending) ++pendingFrames; else { pending = want; pendingFrames = 1; }
-        if (pendingFrames >= 2) choose (want, back (1).at);
+        if (pendingFrames >= 2 || (look && ! slid && sinceStart == 2)) choose (want, look && ! slid && sinceStart < 5 ? startedAt : back (1).at);
     }
 
     struct Moment { float midi = 60.0f; int note = -1; bool voiced = false; };
@@ -78,13 +82,15 @@ private:
 
     void choose (int to, double from)
     {
-        const int was = note; note = to; pending = -1; pendingFrames = 0; holding = 0; lastChange = from;
+        const int was = note; lastStep = was >= 0 ? to - was : 0; note = to; pending = -1; pendingFrames = 0; holding = 0; lastChange = from;
         for (int k = 0; k < count; ++k) { auto& f = back (k); if (f.at < from && f.voiced && was >= 0) break; if (f.at < from - 15.0 * perMs) break; f.note = to; }
     }
 
     std::array<Frame, kSize> frames {};
     double perMs = 48.0, lastChange = -1.0e9;
     float lastPitch = 60.0f;
-    int newest = 0, count = 0, note = -1, pending = -1, pendingFrames = 0, quiet = 1000, holding = 0;
+    int newest = 0, count = 0, note = -1, pending = -1, pendingFrames = 0, quiet = 1000, holding = 0, lastStep = 0, sinceStart = 1000;
+    double startedAt = 0.0;
+    bool slid = false, look = false;
 };
 } // namespace msg::vocal

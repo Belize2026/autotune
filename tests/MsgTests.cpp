@@ -687,34 +687,55 @@ static void testVocal (const juce::File& outDir)
     std::cout << "\nJumps from note to note:" << std::endl;
     {
         // A voice that slides between notes, and sings each of them a quarter of the way off.
-        const int sung[] { 57, 60, 64, 62, 67, 60, 69, 64, 65, 57 }; const double slide = 0.1, hold = 0.35; std::vector<double> pitch, middles;
+        const int sung[] { 57, 60, 64, 62, 67, 60, 69, 64, 65, 57 }; const double hold = 0.35; std::vector<double> pitch, middles; juce::AudioBuffer<float> in;
+        auto sing = [&] (double slide)
+        {
+        pitch.clear(); middles.clear();
         for (int k = 0; k < 10; ++k)
         {
             const double to = sung[k] + (k % 2 ? 0.25 : -0.25);
             if (k > 0) { const double from = pitch.back(); const int m = (int) (slide * SR); middles.push_back ((double) pitch.size() / SR + slide * 0.5); for (int i = 0; i < m; ++i) pitch.push_back (from + (to - from) * (0.5 - 0.5 * std::cos (juce::MathConstants<double>::pi * i / m))); }
             for (int i = 0; i < (int) (hold * SR); ++i) pitch.push_back (to);
         }
-        juce::AudioBuffer<float> in (2, (int) pitch.size()); double ph = 0.0;
+        in.setSize (2, (int) pitch.size()); double ph = 0.0;
         for (int i = 0; i < in.getNumSamples(); ++i) { const double hz = 440.0 * std::exp2 ((pitch[(size_t) i] - 69.0) / 12.0); ph += hz / SR; double y = 0.0; for (int h = 1; h < 24 && h * hz < 12000.0; ++h) y += std::sin (juce::MathConstants<double>::twoPi * h * ph + h * h * 0.3) / (1.0 + h * hz / 700.0); for (int c = 0; c < 2; ++c) in.setSample (c, i, 0.08f * (float) y); }
+        };
+        sing (0.1);
         // How long is the voice between two notes, on average for each jump? And how many notes does it touch that you did not mean?
         auto listen = [&] (float boost)
         {
             proc.setCurrentProgram (presetIndex (proc, "Clean Rap")); for (auto* id : { "amount", "speed", "formant", "transpose" }) setParam (proc.apvts, id, 0.0f);
             setParam (proc.apvts, "power", 1.0f); setParam (proc.apvts, "key", 9.0f); setParam (proc.apvts, "scale", 2.0f); setParam (proc.apvts, "cronk", 50.0f); setParam (proc.apvts, "melody", boost);
-            const auto out = run (proc, in, 1); hardtune::PitchDetector ear; ear.prepare (SR); double off = 0.0, extra = 0.0; const double late = proc.getLatencySamples() / SR + 0.012; int at = 0;
+            const auto out = run (proc, in, 1); hardtune::PitchDetector ear; ear.prepare (SR); double off = 0.0, extra = 0.0; std::array<double, 9> stuck {}; const double late = proc.getLatencySamples() / SR + 0.012; int at = 0;
             for (int i = 0; i + 96 <= out.getNumSamples(); i += 96)
             {
                 ear.push (out.getReadPointer (0, i), 96); const auto r = ear.detect (true); const double t = (i + 96) / SR - late;
                 while (at < 8 && t > middles[(size_t) at] + 0.16) ++at;
                 if (std::abs (t - middles[(size_t) at]) > 0.13 || ! r.voiced) continue;
                 double m = hardtune::Quantizer::frequencyToMidi (r.frequencyHz); const double a = sung[at], b = sung[at + 1]; auto near = [&] (double q) { return std::abs (std::remainder (m - q, 12.0)); };
-                if (std::abs (m - std::round (m)) > 0.3) off += 2.0; else if (near (a) > 0.5 && near (b) > 0.5) extra += 2.0;
+                if (std::abs (m - std::round (m)) > 0.3) off += 2.0; else if (near (a) > 0.5 && near (b) > 0.5) { extra += 2.0; stuck[(size_t) at] += 2.0; }
             }
-            return std::make_pair (off / 9.0, extra / 9.0);
+            return std::array<double, 3> { off / 9.0, extra / 9.0, *std::max_element (stuck.begin(), stuck.end()) };
         };
         const auto plain = listen (0.0f), boosted = listen (100.0f);
-        check (plain.first < 22.0, "sliding for 100 ms, the voice is between notes for only " + juce::String (plain.first, 0) + " ms");
-        check (boosted.first < plain.first + 2.0 && boosted.second < 5.0 && plain.second > 10.0, "Melody boost goes straight there: notes in between last " + juce::String (plain.second, 0) + " ms without it and " + juce::String (boosted.second, 0) + " with it");
+        check (plain[0] < 22.0, "sliding for 100 ms, the voice is between notes for only " + juce::String (plain[0], 0) + " ms");
+        check (boosted[0] < plain[0] + 2.0 && boosted[1] < 5.0 && plain[1] > 10.0, "Melody boost goes straight there: notes in between last " + juce::String (plain[1], 0) + " ms without it and " + juce::String (boosted[1], 0) + " with it");
+        // Every speed of slide, size of jump and moment to start: it must never rest on a note in between.
+        // In half of them the ear loses the voice for a moment in the middle, as it does in fast real singing.
+        double longest = 0.0; int tried = 0; juce::String where;
+        for (int slideMs = 0; slideMs <= 150; slideMs += 5) for (int step : { 3, 4, 5, 7, 8, 9, 12, -3, -4, -5, -7, -9, -12 }) for (int shift = 0; shift < 3; ++shift) for (int lost : { 0, 4 })
+        {
+            msg::vocal::NoteTrack track; track.prepare (SR); hardtune::Quantizer q; q.set (9, hardtune::Scale::minor); const int from = step > 0 ? 57 : 69, to = q.snapMidi ((float) (from + step)); int last = -1; double rest = 0.0;
+            for (int k = 0; k < 160; ++k)
+            {
+                const double ms = 3.0 * k + shift, f = juce::jlimit (0.0, 1.0, (ms - 200.0) / std::max (0.5, (double) slideMs)), midi = from + 0.25 + (to - 0.5 - from) * (0.5 - 0.5 * std::cos (juce::MathConstants<double>::pi * f));
+                const int middle = (int) ((200.0 + slideMs * 0.5 - shift) / 3.0); const bool heard = k > middle || k <= middle - lost;
+                track.heard (ms * 0.001 * SR, heard, heard ? (float) midi : 0.0f, 0.0f, q, k == 0, 1.0f); const int note = track.at (ms * 0.001 * SR).note;
+                rest = note == last && note != from && note != to ? rest + 3.0 : 0.0; last = note; if (rest > longest) { longest = rest; where = juce::String (slideMs) + " ms, " + juce::String (step) + " semitones"; }
+            }
+            ++tried; if (last != to) { longest = 999.0; where = "never arrived"; }
+        }
+        check (longest <= 45.0, juce::String (tried) + " slides with Melody boost: never stuck on a note in between (longest " + juce::String (longest, 0) + " ms: " + where + ")");
         setParam (proc.apvts, "melody", 0.0f); setParam (proc.apvts, "scale", 0.0f);
     }
 
