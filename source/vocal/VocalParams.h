@@ -38,7 +38,7 @@ inline constexpr KnobInfo kSpeed     { "speed", "Retune speed", 0, 200, 0, "ms",
 inline constexpr KnobInfo kEzBoost   { "ezboost", "Ezempic boost", 0, 100, 0, "%",
     "Helps Ezempic. Keeps your voice small on every note the autotune picks, and keeps the doubles thin." };
 
-inline constexpr KnobInfo kMelody    { "melody", "Melody boost", 0, 100, 0, "%",
+inline constexpr KnobInfo kMelody    { "melody", "Melody boost", 0, 100, 50, "%",
     "Fewer small notes and wobbles on the way to the next note." };
 
 inline constexpr int kNumHarmonies = 4;

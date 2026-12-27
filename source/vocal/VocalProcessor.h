@@ -139,6 +139,8 @@ private:
     float pull = 0.0f;                  // how far the voice is moved now, in semitones
     int lastKey = -1, lastScale = -1;
     // Keeps total delay the same whatever the Cronk setting, so the vocal stays in time.
+    // How much of the voice is hiss, and how loud it is, one reading back so it fits the pitch reading.
+    float hissLow = 0.0f, hissAll = 0.0f, hissHigh = 0.0f, hissCoef = 0.3f, hissSlow = 0.004f, hissWas = 0.0f, loudWas = -100.0f;
     std::vector<float> pad;
     bool tuneReady = false;
     float tuneMix = 0.0f;
@@ -157,6 +159,8 @@ private:
     msg::Envelope hfEnv, fullEnv;
     juce::dsp::Oversampling<float> oversampler { 1, 1, juce::dsp::Oversampling<float>::filterHalfBandPolyphaseIIR, true, true };
     Filter buzzHp, buzzLp, buzzPost;
+    float buzzEnv = 0.0f, buzzSung = 0.0f;
+    bool singing = false;
     Filter radioHp1, radioHp2, radioLp1, radioLp2, radioPeak;
     juce::dsp::LinkwitzRileyFilter<float> xLow, xHigh, xAllpass;
     std::array<msg::Envelope, 3> bandEnv;

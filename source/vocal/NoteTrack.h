@@ -13,10 +13,15 @@ namespace msg::vocal
 class NoteTrack
 {
 public:
-    void prepare (double rate) { perMs = rate * 0.001; frames.fill ({}); newest = 0; count = 0; note = pending = -1; lastPitch = 60.0f; quiet = 1000; pendingFrames = 0; lastChange = -1.0e9; holding = 0; lastStep = 0; sinceStart = 1000; slips = run = murky = 0; startedAt = 0.0; slid = look = false; }
+    void prepare (double rate) { perMs = rate * 0.001; frames.fill ({}); newest = 0; count = 0; note = pending = -1; lastPitch = 60.0f; quiet = 1000; pendingFrames = 0; lastChange = -1.0e9; holding = 0; lastStep = 0; sinceStart = 1000; slips = run = murky = 0; top = -100.0f; startedAt = 0.0; slid = look = false; }
+
+    // How the voice sounds at a reading: clear 0 to 1 (how sure the ear is), hiss 0 to 1 (how much of it is "s" or
+    // breath), and how loud, in dB.
+    struct Sound { float clear = 1.0f, hiss = 0.0f, loud = 0.0f; };
 
     // One reading. "at" is the moment it is about, in samples. "boost" is Melody boost, 0 to 1.
-    void heard (double at, bool voiced, float midi, float transpose, const hardtune::Quantizer& q, bool newScale, float boost, float clear = 1.0f)
+    void heard (double at, bool voiced, float midi, float transpose, const hardtune::Quantizer& q, bool newScale, float boost) { heard (at, voiced, midi, transpose, q, newScale, boost, {}); }
+    void heard (double at, bool voiced, float midi, float transpose, const hardtune::Quantizer& q, bool newScale, float boost, Sound how)
     {
         if (count > 0) at = std::max (at, back (0).at + 1.0);
         // The ear sometimes hears a note an octave wrong for a moment. Wait a little before believing it.
@@ -25,16 +30,25 @@ public:
             const float leap = midi - lastPitch, octaves = std::round (leap / 12.0f);
             if (octaves != 0.0f && std::abs (leap - 12.0f * octaves) < 0.8f && ++slips <= 8) midi -= 12.0f * octaves; else slips = 0;
         }
+        top = std::max (how.loud, top - 0.02f);
+        const bool wasSinging = run >= kSure, clear = voiced && how.clear >= (wasSinging ? 0.80f : 0.88f) && how.hiss < 0.4f;
+        if (clear) { murky = 0; run = std::min (run + 1, 1000); }
+        else
+        {
+            // A rough spot in the middle of a note is still the note. Hiss, or a voice that fades away, is not.
+            ++murky; const bool goesOn = wasSinging && murky <= 40 && how.hiss < 0.22f && how.loud > top - 24.0f;
+            if (! goesOn) { run = 0; if (murky <= 2 && wasSinging) run = kSure; }
+            else if (! voiced || std::abs (midi - lastPitch) > 1.5f) { voiced = true; midi = lastPitch; }
+        }
         newest = (newest + 1) % kSize; count = std::min (count + 1, kSize);
-        if (! voiced) { ++quiet; pending = -1; pendingFrames = 0; slips = 0; if (quiet > 3) run = 0; frames[(size_t) newest] = { at, lastPitch, note, false, run >= 3 }; return; }
+        if (! voiced) { ++quiet; pending = -1; pendingFrames = 0; slips = 0; frames[(size_t) newest] = { at, lastPitch, note, false, run >= kSure }; return; }
 
         // After a very short gap it may be the same slide going on, so Melody boost looks for a moment first.
         const bool starts = quiet >= 3, brief = starts && quiet < 14; quiet = 0; lastPitch = midi;
         if (starts) { startedAt = at; sinceStart = 0; slid = false; look = brief; } else ++sinceStart;
-        // Three clear readings make it singing. An "s" or a breath can look like a note for a moment, but never a clear one.
-        const float need = run >= 3 ? kStay : kClear; if (clear >= need) { ++run; murky = 0; } else if (++murky > 2) run = 0;
-        frames[(size_t) newest] = { at, midi, note, true, run >= 3 };
-        if (run == 3 && murky == 0) for (int k = 1; k < 3; ++k) back (k).sung = true;
+        // A few clear readings in a row make it singing. Then the ones before belong to it too.
+        frames[(size_t) newest] = { at, midi, note, true, run >= kSure };
+        if (run == kSure && ! wasSinging) for (int k = 1; k < std::min (count, kSure); ++k) back (k).sung = true;
         // The very start of a word already gets the right pitch.
         if (starts) for (int k = 1; k < std::min (count, 6) && ! back (k).voiced; ++k) back (k).midi = midi;
 
@@ -43,6 +57,9 @@ public:
         if (note >= 0 && want != note && q.isAllowed (note) && std::abs (m - (float) note) < std::abs (m - (float) want) + 0.3f) want = note;
         if (note < 0) { choose (want, at); return; }
         if (want == note) { pending = -1; pendingFrames = 0; holding = 0; return; }
+
+        // A tiny step straight back after a change is a wobble in the voice, not a new note.
+        if (! newScale && at - lastChange < 60.0 * perMs && std::abs (want - note) <= 2 && lastStep != 0 && (want > note) != (lastStep > 0)) { pending = -1; pendingFrames = 0; return; }
 
         // Melody boost: while the voice is still sliding, stay on the note, then go straight to where it lands.
         if (boost > 0.001f && ! newScale && look && sinceStart < 2) { pending = -1; pendingFrames = 0; return; }
@@ -54,9 +71,9 @@ public:
             const bool tooSoon = at - lastChange < 80.0 * boost * perMs && std::abs (want - note) <= 2 && (want > note) != (lastStep > 0);
             if (sliding || tooSoon) { slid = true; ++holding; pending = -1; pendingFrames = 0; return; }
         }
-        // Two readings in a row confirm a change. It counts from the first one, which has not been played yet.
+        // Three readings in a row confirm a change. It counts from the first one, which has not been played yet.
         if (want == pending) ++pendingFrames; else { pending = want; pendingFrames = 1; }
-        if (pendingFrames >= 2 || (look && ! slid && sinceStart == 2)) choose (want, look && ! slid && sinceStart < 5 ? startedAt : back (1).at);
+        if (pendingFrames >= 3 || (look && ! slid && sinceStart == 2)) choose (want, look && ! slid && sinceStart < 5 ? startedAt : back (2).at);
     }
 
     // The furthest a voice may be bent with a slow Retune speed, in semitones, on top of Transpose.
@@ -95,7 +112,8 @@ public:
     }
 
 private:
-    static constexpr float kClear = 0.88f, kStay = 0.80f;
+    static constexpr int kSure = 5;
+    float top = -100.0f;
     struct Frame { double at = 0.0; float midi = 60.0f; int note = -1; bool voiced = false, sung = false; };
     static constexpr int kSize = 64;
     Frame& back (int k) { return frames[(size_t) ((newest - k + kSize) % kSize)]; }

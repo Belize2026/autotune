@@ -772,6 +772,48 @@ static void testVocal (const juce::File& outDir)
             double same = 0.0, a = 1.0e-12, b = 1.0e-12; const int late = proc.getLatencySamples(); for (int i = (int) SR; i + late < n; ++i) { const double beat = std::fmod (i / SR, 0.5); if (beat < 0.38 || beat > 0.48) continue; const double x = tuned.getSample (0, i + late), y = plainOut.getSample (0, i + late); same += x * y; a += x * x; b += y * y; }
             check (same / std::sqrt (a * b) > 0.98, "an \"s\" stays as you sang it (" + juce::String (100.0 * same / std::sqrt (a * b), 1) + "% the same)");
         }
+        // Strange noises. A held note must be clean between its harmonics, or it growls.
+        {
+            const int n = (int) (SR * 2.5); juce::AudioBuffer<float> held (2, n); double worst = -200.0, all = 0.0; int count = 0;
+            for (double sungAt : { 57.31, 60.28, 64.3, 66.72, 69.33 })
+            {
+                double phase = 0.0; for (int i = 0; i < n; ++i) { const double hz = 440.0 * std::exp2 ((sungAt - 69.0) / 12.0); phase += hz / SR; double y = 0.0; for (int h = 1; h < 24 && h * hz < 9000.0; ++h) y += std::sin (juce::MathConstants<double>::twoPi * h * phase + h * h * 0.3) / (1.0 + h * hz / 700.0); for (int c = 0; c < 2; ++c) held.setSample (c, i, 0.08f * (float) y); }
+                proc.setCurrentProgram (presetIndex (proc, "Clean Rap")); for (auto* id : { "amount", "speed", "formant", "transpose", "scale", "cronk", "melody" }) setParam (proc.apvts, id, 0.0f);
+                const auto out = run (proc, held, 1); const double hz = 440.0 * std::exp2 ((std::round (sungAt) - 69.0) / 12.0); const int from = (int) (SR * 1.2), w = 1 << 15; juce::dsp::FFT fft (15); std::vector<float> d ((size_t) w * 2, 0.0f);
+                for (int i = 0; i < w; ++i) { const double x = juce::MathConstants<double>::twoPi * i / w; d[(size_t) i] = out.getSample (0, from + i) * (float) (0.42 - 0.5 * std::cos (x) + 0.08 * std::cos (2.0 * x)); }
+                fft.performFrequencyOnlyForwardTransform (d.data()); double on = 1.0e-12, between = 1.0e-12;
+                for (int k = 1; k < w / 2; ++k) { const double f = k * SR / w; if (f < 60.0 || f > 8000.0) continue; const double e = (double) d[(size_t) k] * d[(size_t) k]; (std::abs (std::remainder (f, hz)) < 18.0 ? on : between) += e; }
+                const double db = 10.0 * std::log10 (between / on); worst = std::max (worst, db); all += db; ++count;
+            }
+            check (worst < -42.0, "a held note does not growl: sound between its harmonics is " + juce::String (all / count, 0) + " dB (worst " + juce::String (worst, 0) + ")");
+        }
+        // A rough spot in a held note is still the note. Hiss, or a voice that stops, is not.
+        {
+            auto sungAfter = [] (float clear, float hiss, float loud, int spot)
+            {
+                msg::vocal::NoteTrack track; track.prepare (SR); hardtune::Quantizer q; q.set (9, hardtune::Scale::minor); int lost = 0;
+                for (int k = 0; k < 120; ++k) { const bool rough = k >= 60 && k < 60 + spot; const double at = 0.003 * k * SR; track.heard (at, true, 60.2f, 0.0f, q, k == 0, 0.0f, rough ? msg::vocal::NoteTrack::Sound { clear, hiss, loud } : msg::vocal::NoteTrack::Sound { 0.97f, 0.05f, -20.0f }); if (k >= 60 && k < 60 + spot && ! track.at (at).sung) ++lost; }
+                return lost;
+            };
+            check (sungAfter (0.6f, 0.05f, -22.0f, 10) == 0, "a rough spot in a note does not switch the autotune off and on");
+            check (sungAfter (0.6f, 0.7f, -22.0f, 10) >= 7, "an \"s\" after a note switches the autotune off");
+            check (sungAfter (0.6f, 0.05f, -60.0f, 10) >= 7, "it lets go when the voice stops");
+        }
+        // The quiet gaps between words must not be pulled up into a hum, and Buzz must rest when you do not sing.
+        {
+            const int n = (int) (SR * 5.0); juce::AudioBuffer<float> words (2, n); juce::Random dice (9); double phase = 0.0;
+            for (int i = 0; i < n; ++i) { const double beat = std::fmod (i / SR, 0.6); const float e = (float) juce::jlimit (0.0, 1.0, std::min (beat / 0.02, (0.35 - beat) / 0.02)); const double hz = 196.0; phase += hz / SR; double y = 0.0; for (int h = 1; h < 20; ++h) y += std::sin (juce::MathConstants<double>::twoPi * h * phase + h * h * 0.3) / (1.0 + h * hz / 700.0); const float v = 0.08f * (float) y * e + 0.0035f * (dice.nextFloat() * 2.0f - 1.0f); for (int c = 0; c < 2; ++c) words.setSample (c, i, v); }
+            auto raised = [&] (float buzz, float squash)
+            {
+                proc.setCurrentProgram (presetIndex (proc, "Clean Rap")); for (auto* id : { "speed", "formant", "transpose", "level", "gate", "doubles", "echo", "space", "grit", "air", "clean", "presence", "body", "punch", "deess" }) setParam (proc.apvts, id, 0.0f);
+                setParam (proc.apvts, "amount", 100.0f); setParam (proc.apvts, "buzz", buzz); setParam (proc.apvts, "squash", squash); const auto out = run (proc, words, 1); const int late = proc.getLatencySamples();
+                auto gapBelow = [&] (const juce::AudioBuffer<float>& b, int by) { double sing = 1.0e-12, gap = 1.0e-12; for (int i = (int) SR; i + by < n; ++i) { const double beat = std::fmod (i / SR, 0.6), x = b.getSample (0, i + by); if (beat > 0.08 && beat < 0.3) sing += x * x / 0.22; else if (beat > 0.46 && beat < 0.58) gap += x * x / 0.12; } return 10.0 * std::log10 (gap / sing); };
+                return gapBelow (out, late) - gapBelow (words, 0);
+            };
+            const double none = raised (0.0f, 0.0f), buzzed = raised (100.0f, 0.0f), squashed = raised (0.0f, 70.0f);
+            check (buzzed - none < 1.0, "Buzz does not raise the gaps between words (" + juce::String (buzzed - none, 1) + " dB)");
+            check (squashed - none < 5.5, "Squash does not turn the gaps into feedback (" + juce::String (squashed - none, 1) + " dB)");
+        }
         setParam (proc.apvts, "melody", 0.0f); setParam (proc.apvts, "scale", 0.0f);
     }
 

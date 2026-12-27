@@ -227,6 +227,8 @@ void VocalProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     lastKey = lastScale = -1;
     maxTuneLatency = (int) (sr * 0.025);
     tuner.prepare (sr, maxTuneLatency);
+    singing = false; buzzEnv = buzzSung = 0.0f;
+    hissLow = hissAll = hissHigh = 0.0f; hissWas = 0.0f; loudWas = -100.0f; hissCoef = (float) (1.0 - std::exp (-juce::MathConstants<double>::twoPi * 3500.0 / sr)); hissSlow = (float) (1.0 - std::exp (-1.0 / (0.004 * sr)));
     pad.assign ((size_t) maxTuneLatency + 2, 0.0f);
     tuneReady = false; harmGain.fill (0.0f);
     padPos = 0;
@@ -368,7 +370,9 @@ void VocalProcessor::runDetection (bool tuneOn)
     if (newScale) { quantizer.set (key, (hardtune::Scale) scale); lastKey = key; lastScale = scale; }
     // The reading is about a moment in the middle of the piece it looked at. Transpose first, then snap, so the result always lands in the key.
     const double ago = 0.5 * ((double) detector.getWindowSize() + (result.voiced ? sr / (double) result.frequencyHz : 0.0));
-    notes.heard (heardSoFar - ago, result.voiced, midi, transposeParam->load(), quantizer, newScale, juce::jlimit (0.0f, 1.0f, melodyParam->load() / 100.0f), result.confidence);
+    notes.heard (heardSoFar - ago, result.voiced, midi, transposeParam->load(), quantizer, newScale, juce::jlimit (0.0f, 1.0f, melodyParam->load() / 100.0f), { result.confidence, hissWas, loudWas });
+    singing = notes.at (heardSoFar - (double) maxTuneLatency).sung;
+    hissWas = hissHigh / (hissAll + 1.0e-9f); loudWas = 10.0f * std::log10 (hissAll + 1.0e-10f);
 
     const bool show = tuneOn && result.voiced;
     detectedHz.store (show ? result.frequencyHz : 0.0f, std::memory_order_relaxed);
@@ -423,6 +427,7 @@ float VocalProcessor::tuneSample (float x, bool on, bool shifting, float formant
 {
     detector.push (&x, 1);
     heardSoFar += 1.0;
+    hissLow += (x - hissLow) * hissCoef; const float high = x - hissLow; hissAll += (x * x - hissAll) * hissSlow; hissHigh += (high * high - hissHigh) * hissSlow;
     if (++sinceDetection >= detectionHop)
     {
         sinceDetection = 0;
@@ -669,6 +674,8 @@ void VocalProcessor::processChunk (const float* inL, const float* inR, float* ou
 
     // ---- Stage 2: Buzz and Grit at double rate ----
     {
+        const float buzzUp = (float) (1.0 - std::exp (-1.0 / (0.002 * sr * 2.0))), buzzDown = (float) (1.0 - std::exp (-1.0 / (0.030 * sr * 2.0))), buzzFade = (float) (1.0 - std::exp (-1.0 / (0.006 * sr * 2.0)));
+        constexpr float kBuzzLevel = 0.9f;
         juce::dsp::AudioBlock<float> block (mono.getArrayOfWritePointers(), 1, 0, (size_t) n);
         auto up = oversampler.processSamplesUp (block);
         float* u = up.getChannelPointer (0);
@@ -681,8 +688,11 @@ void VocalProcessor::processChunk (const float* inL, const float* inR, float* ou
 
             float y = u[j];
             float b = buzzLp.processSample (buzzHp.processSample (y));
-            b = std::tanh (b * 7.0f) * 0.35f;
-            y += buzzPost.processSample (b) * bz * 1.2f;
+            // The buzz follows how loud you sing. It rests while you breathe or say "s", so it never turns noise up.
+            const float now = std::abs (y); buzzEnv += (now - buzzEnv) * (now > buzzEnv ? buzzUp : buzzDown);
+            buzzSung += ((singing ? 1.0f : 0.0f) - buzzSung) * buzzFade;
+            b = std::tanh (b * 1.4f / (buzzEnv + 0.004f)) * buzzEnv;
+            y += buzzPost.processSample (b) * bz * buzzSung * kBuzzLevel;
 
             const float k = 0.05f + g * 4.0f;
             y = std::tanh (k * y) / std::sqrt (k * std::tanh (k));
@@ -724,10 +734,11 @@ void VocalProcessor::processChunk (const float* inL, const float* inR, float* ou
                 float gDb = 0.0f;
                 const float downThr = -18.0f, upThr = -34.0f;
                 if (lv > downThr) gDb -= (lv - downThr) * (1.0f - 1.0f / (1.0f + s * 6.0f));
-                else if (lv < upThr && lv > -62.0f)
+                else if (lv < upThr && lv > -52.0f)
                 {
-                    const float fade = juce::jlimit (0.0f, 1.0f, (lv + 62.0f) / 10.0f);
-                    gDb += std::min (s * 18.0f, (upThr - lv) * (1.0f - 1.0f / (1.0f + s * 3.0f))) * fade;
+                    // Lift soft singing, but leave the quiet echo and breath below it alone, or it sounds like feedback.
+                    const float fade = juce::jlimit (0.0f, 1.0f, (lv + 52.0f) / 10.0f);
+                    gDb += std::min (s * 8.0f, (upThr - lv) * (1.0f - 1.0f / (1.0f + s * 3.0f))) * fade;
                 }
                 bands[b] *= dbToGain (gDb * s + tilt[b] + s * 4.0f);
             }

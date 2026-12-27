@@ -67,7 +67,7 @@ private:
         if (from.sung)
         {
             // The same wave again (that is how a note goes up), the next one, or a jump over some (that is how it goes down).
-            const double behind = wish - from.middle, keep = std::max (0.5 * period, grit * grit * 0.009 * sr);
+            const double behind = wish - from.middle, keep = std::max (0.5 * period, grit * grit * 0.005 * sr);
             if (std::abs (behind) < keep) { to.middle = from.middle; return; }
             // With grit a wave is repeated for a while, half of it early and half of it late, so the timing stays right.
             const double lead = keep - 0.5 * period;
@@ -76,20 +76,29 @@ private:
         else to.middle = settle (wish, 0.5 * period, period, false);
     }
 
-    // Finds the best middle near a spot: where the voice looks the same as in the wave before, and the pulse is in the centre.
+    // Finds the best middle near a spot. The first wave of a word puts the pulse of the voice in its centre. Every wave
+    // after that must look the same as the one before, down to a part of a sample, or a held note starts to growl.
     double settle (double about, double reach, double period, bool follow) const
     {
-        const int half = std::max (8, (int) (period * 0.5)), jump = std::max (1, half / 40), width = (int) reach; const int64_t top = now - half - 1; double best = -1.0e9; int64_t where = (int64_t) std::llround (about);
-        const auto before = (int64_t) std::llround (from.middle); const int64_t start = (int64_t) std::llround (about);
-        for (int d = -width; d <= width; d += jump)
+        const int half = std::max (8, (int) (period * 0.5)), jump = std::max (1, half / 40), width = std::max (2, (int) reach); const int64_t top = now - half - 2, start = (int64_t) std::llround (about);
+        const auto before = (int64_t) std::floor (from.middle); const double part = from.middle - (double) before;
+        auto look = [&] (int64_t c, int grid)
         {
-            const int64_t c = start + d; if (c > top) break;
             double all = 1.0e-9, mid = 0.0, same = 0.0, old = 1.0e-9;
-            for (int j = -half; j <= half; j += jump) { const double v = sample (c + j), e = v * v; all += e; mid += e * (1.0 - std::abs ((double) j) / half); if (follow) { const double o = sample (before + j); same += v * o; old += o * o; } }
-            const double score = mid / all + (follow ? 2.0 * same / std::sqrt (all * old) : 0.0) - 0.05 * std::abs ((double) d) / std::max (1.0, reach);
-            if (score > best) { best = score; where = c; }
-        }
-        return (double) where;
+            for (int k = -half; k <= half; k += grid)
+            {
+                const double v = sample (c + k); all += v * v;
+                if (follow) { const double o = sample (before + k); same += v * o; old += o * o; } else mid += v * v * (1.0 - std::abs ((double) k) / half);
+            }
+            return follow ? same / std::sqrt (all * old) : mid / all;
+        };
+        double best = -1.0e9; int64_t where = start;
+        for (int d = -width; d <= width; d += jump) { const int64_t c = start + d; if (c > top) break; const double score = look (c, jump) - 0.05 * std::abs ((double) d) / width; if (score > best) { best = score; where = c; } }
+        if (! follow) return (double) where;
+        // Closer: every sample around the best one, then the top of the curve through three of them.
+        const int64_t rough = where; best = -1.0e9; for (int64_t c = rough - jump; c <= std::min (rough + jump, top); ++c) { const double score = look (c, 1); if (score > best) { best = score; where = c; } }
+        const double a = look (where - 1, 1), c = look (where + 1, 1), bend = a - 2.0 * best + c, fine = bend < -1.0e-12 ? std::clamp (0.5 * (a - c) / bend, -0.5, 0.5) : 0.0;
+        return (double) where + fine + part;
     }
 
     static constexpr double pi = 3.14159265358979323846;

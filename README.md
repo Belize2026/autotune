@@ -300,7 +300,7 @@ Your beat is only read on your own computer. It is never sent anywhere.
 
 This knob makes the tune cleaner when you slide between notes.
 
-When you slide, autotune normally plays the notes on the way. Melody boost stays on your note, then goes straight to the next one. It also ignores tiny wobbles.
+When you slide, autotune normally plays the notes on the way. Melody boost stays on your note, then goes straight to the next one. It also ignores tiny wobbles. It starts at 50. Turn it down to 0 to hear every note on the way.
 
 - **0** is off. The autotune follows every little step.
 - **50 to 70** is good for hyperpop.

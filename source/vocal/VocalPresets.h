@@ -169,8 +169,8 @@ inline const std::vector<Preset> kPresets {
     // New presets go at the end, so saved songs keep the right one.
     { "Live Wire",
       "Live and electric. Instant jumps, sharp buzz, close to the mic and nearly dry.",
-      detail::core (80, 0, { 75, 80, 60, 70, 30, 0, 70, 85 }, { 30, 10, 10, 25 }, 3, 18,
-                    { { "melody", 70 }, { "harm1", 3 }, { "mix1", 12 }, { "width", 25 } }) },
+      detail::core (70, 0, { 70, 50, 60, 70, 8, 0, 35, 50 }, { 15, 0, 5, 20 }, 3, 18,
+                    { { "melody", 70 }, { "gate", 25 } }) },
 };
 
 #undef MSG_INSPIRED_THEIR
