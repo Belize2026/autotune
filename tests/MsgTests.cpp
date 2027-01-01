@@ -2139,16 +2139,24 @@ int main (int argc, char** argv)
         if (who.isEmpty() || who == "bass") { BassProcessor p; review::look (p, "BassEnhancer", false, false, v, m); }
         return 0;
     }
-    if (only == "tune" && argc > 5)      // tune <in.wav> <out.wav> <preset> [control=value ...]: MSG on one recording, lined up with the original
+    if (only == "tune" && argc > 5)      // tune <in.wav> <out.wav> <preset> [control=value ...]: MSG on one recording, lined up with the original. plugin=doubler, master or bass for the other three. bpm=125 sets the speed.
     {
         juce::AudioFormatManager fm; fm.registerBasicFormats(); std::unique_ptr<juce::AudioFormatReader> rd (fm.createReaderFor (juce::File::getCurrentWorkingDirectory().getChildFile (argv[3]))); if (rd == nullptr) return 1;
-        VocalProcessor p; p.setCurrentProgram (juce::String (argv[5]).getIntValue());
-        for (int k = 6; k < argc; ++k) { const juce::String a (argv[k]); const auto id = a.upToFirstOccurrenceOf ("=", false, false); if (p.apvts.getParameter (id) == nullptr) { std::cout << "no control called " << id << std::endl; return 1; } setParam (p.apvts, id.toRawUTF8(), a.fromFirstOccurrenceOf ("=", false, false).getFloatValue()); }
-        const int n = (int) rd->lengthInSamples; p.setPlayConfigDetails (2, 2, rd->sampleRate, 480); p.prepareToPlay (rd->sampleRate, 480); const int late = p.getLatencySamples();
-        juce::AudioBuffer<float> all (2, n + late + 480), b; all.clear(); rd->read (&all, 0, n, 0, true, true); juce::MidiBuffer m;
-        for (int i = 0; i + 480 <= all.getNumSamples(); i += 480) { float* at[2] = { all.getWritePointer (0, i), all.getWritePointer (1, i) }; b.setDataToReferTo (at, 2, 480); p.processBlock (b, m); }
-        juce::AudioBuffer<float> o (2, n); for (int c = 0; c < 2; ++c) o.copyFrom (c, 0, all, c, late, n);
-        const auto file = juce::File::getCurrentWorkingDirectory().getChildFile (argv[4]); file.deleteFile(); juce::WavAudioFormat wav; std::unique_ptr<juce::AudioFormatWriter> w (wav.createWriterFor (new juce::FileOutputStream (file), rd->sampleRate, 2, 24, {}, 0)); return w != nullptr && w->writeFromAudioSampleBuffer (o, 0, n) ? 0 : 1;
+        juce::String who ("vocal"); double bpm = 120.0; for (int k = 6; k < argc; ++k) { const juce::String a (argv[k]); if (a.startsWith ("plugin=")) who = a.substring (7); if (a.startsWith ("bpm=")) bpm = a.substring (4).getDoubleValue(); }
+        auto go = [&] (auto& p)
+        {
+            p.setCurrentProgram (juce::String (argv[5]).getIntValue());
+            for (int k = 6; k < argc; ++k) { const juce::String a (argv[k]); const auto id = a.upToFirstOccurrenceOf ("=", false, false); if (id == "plugin" || id == "bpm") continue; if (p.apvts.getParameter (id) == nullptr) { std::cout << "no control called " << id << std::endl; return 1; } setParam (p.apvts, id.toRawUTF8(), a.fromFirstOccurrenceOf ("=", false, false).getFloatValue()); }
+            FakeHead head; head.bpm = bpm; p.setPlayHead (&head);
+            const int n = (int) rd->lengthInSamples; p.setPlayConfigDetails (2, 2, rd->sampleRate, 480); p.prepareToPlay (rd->sampleRate, 480); const int late = p.getLatencySamples();
+            juce::AudioBuffer<float> all (2, n + late + 480), b; all.clear(); rd->read (&all, 0, n, 0, true, true); juce::MidiBuffer m;
+            for (int i = 0; i + 480 <= all.getNumSamples(); i += 480) { head.time = (juce::int64) (i / rd->sampleRate * SR); float* at[2] = { all.getWritePointer (0, i), all.getWritePointer (1, i) }; b.setDataToReferTo (at, 2, 480); p.processBlock (b, m); }
+            p.setPlayHead (nullptr);
+            juce::AudioBuffer<float> o (2, n); for (int c = 0; c < 2; ++c) o.copyFrom (c, 0, all, c, late, n);
+            const auto file = juce::File::getCurrentWorkingDirectory().getChildFile (argv[4]); file.deleteFile(); juce::WavAudioFormat wav; std::unique_ptr<juce::AudioFormatWriter> w (wav.createWriterFor (new juce::FileOutputStream (file), rd->sampleRate, 2, 24, {}, 0)); return w != nullptr && w->writeFromAudioSampleBuffer (o, 0, n) ? 0 : 1;
+        };
+        if (who == "doubler") { DoublerProcessor p; return go (p); } if (who == "master") { MasterProcessor p; return go (p); } if (who == "bass") { BassProcessor p; return go (p); }
+        VocalProcessor p; return go (p);
     }
     if (only == "hearkey") { for (int i = 3; i < argc; ++i) hearKey (juce::File (juce::String (argv[i]))); return 0; }
     int ran = 0;

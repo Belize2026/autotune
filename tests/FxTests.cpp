@@ -371,15 +371,25 @@ int main (int argc, char** argv)
         return 0;
     }
     // FxTests <folder> apply <Plugin> <preset> <in.wav> <out.wav> [id=value ...]: run a sound file through one plugin.
+    // bpm=125 sets the speed of the song. notes=60@4:8,62@12:1 plays an instrument (note@beat:length). vocal=<file> gives Make Room a vocal to listen to.
     if (only == "apply" && argc > 6)
     {
         juce::AudioFormatManager fm; fm.registerBasicFormats(); std::unique_ptr<juce::AudioFormatReader> rd (fm.createReaderFor (juce::File::getCurrentWorkingDirectory().getChildFile (argv[5]))); if (rd == nullptr) return 1;
         Buf in (2, (int) rd->lengthInSamples); rd->read (&in, 0, in.getNumSamples(), 0, true, true); const double rate = rd->sampleRate;
         for (auto& e : allPlugins()) if (juce::String (e.key) == argv[3])
         {
-            Rig r (e, false); r.proc.setCurrentProgram (std::atoi (argv[4]));
-            for (int k = 7; k < argc; ++k) { const juce::String a (argv[k]); r.set (a.upToFirstOccurrenceOf ("=", false, false).toRawUTF8(), a.fromFirstOccurrenceOf ("=", false, false).getFloatValue()); }
-            Buf pad (2, in.getNumSamples() + lateness (r, rate)); pad.clear(); for (int c = 0; c < 2; ++c) pad.copyFrom (c, 0, in, c, 0, in.getNumSamples()); const auto all = r.run (pad, 512, rate); Buf o (2, in.getNumSamples()); for (int c = 0; c < 2; ++c) o.copyFrom (c, 0, all, c, r.proc.getLatencySamples(), o.getNumSamples()); writeWavFile (o, rate, juce::File::getCurrentWorkingDirectory().getChildFile (argv[6]));
+            Rig r (e, false); r.proc.setCurrentProgram (std::atoi (argv[4])); juce::String tune, vocal;
+            for (int k = 7; k < argc; ++k) { const juce::String a (argv[k]), value = a.fromFirstOccurrenceOf ("=", false, false); if (a.startsWith ("bpm=")) { r.head.bpm = value.getDoubleValue(); continue; } if (a.startsWith ("notes=")) { tune = value; continue; } if (a.startsWith ("vocal=")) { vocal = value; continue; } r.set (a.upToFirstOccurrenceOf ("=", false, false).toRawUTF8(), a.fromFirstOccurrenceOf ("=", false, false).getFloatValue()); }
+            Buf pad (2, in.getNumSamples() + lateness (r, rate)); pad.clear(); for (int c = 0; c < 2; ++c) pad.copyFrom (c, 0, in, c, 0, in.getNumSamples()); 
+            juce::MidiBuffer notes; const double beat = 60.0 / r.head.bpm * rate; for (auto& t : juce::StringArray::fromTokens (tune, ",", "")) { const int note = t.getIntValue(); const double at = t.fromFirstOccurrenceOf ("@", false, false).getDoubleValue(), len = t.fromFirstOccurrenceOf (":", false, false).getDoubleValue(); notes.addEvent (juce::MidiMessage::noteOn (1, note, 0.9f), (int) (at * beat)); notes.addEvent (juce::MidiMessage::noteOff (1, note), (int) ((at + len) * beat)); }
+            Buf all; std::unique_ptr<juce::AudioFormatReader> sung (vocal.isEmpty() ? nullptr : fm.createReaderFor (juce::File::getCurrentWorkingDirectory().getChildFile (vocal)));
+            if (sung == nullptr) all = r.run (pad, 512, rate, notes, 0.0);
+            else      // two copies side by side, as in a real project
+            {
+                Rig v (e, false); v.proc.setCurrentProgram (4); v.proc.setPlayConfigDetails (2, 2, rate, 512); v.proc.prepareToPlay (rate, 512); all.setSize (2, pad.getNumSamples()); all.clear(); juce::MidiBuffer none;
+                for (int i = 0; i + 512 <= pad.getNumSamples(); i += 512) { Buf a (2, 512), b (2, 512); a.clear(); sung->read (&a, 0, 512, i, true, true); for (int c = 0; c < 2; ++c) b.copyFrom (c, 0, pad, c, i, 512); v.proc.processBlock (a, none); r.proc.processBlock (b, none); for (int c = 0; c < 2; ++c) all.copyFrom (c, i, b, c, 0, 512); }
+            }
+            Buf o (2, in.getNumSamples()); for (int c = 0; c < 2; ++c) o.copyFrom (c, 0, all, c, r.proc.getLatencySamples(), o.getNumSamples()); writeWavFile (o, rate, juce::File::getCurrentWorkingDirectory().getChildFile (argv[6]));
         }
         return 0;
     }
